@@ -9,6 +9,10 @@
   ],
   "rewrites": [
     {
+      "source": "/knotty-pine/privacy",
+      "destination": "/knotty-pine/privacy.html"
+    },
+    {
       "source": "/en",
       "destination": "/index.html"
     },
