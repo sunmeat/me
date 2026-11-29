@@ -283,6 +283,16 @@ export const SITES = [
         desc: "Validate everything. Complicate nothing. An open-source .NET 8, 9, 10 and 11 library for guard clauses and fluent validation of arguments, objects, collections, text, numbers, files and documents through one API.",
     },
     {
+        id: "sunmeat-diff",
+        name: "Sunmeat.Diff",
+        url: "https://www.nuget.org/packages/Sunmeat.Diff",
+        domain: "nuget.org/packages/Sunmeat.Diff",
+        mono: "🔀",
+        tag: ".NET Library",
+        status: "live",
+        desc: "Every change tells a story. An open-source library for .NET 8, 9, 10 and 11 that compares objects, text, JSON, XML, binary data, files and directories, with reversible patches and structured reports.",
+    },
+    {
         id: "happy-lena",
         name: "Happy Lena",
         url: "https://happy-lena.netlify.app/",
