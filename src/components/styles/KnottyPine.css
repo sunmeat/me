@@ -24,3 +24,12 @@
 @media(max-width:960px){.kp-store-grid--alternatives{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.kp-store-grid--alternatives{grid-template-columns:1fr}.kp-nav{gap:8px}.kp-nav__actions{gap:7px}.kp-lang__trigger{padding:10px 12px;gap:7px}.kp-lang__trigger>span:not(.kp-lang__flag){display:none}.kp-lang__arrow{margin-inline-start:2px}.kp-back{font-size:.85rem}}
 @media(prefers-reduced-motion:reduce){.kp-lang__arrow{transition:none}}
+
+/* Native Windows release, alongside the Android store. */
+.kp-store-grid--main{grid-template-columns:repeat(2,minmax(0,420px))}
+.kp-store--microsoft{position:relative;background:linear-gradient(125deg,#132c49,#143d63 62%,#223450);border-color:#79bfff99;color:#f1f8ff!important;box-shadow:0 10px 32px #0b74c82b,inset 0 1px 0 #ffffff18}
+.kp-store--microsoft:hover{border-color:#a8d9ff;box-shadow:0 12px 35px #1678c744,inset 0 1px 0 #ffffff24}
+.kp-store--microsoft .kp-store__icon{padding:8px;border-radius:11px;background:#071b30aa;border:1px solid #a7d5ff26}
+.kp-store--microsoft small{color:#b9dcff;opacity:1}
+.kp-store--microsoft .kp-store__arrow{color:#a6d9ff}
+@media(max-width:700px){.kp-store-grid--main{grid-template-columns:minmax(0,1fr)}}

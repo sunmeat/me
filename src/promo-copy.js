@@ -1,6 +1,7 @@
 // Authored copy for every supported portfolio edition. HV and Quenya are experimental adaptations.
 export const promoCopy = {
   "uk": {
+    "microsoft": "Відкрити в Microsoft Store",
     "nuget": "Перейти на NuGet",
     "newProject": "Новий проєкт",
     "headline": "Втеча з пекла починається тут.",
@@ -38,6 +39,7 @@ export const promoCopy = {
     "musicOff": "Вимкнути музику"
   },
   "en": {
+    "microsoft": "Get it on Microsoft Store",
     "nuget": "Explore on NuGet",
     "newProject": "New project",
     "headline": "Your escape from Hell begins here.",
@@ -75,6 +77,7 @@ export const promoCopy = {
     "musicOff": "Mute music"
   },
   "fr": {
+    "microsoft": "Voir sur Microsoft Store",
     "nuget": "Découvrir sur NuGet",
     "newProject": "Nouveau projet",
     "headline": "Votre fuite de l’enfer commence ici.",
@@ -112,6 +115,7 @@ export const promoCopy = {
     "musicOff": "Couper la musique"
   },
   "pt-BR": {
+    "microsoft": "Ver na Microsoft Store",
     "nuget": "Explorar no NuGet",
     "newProject": "Novo projeto",
     "headline": "Sua fuga do inferno começa aqui.",
@@ -149,6 +153,7 @@ export const promoCopy = {
     "musicOff": "Silenciar música"
   },
   "es": {
+    "microsoft": "Ver en Microsoft Store",
     "nuget": "Explorar en NuGet",
     "newProject": "Nuevo proyecto",
     "headline": "Tu huida del infierno comienza aquí.",
@@ -186,6 +191,7 @@ export const promoCopy = {
     "musicOff": "Silenciar música"
   },
   "zh": {
+    "microsoft": "在 Microsoft Store 中查看",
     "nuget": "在 NuGet 上探索",
     "newProject": "新项目",
     "headline": "逃离地狱，从这里开始。",
@@ -223,6 +229,7 @@ export const promoCopy = {
     "musicOff": "关闭音乐"
   },
   "ko-KP": {
+    "microsoft": "Microsoft Store에서 보기",
     "nuget": "NuGet에서 보기",
     "newProject": "새 프로그람",
     "headline": "지옥에서의 탈출은 여기서 시작됩니다.",
@@ -260,6 +267,7 @@ export const promoCopy = {
     "musicOff": "음악 끄기"
   },
   "ar": {
+    "microsoft": "عرض في Microsoft Store",
     "nuget": "استكشف على NuGet",
     "newProject": "مشروع جديد",
     "headline": "هروبك من الجحيم يبدأ هنا.",
@@ -297,6 +305,7 @@ export const promoCopy = {
     "musicOff": "كتم الموسيقى"
   },
   "sa": {
+    "microsoft": "Microsoft Store मध्ये पश्यतु",
     "nuget": "NuGet मध्ये पश्यतु",
     "newProject": "नूतनयोजना",
     "headline": "नरकात् पलायनम् इतः आरभ्यते।",
@@ -334,6 +343,7 @@ export const promoCopy = {
     "musicOff": "सङ्गीतं विरमयतु"
   },
   "de": {
+    "microsoft": "Im Microsoft Store ansehen",
     "nuget": "Auf NuGet entdecken",
     "newProject": "Neues Projekt",
     "headline": "Deine Flucht aus der Hölle beginnt hier.",
@@ -371,6 +381,7 @@ export const promoCopy = {
     "musicOff": "Musik ausschalten"
   },
   "ja": {
+    "microsoft": "Microsoft Store で見る",
     "nuget": "NuGet で見る",
     "newProject": "新プロジェクト",
     "headline": "地獄からの脱出はここから。",
@@ -408,6 +419,7 @@ export const promoCopy = {
     "musicOff": "音楽をオフ"
   },
   "hv": {
+    "microsoft": "Microsoft Store hen urnegon",
     "nuget": "NuGet hen urnegon",
     "newProject": "Arlie dārys",
     "headline": "Henu Aōhōr hen morghon.",
@@ -445,6 +457,7 @@ export const promoCopy = {
     "musicOff": "Līr umbagon"
   },
   "qya": {
+    "microsoft": "Á cenë Microsoft Store-essë",
     "nuget": "Á cenë NuGet-essë",
     "newProject": "Vinya carmë",
     "headline": "Orrómenna hostalë sinomë yesta.",
@@ -484,6 +497,7 @@ export const promoCopy = {
 };
 export const copyFor = lang => promoCopy[lang] || promoCopy.uk;
 export const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.maxcringe.knottypine';
+export const MICROSOFT_URL = 'https://apps.microsoft.com/detail/9P2VT0XTFQ2F';
 export const WEB_URL = 'https://knotty-pine.vercel.app/';
 export const PLAYGAMA_URL = 'https://playgama.ai/play/ob7jtocx4lchj3';
 export const MUSIC_URL = 'https://knotty-pine.vercel.app/audio/music/creepy-tokyogeisha.mp3';

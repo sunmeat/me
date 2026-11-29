@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";
 import {APPS,STATS} from "../src/data.js";
 import {SUPPORTED_LANGUAGES} from "../src/language-routing.js";
-import {promoCopy,copyFor,COVER,ART,PLAY_URL,PLAYGAMA_URL,WEB_URL,ITCH_URL,MUSIC_URL,gamePath} from "../src/promo-copy.js";
+import {promoCopy,copyFor,COVER,ART,PLAY_URL,MICROSOFT_URL,PLAYGAMA_URL,WEB_URL,ITCH_URL,MUSIC_URL,gamePath} from "../src/promo-copy.js";
 
 test("all 13 editions contain the complete carousel, game and app copy",()=>{
     assert.deepEqual(Object.keys(promoCopy).sort(),[...SUPPORTED_LANGUAGES].sort());
@@ -33,7 +33,10 @@ test("game page and privacy page route separately; Android is the primary destin
     assert.equal(ITCH_URL,"https://sunmeat.itch.io/knotty-pine");
     const page=readFileSync("src/components/KnottyPine.jsx","utf8");
     assert.equal(PLAYGAMA_URL,'https://playgama.ai/play/ob7jtocx4lchj3');
-    assert.ok(page.indexOf('url:PLAY_URL')<page.indexOf('url:PLAYGAMA_URL'));
+    assert.equal(MICROSOFT_URL,"https://apps.microsoft.com/detail/9P2VT0XTFQ2F");
+    assert.ok(page.indexOf('url:PLAY_URL')<page.indexOf('url:MICROSOFT_URL'));
+    assert.ok(page.indexOf('url:MICROSOFT_URL')<page.indexOf('url:PLAYGAMA_URL'));
+    assert.match(page,/kp-store--microsoft/);
     assert.ok(page.indexOf('url:PLAYGAMA_URL')<page.indexOf('url:WEB_URL'));
     assert.ok(page.indexOf('url:WEB_URL')<page.indexOf('url:ITCH_URL'));
     assert.match(page,/getLanguagePath\(language\)/);
@@ -56,8 +59,8 @@ test("carousel advances automatically left without visible controls",()=>{
 test("game page has a single set of links, language flags and page-scoped music",()=>{
  const page=readFileSync("src/components/KnottyPine.jsx","utf8");
  assert.doesNotMatch(page,/className="kp-platform"/);
- assert.match(page,/buttons\(stores.slice\(0,1\)\)/);
- assert.match(page,/buttons\(stores.slice\(1\)\)/);
+ assert.match(page,/buttons\(stores.slice\(0,2\)\)/);
+ assert.match(page,/buttons\(stores.slice\(2\)\)/);
  assert.match(page,/GameFlag/);
  assert.match(page,/new Audio\(MUSIC_URL\)/);
  assert.match(page,/pagehide/);
