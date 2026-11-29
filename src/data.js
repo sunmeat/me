@@ -411,7 +411,7 @@ export const SOCIALS = [
     {label: "HackerRank", href: "https://www.hackerrank.com/sunmeat", icon: "code"},
     {label: "Duolingo", href: "https://duolingo.com/profile/taemnus", icon: "duolingo"},
     {label: "Linktree", href: "https://linktr.ee/sunmeat", icon: "linktree"},
-    {label: "My Android Apps", href: "https://play.google.com/store/apps/developer?id=sunmeat", icon: "star"},
+    {label: "My Android Apps", href: "https://sunmeat.dev/#apps", icon: "star"},
 ];
 
 export const TERMINAL_LINES = [
