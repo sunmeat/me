@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 import Icon from "./Icon.jsx";
-import {NAV_LINKS, COFFEE_URL} from "../data.js";
+import {NAV_LINKS} from "../data.js";
 import {useLanguage, withTranslation} from "../i18n.jsx";
 
 function Flag({country, label}) {
@@ -280,9 +280,9 @@ function Nav() {
                     ))}
                 </nav>
 
-                <a className="btn btn--coffee" href={COFFEE_URL} target="_blank" rel="noopener noreferrer">
+                <a className="btn btn--coffee" href={language === "uk" ? "/support" : "/support?lang=en"}>
                     <Icon name={language === "cu" ? "goblet" : "coffee"} size={15}/>
-                    {language === "cu" ? "милостыня" : "Buy me a coffee"}
+                    <span translate="no">{language === "uk" ? "Підтримати" : "Support"}</span>
                 </a>
 
                 <a className="btn btn--ghost nav__cta" href="mailto:sunmeatrich@gmail.com">

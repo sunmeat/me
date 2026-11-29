@@ -9,6 +9,10 @@
   ],
   "rewrites": [
     {
+      "source": "/support",
+      "destination": "/index.html"
+    },
+    {
       "source": "/knotty-pine",
       "destination": "/index.html"
     },
