@@ -4,14 +4,80 @@ import {supportTranslations} from "../support-translations.js";
 import SnowGlobe from "./SnowGlobe.jsx";
 import SeasonalSnow from "./SeasonalSnow.jsx";
 import SupportLanguage from "./SupportLanguage.jsx";
-import {PULSE_URL, pulseDescription} from "../pulse-copy.js";
-import {GUARD_URL, guardDescription} from "../guard-copy.js";
 import {APPS, COFFEE_URL} from "../data.js";
 import "./styles/Support.css";
 
 const PATREON_URL = "https://www.patreon.com/sunmeat";
 const GITHUB_URL = "https://github.com/sunmeat";
 const PRISM_URL = "https://www.nuget.org/packages/Sunmeat.Prism";
+const NUGET_CATALOG_URL = "https://www.nuget.org/packages?q=sunmeat";
+const catalogCopy = {
+    "en": [
+        "More .NET projects",
+        "Discover the growing Sunmeat ecosystem: open-source C# libraries and tools that simplify everyday development and help you build cleaner, more reliable software.",
+        "Explore all packages on NuGet"
+    ],
+    "uk": [
+        "Більше проєктів .NET",
+        "Відкрийте для себе екосистему Sunmeat, яка постійно зростає: бібліотеки C# та інструменти з відкритим кодом, що спрощують повсякденну розробку й допомагають створювати чистіше та надійніше програмне забезпечення.",
+        "Переглянути всі пакети на NuGet"
+    ],
+    "fr": [
+        "Plus de projets .NET",
+        "Découvrez l’écosystème Sunmeat en pleine croissance : des bibliothèques C# et des outils open source pour simplifier le développement quotidien et créer des logiciels plus clairs et fiables.",
+        "Voir tous les packages sur NuGet"
+    ],
+    "es": [
+        "Más proyectos .NET",
+        "Descubre el ecosistema Sunmeat, en constante crecimiento: bibliotecas C# y herramientas de código abierto para simplificar el desarrollo diario y crear software más limpio y fiable.",
+        "Ver todos los paquetes en NuGet"
+    ],
+    "pt-BR": [
+        "Mais projetos .NET",
+        "Conheça o ecossistema Sunmeat em constante expansão: bibliotecas C# e ferramentas de código aberto para simplificar o desenvolvimento cotidiano e criar software mais limpo e confiável.",
+        "Ver todos os pacotes no NuGet"
+    ],
+    "de": [
+        "Weitere .NET-Projekte",
+        "Entdecken Sie das wachsende Sunmeat-Ökosystem: Open-Source-C#-Bibliotheken und Werkzeuge, die den Entwicklungsalltag vereinfachen und dabei helfen, sauberere und zuverlässigere Software zu erstellen.",
+        "Alle Pakete auf NuGet ansehen"
+    ],
+    "zh": [
+        "更多 .NET 项目",
+        "探索不断成长的 Sunmeat 生态系统：开源 C# 库和工具，让日常开发更简单，帮助你构建更简洁、更可靠的软件。",
+        "在 NuGet 上查看所有软件包"
+    ],
+    "ja": [
+        "その他の .NET プロジェクト",
+        "成長を続ける Sunmeat エコシステムをご覧ください。オープンソースの C# ライブラリやツールが日々の開発を簡単にし、より明快で信頼性の高いソフトウェアの構築を支援します。",
+        "NuGet ですべてのパッケージを見る"
+    ],
+    "ar": [
+        "المزيد من مشاريع ‎.NET",
+        "اكتشف منظومة Sunmeat المتنامية: مكتبات C# وأدوات مفتوحة المصدر تسهّل التطوير اليومي وتساعدك على إنشاء برمجيات أوضح وأكثر موثوقية.",
+        "عرض جميع الحزم على NuGet"
+    ],
+    "ko-KP": [
+        "더 많은 .NET 프로젝트",
+        "계속 성장하는 Sunmeat 생태계를 살펴보십시오. 공개 원천코드 C# 라이브러리와 도구로 일상적인 개발을 간편하게 하고 더욱 깔끔하고 믿음직한 소프트웨어를 만들 수 있습니다.",
+        "NuGet에서 모든 패키지 보기"
+    ],
+    "sa": [
+        "अन्यानि .NET निर्माणकार्याणि",
+        "वर्धमानं Sunmeat साधनसमूहं पश्यतु। मुक्तस्रोताः C# ग्रन्थालयाः साधनानि च नित्यं तन्त्रांशविकासं सरलं कुर्वन्ति।",
+        "NuGet मध्ये सर्वाणि साधनानि पश्यतु"
+    ],
+    "hv": [
+        "Tolī .NET vāedar",
+        "Sunmeat · C# se .NET · iderēptre vāedar. NuGet.",
+        "NuGet vāedar"
+    ],
+    "qya": [
+        "Amba .NET carmar",
+        "Sunmeat · C# ar .NET · latya carmar. Carmar NuGet-ssë.",
+        "Cenë ilyë carmar NuGet-ssë"
+    ]
+};
 const copy = {
     ...supportTranslations,
     en: {
@@ -83,6 +149,7 @@ function External({href, className, children}) {
 export default function Support() {
     const [language, setLanguage] = useState(() => getSupportLanguage(window.location.pathname, window.location.search));
     const t = copy[language] || copy.en;
+    const [catalogTitle, catalogDescription, catalogLink] = catalogCopy[language] || catalogCopy.en;
     useEffect(() => {
         const sync = () => {
             const next = getSupportLanguage(window.location.pathname, window.location.search);
@@ -142,9 +209,7 @@ export default function Support() {
                         <span className="sup-tag">.NET · C# · OSS</span>
                         <div className="sup-card-icon" aria-hidden="true">{"{ }"}</div><h3>{t.dotnetTitle}</h3><p>{t.dotnetDesc}</p>
                         <div className="sup-project-item"><div><strong>Sunmeat.Prism</strong><p>{t.prism}</p></div><div className="sup-project-actions"><External href={PRISM_URL} className="sup-project-link">{t.nuget}</External><External href="https://github.com/sunmeat/prism" className="sup-project-link sup-project-link--secondary">{t.repo}</External></div></div>
-                        <div className="sup-project-item sup-project-item--pulse"><div><strong>Sunmeat.Pulse</strong><p>{pulseDescription(language)}</p></div><div className="sup-project-actions"><External href={PULSE_URL} className="sup-project-link">{t.nuget}</External><External href="https://github.com/sunmeat/pulse" className="sup-project-link sup-project-link--secondary">{t.repo}</External></div></div>
-                        <div className="sup-project-item"><div><strong>Sunmeat.Guard</strong><p>{guardDescription(language)}</p></div><div className="sup-project-actions"><External href={GUARD_URL} className="sup-project-link">{t.nuget}</External><External href="https://github.com/sunmeat/guard" className="sup-project-link sup-project-link--secondary">{t.repo}</External></div></div>
-                        <External href={GITHUB_URL} className="sup-link">{t.allCode}</External>
+                        <div className="sup-project-item sup-project-item--catalog"><div><strong>{catalogTitle}</strong><p>{catalogDescription}</p></div><div className="sup-project-actions"><External href={NUGET_CATALOG_URL} className="sup-project-link">{catalogLink}</External></div></div>
                     </article>
                     <article className="sup-card sup-card--android">
                         <span className="sup-tag">ANDROID · GOOGLE PLAY</span>
