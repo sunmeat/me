@@ -1,6 +1,7 @@
 // Authored copy for every supported portfolio edition. HV and Quenya are experimental adaptations.
 export const promoCopy = {
   "uk": {
+    "nuget": "Перейти на NuGet",
     "newProject": "Новий проєкт",
     "headline": "Втеча з пекла починається тут.",
     "description": "Грайте за Фіону: біжіть крізь палаючий сосновий ліс, збирайте душі, оминайте пастки та встановлюйте рекорди.",
@@ -37,6 +38,7 @@ export const promoCopy = {
     "musicOff": "Вимкнути музику"
   },
   "en": {
+    "nuget": "Explore on NuGet",
     "newProject": "New project",
     "headline": "Your escape from Hell begins here.",
     "description": "Play as Fiona: race through a burning pine forest, collect souls, dodge traps and beat your records.",
@@ -73,6 +75,7 @@ export const promoCopy = {
     "musicOff": "Mute music"
   },
   "fr": {
+    "nuget": "Découvrir sur NuGet",
     "newProject": "Nouveau projet",
     "headline": "Votre fuite de l’enfer commence ici.",
     "description": "Incarnez Fiona : traversez une forêt de pins en flammes, collectez des âmes, évitez les pièges et battez vos records.",
@@ -109,6 +112,7 @@ export const promoCopy = {
     "musicOff": "Couper la musique"
   },
   "pt-BR": {
+    "nuget": "Explorar no NuGet",
     "newProject": "Novo projeto",
     "headline": "Sua fuga do inferno começa aqui.",
     "description": "Jogue como Fiona: corra por uma floresta de pinheiros em chamas, colete almas, evite armadilhas e supere recordes.",
@@ -145,6 +149,7 @@ export const promoCopy = {
     "musicOff": "Silenciar música"
   },
   "es": {
+    "nuget": "Explorar en NuGet",
     "newProject": "Nuevo proyecto",
     "headline": "Tu huida del infierno comienza aquí.",
     "description": "Juega como Fiona: corre por un bosque de pinos en llamas, recoge almas, esquiva trampas y supera tus récords.",
@@ -181,6 +186,7 @@ export const promoCopy = {
     "musicOff": "Silenciar música"
   },
   "zh": {
+    "nuget": "在 NuGet 上探索",
     "newProject": "新项目",
     "headline": "逃离地狱，从这里开始。",
     "description": "化身菲奥娜，穿越燃烧的松林，收集灵魂，躲避陷阱，挑战自己的纪录。",
@@ -217,6 +223,7 @@ export const promoCopy = {
     "musicOff": "关闭音乐"
   },
   "ko-KP": {
+    "nuget": "NuGet에서 보기",
     "newProject": "새 프로그람",
     "headline": "지옥에서의 탈출은 여기서 시작됩니다.",
     "description": "피오나가 되여 불타는 소나무숲을 달리며 령혼을 모으고 함정을 피하여 기록에 도전하십시오.",
@@ -253,6 +260,7 @@ export const promoCopy = {
     "musicOff": "음악 끄기"
   },
   "ar": {
+    "nuget": "استكشف على NuGet",
     "newProject": "مشروع جديد",
     "headline": "هروبك من الجحيم يبدأ هنا.",
     "description": "العب بشخصية فيونا واركض عبر غابة صنوبر مشتعلة واجمع الأرواح وتجنب الفخاخ وحطم أرقامك القياسية.",
@@ -289,6 +297,7 @@ export const promoCopy = {
     "musicOff": "كتم الموسيقى"
   },
   "sa": {
+    "nuget": "NuGet मध्ये पश्यतु",
     "newProject": "नूतनयोजना",
     "headline": "नरकात् पलायनम् इतः आरभ्यते।",
     "description": "फियोनारूपेण दह्यमाने वने धावतु, आत्मनः सङ्गृह्णातु, पाशान् वर्जयतु, स्वकीर्तिं वर्धयतु।",
@@ -325,6 +334,7 @@ export const promoCopy = {
     "musicOff": "सङ्गीतं विरमयतु"
   },
   "de": {
+    "nuget": "Auf NuGet entdecken",
     "newProject": "Neues Projekt",
     "headline": "Deine Flucht aus der Hölle beginnt hier.",
     "description": "Spiele Fiona: renne durch einen brennenden Kiefernwald, sammle Seelen, weiche Fallen aus und brich Rekorde.",
@@ -361,6 +371,7 @@ export const promoCopy = {
     "musicOff": "Musik ausschalten"
   },
   "ja": {
+    "nuget": "NuGet で見る",
     "newProject": "新プロジェクト",
     "headline": "地獄からの脱出はここから。",
     "description": "フィオナとなって燃える松林を駆け抜け、魂を集め、罠を避けて自己記録に挑戦しよう。",
@@ -397,6 +408,7 @@ export const promoCopy = {
     "musicOff": "音楽をオフ"
   },
   "hv": {
+    "nuget": "NuGet hen urnegon",
     "newProject": "Arlie dārys",
     "headline": "Henu Aōhōr hen morghon.",
     "description": "Fiona issa: arlī ilagon, perzys se ānogar, qrinuntys gīmigon.",
@@ -433,6 +445,7 @@ export const promoCopy = {
     "musicOff": "Līr umbagon"
   },
   "qya": {
+    "nuget": "Á cenë NuGet-essë",
     "newProject": "Vinya carmë",
     "headline": "Orrómenna hostalë sinomë yesta.",
     "description": "Á milyë Fiona: norë ter náre taurë, hosta fëar, auta raxar ar túra tyé.",
@@ -478,3 +491,8 @@ export const ITCH_URL = 'https://sunmeat.itch.io/knotty-pine';
 export const COVER = '/photo_2026-11-28_20-10-03.jpg';
 export const ART = '/photo_2026-11-28_20-05-28.jpg';
 export const gamePath = lang => '/knotty-pine' + (lang === 'uk' ? '' : '?lang='+encodeURIComponent(lang));
+
+export const NUGET_BANNER = "/Новые проекты Sunmeat_ неоновые .NET-библиотеки.png";
+export const NUGET_URL = "https://www.nuget.org/packages?q=sunmeat";
+export const PROMO_SLIDE_COUNT = 3;
+export const nextPromoSlide = index => (index + 1) % PROMO_SLIDE_COUNT;

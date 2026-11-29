@@ -65,3 +65,17 @@ test("game page has a single set of links, language flags and page-scoped music"
  assert.match(page,/track.pause\(\)/);
  assert.match(MUSIC_URL,/creepy-tokyogeisha\.mp3$/);
 });
+
+test("third carousel slide uses the uploaded NuGet banner and cycles through all three slides",async()=>{
+    const {NUGET_BANNER,NUGET_URL,PROMO_SLIDE_COUNT,nextPromoSlide}=await import("../src/promo-copy.js");
+    assert.ok(existsSync("public"+NUGET_BANNER));
+    assert.equal(NUGET_URL,"https://www.nuget.org/packages?q=sunmeat");
+    assert.equal(PROMO_SLIDE_COUNT,3);
+    assert.deepEqual([0,1,2].map(nextPromoSlide),[1,2,0]);
+    const jsx=readFileSync("src/components/PromoCarousel.jsx","utf8");
+    assert.ok(jsx.indexOf("slideClass(0)")<jsx.indexOf("slideClass(1)")&&jsx.indexOf("slideClass(1)")<jsx.indexOf("slideClass(2)"));
+    assert.match(jsx,/href=\{NUGET_URL\}/);
+    assert.match(jsx,/src=\{NUGET_BANNER\}/);
+    assert.match(jsx,/\{t\.nuget\}/);
+    assert.match(jsx,/previous===i/);
+});
