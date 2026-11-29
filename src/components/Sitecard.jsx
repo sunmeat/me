@@ -3,6 +3,7 @@ import Icon from "./Icon.jsx";
 import {pulseDescription} from "../pulse-copy.js";
 import {guardDescription} from "../guard-copy.js";
 import {diffDescription} from "../diff-copy.js";
+import {morphDescription} from "../morph-copy.js";
 
 // Explicit card translations keep technical names intact even in experimental locales.
 const PRISM_COPY = {
@@ -27,9 +28,10 @@ function SiteCard({site}) {
     const isPulse = site.id === "sunmeat-pulse";
     const isGuard = site.id === "sunmeat-guard";
     const isDiff = site.id === "sunmeat-diff";
-    const isLibrary = isPrism || isPulse || isGuard || isDiff;
+    const isMorph = site.id === "sunmeat-morph";
+    const isLibrary = isPrism || isPulse || isGuard || isDiff || isMorph;
     const libraryLabels = PRISM_COPY[language] || PRISM_COPY.en;
-    const prismCopy = isDiff ? [libraryLabels[0], diffDescription(language), libraryLabels[2], libraryLabels[3]] : isGuard ? [libraryLabels[0], guardDescription(language), libraryLabels[2], libraryLabels[3]] : isPulse ? [libraryLabels[0], pulseDescription(language), libraryLabels[2], libraryLabels[3]] : isPrism ? libraryLabels : null;
+    const prismCopy = isMorph ? [libraryLabels[0], morphDescription(language), libraryLabels[2], libraryLabels[3]] : isDiff ? [libraryLabels[0], diffDescription(language), libraryLabels[2], libraryLabels[3]] : isGuard ? [libraryLabels[0], guardDescription(language), libraryLabels[2], libraryLabels[3]] : isPulse ? [libraryLabels[0], pulseDescription(language), libraryLabels[2], libraryLabels[3]] : isPrism ? libraryLabels : null;
     const status = isLibrary ? "live" : site.status;
 
     return (

@@ -293,6 +293,16 @@ export const SITES = [
         desc: "Every change tells a story. An open-source library for .NET 8, 9, 10 and 11 that compares objects, text, JSON, XML, binary data, files and directories, with reversible patches and structured reports.",
     },
     {
+        id: "sunmeat-morph",
+        name: "Sunmeat.Morph",
+        url: "https://www.nuget.org/packages/Sunmeat.Morph/1.0.0",
+        domain: "nuget.org/packages/Sunmeat.Morph",
+        mono: "🦋",
+        tag: ".NET Library",
+        status: "live",
+        desc: "Change the shape. Keep the essence. An open-source library for .NET 8, 9, 10 and 11 for object mapping, type conversion, deep and shallow cloning, merging and protected partial updates.",
+    },
+    {
         id: "happy-lena",
         name: "Happy Lena",
         url: "https://happy-lena.netlify.app/",
