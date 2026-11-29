@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useState} from "react";
 import {useLanguage} from "../i18n.jsx";
 import {copyFor,gamePath,COVER} from "../promo-copy.js";
 import StarlinkOffer from "./StarlinkOffer.jsx";
@@ -6,21 +6,30 @@ import "./styles/PromoCarousel.css";
 
 export default function PromoCarousel(){
     const {language}=useLanguage(), t=copyFor(language);
-    const [active,setActive]=useState(0),[paused,setPaused]=useState(false),[hover,setHover]=useState(false),[focus,setFocus]=useState(false);
+    const [active,setActive]=useState(0),[started,setStarted]=useState(false),[focus,setFocus]=useState(false);
     const [reduced,setReduced]=useState(()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    const start=useRef(null);
-    useEffect(()=>{const q=window.matchMedia("(prefers-reduced-motion: reduce)");const change=()=>setReduced(q.matches);q.addEventListener("change",change);return()=>q.removeEventListener("change",change)},[]);
-    useEffect(()=>{if(paused||hover||focus||reduced)return;const timer=setInterval(()=>{if(!document.hidden)setActive(v=>1-v)},7500);return()=>clearInterval(timer)},[paused,hover,focus,reduced,active]);
-    const change=()=>setActive(v=>1-v);
-    return <section className="promo-carousel" aria-label={t.featured} onMouseEnter={()=>setHover(true)} onMouseLeave={()=>setHover(false)} onFocusCapture={()=>setFocus(true)} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocus(false)}} onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();change()}}}>
-        <div className="promo-carousel__bar"><span>{t.featured}</span><div className="promo-carousel__controls">
-            <button type="button" aria-label={t.prev} onClick={change}>‹</button>
-            <button type="button" aria-label={t.next} onClick={change}>›</button>
-            {!reduced&&<button type="button" aria-label={paused?t.resume:t.pause} aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?"▶":"Ⅱ"}</button>}
-        </div></div>
-        <div className="promo-carousel__stage" onTouchStart={e=>{start.current=e.touches[0].clientX}} onTouchEnd={e=>{if(start.current!==null&&Math.abs(e.changedTouches[0].clientX-start.current)>55)change();start.current=null}}>
-            <div className="promo-carousel__slide" hidden={active!==0}><StarlinkOffer/></div>
-            <div className="promo-carousel__slide" hidden={active!==1}>
+    useEffect(()=>{
+        const q=window.matchMedia("(prefers-reduced-motion: reduce)");
+        const change=()=>setReduced(q.matches);
+        q.addEventListener("change",change);
+        return()=>q.removeEventListener("change",change);
+    },[]);
+    useEffect(()=>{
+        if(reduced||focus)return;
+        const timer=setInterval(()=>{
+            if(document.hidden)return;
+            setStarted(true);
+            setActive(v=>1-v);
+        },5000);
+        return()=>clearInterval(timer);
+    },[focus,reduced]);
+    const slideClass=i=>"promo-carousel__slide "+(active===i?(started?"is-entering":"is-current"):(started?"is-leaving":"is-waiting"));
+    return <section className="promo-carousel" aria-label={t.featured}
+        onFocusCapture={()=>setFocus(true)}
+        onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocus(false)}}>
+        <div className="promo-carousel__stage">
+            <div className={slideClass(0)} inert={!reduced&&active!==0} aria-hidden={!reduced&&active!==0?true:undefined}><StarlinkOffer/></div>
+            <div className={slideClass(1)} inert={!reduced&&active!==1} aria-hidden={!reduced&&active!==1?true:undefined}>
                 <a className="promo-game" href={gamePath(language)}>
                     <img src={COVER} alt="" width="1280" height="640"/>
                     <div className="promo-game__shade"/>
@@ -28,6 +37,5 @@ export default function PromoCarousel(){
                 </a>
             </div>
         </div>
-        <div className="promo-carousel__dots">{["Starlink","KNOTTY PINE"].map((label,i)=><button key={label} type="button" aria-current={active===i?"true":undefined} aria-label={label} onClick={()=>setActive(i)}><span/>{label}</button>)}</div>
     </section>
 }

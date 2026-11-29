@@ -27,7 +27,8 @@ export const promoCopy = {
     "ready": "Готові до втечі?",
     "apps": "7 застосунків у Google Play: корисні інструменти, ігри та рішення для бізнесу.",
     "count": "Опубліковано 7 мобільних застосунків.",
-    "genre": "3D-ранер"
+    "genre": "3D-ранер",
+    "itch": "Грати на itch.io"
   },
   "en": {
     "newProject": "New project",
@@ -56,7 +57,8 @@ export const promoCopy = {
     "ready": "Ready to escape?",
     "apps": "7 apps on Google Play: utilities, games and business tools.",
     "count": "7 mobile apps published.",
-    "genre": "3D runner"
+    "genre": "3D runner",
+    "itch": "Play on itch.io"
   },
   "fr": {
     "newProject": "Nouveau projet",
@@ -85,7 +87,8 @@ export const promoCopy = {
     "ready": "Prêt à vous échapper ?",
     "apps": "7 applications sur Google Play : outils, jeux et solutions professionnelles.",
     "count": "7 applications mobiles publiées.",
-    "genre": "Runner 3D"
+    "genre": "Runner 3D",
+    "itch": "Jouer sur itch.io"
   },
   "pt-BR": {
     "newProject": "Novo projeto",
@@ -114,7 +117,8 @@ export const promoCopy = {
     "ready": "Pronto para escapar?",
     "apps": "7 apps no Google Play: utilitários, jogos e ferramentas comerciais.",
     "count": "7 aplicativos móveis publicados.",
-    "genre": "Runner 3D"
+    "genre": "Runner 3D",
+    "itch": "Jogar no itch.io"
   },
   "es": {
     "newProject": "Nuevo proyecto",
@@ -143,7 +147,8 @@ export const promoCopy = {
     "ready": "¿Listo para escapar?",
     "apps": "7 aplicaciones en Google Play: utilidades, juegos y herramientas comerciales.",
     "count": "7 aplicaciones móviles publicadas.",
-    "genre": "Runner 3D"
+    "genre": "Runner 3D",
+    "itch": "Jugar en itch.io"
   },
   "zh": {
     "newProject": "新项目",
@@ -172,7 +177,8 @@ export const promoCopy = {
     "ready": "准备好逃离了吗？",
     "apps": "Google Play 上已有 7 款应用：工具、游戏和商业服务。",
     "count": "已发布 7 款移动应用。",
-    "genre": "3D 跑酷"
+    "genre": "3D 跑酷",
+    "itch": "在 itch.io 上游玩"
   },
   "ko-KP": {
     "newProject": "새 프로그람",
@@ -201,7 +207,8 @@ export const promoCopy = {
     "ready": "탈출할 준비가 되였습니까?",
     "apps": "Google Play에 실용도구, 유희, 상업용 도구 등 7개 응용프로그람이 공개되였습니다.",
     "count": "7개 이동통신용 응용프로그람 공개.",
-    "genre": "3차원 달리기 유희"
+    "genre": "3차원 달리기 유희",
+    "itch": "itch.io에서 유희하기"
   },
   "ar": {
     "newProject": "مشروع جديد",
@@ -230,7 +237,8 @@ export const promoCopy = {
     "ready": "هل أنت مستعد للهروب؟",
     "apps": "7 تطبيقات على Google Play: أدوات وألعاب وحلول للأعمال.",
     "count": "نُشرت 7 تطبيقات للهواتف المحمولة.",
-    "genre": "لعبة ركض ثلاثية الأبعاد"
+    "genre": "لعبة ركض ثلاثية الأبعاد",
+    "itch": "العب على itch.io"
   },
   "sa": {
     "newProject": "नूतनयोजना",
@@ -259,7 +267,8 @@ export const promoCopy = {
     "ready": "पलायनाय सज्जः?",
     "apps": "Google Play मध्ये ७ अनुप्रयोगाः: उपकरणानि क्रीडाः व्यापारसाधनानि च।",
     "count": "७ चलदूरभाषानुप्रयोगाः प्रकाशिताः।",
-    "genre": "त्रिविमधावनक्रीडा"
+    "genre": "त्रिविमधावनक्रीडा",
+    "itch": "itch.io मध्ये क्रीडतु"
   },
   "de": {
     "newProject": "Neues Projekt",
@@ -288,7 +297,8 @@ export const promoCopy = {
     "ready": "Bereit zur Flucht?",
     "apps": "7 Apps bei Google Play: Werkzeuge, Spiele und Geschäftslösungen.",
     "count": "7 mobile Apps veröffentlicht.",
-    "genre": "3D-Runner"
+    "genre": "3D-Runner",
+    "itch": "Auf itch.io spielen"
   },
   "ja": {
     "newProject": "新プロジェクト",
@@ -317,7 +327,8 @@ export const promoCopy = {
     "ready": "脱出の準備はできた？",
     "apps": "Google Play でツール、ゲーム、ビジネス向けアプリを7本公開中。",
     "count": "公開済みモバイルアプリ7本。",
-    "genre": "3Dランナー"
+    "genre": "3Dランナー",
+    "itch": "itch.io で遊ぶ"
   },
   "hv": {
     "newProject": "Arlie dārys",
@@ -346,7 +357,8 @@ export const promoCopy = {
     "ready": "Sȳrī iksā?",
     "apps": "Google Play: 7 vāedar, kēli se dārys.",
     "count": "7 urnegtos Android vāedar.",
-    "genre": "3D kēli"
+    "genre": "3D kēli",
+    "itch": "itch.io hen kēli"
   },
   "qya": {
     "newProject": "Vinya carmë",
@@ -375,12 +387,14 @@ export const promoCopy = {
     "ready": "Manwë nályë?",
     "apps": "Google Play: 7 carmar, tyaliër ar carmar maurië.",
     "count": "7 Andróida carmar latyaine.",
-    "genre": "3D norië"
+    "genre": "3D norië",
+    "itch": "Á tyalë itch.io-ssë"
   }
 };
 export const copyFor = lang => promoCopy[lang] || promoCopy.uk;
 export const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.maxcringe.knottypine';
 export const WEB_URL = 'https://knotty-pine.vercel.app/';
+export const ITCH_URL = 'https://sunmeat.itch.io/knotty-pine';
 export const COVER = '/photo_2026-11-28_20-10-03.jpg';
 export const ART = '/photo_2026-11-28_20-05-28.jpg';
 export const gamePath = lang => '/knotty-pine' + (lang === 'uk' ? '' : '?lang='+encodeURIComponent(lang));

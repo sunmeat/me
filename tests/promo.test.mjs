@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";
 import {APPS,STATS} from "../src/data.js";
 import {SUPPORTED_LANGUAGES} from "../src/language-routing.js";
-import {promoCopy,copyFor,COVER,ART,PLAY_URL,WEB_URL,gamePath} from "../src/promo-copy.js";
+import {promoCopy,copyFor,COVER,ART,PLAY_URL,WEB_URL,ITCH_URL,gamePath} from "../src/promo-copy.js";
 
 test("all 13 editions contain the complete carousel, game and app copy",()=>{
     assert.deepEqual(Object.keys(promoCopy).sort(),[...SUPPORTED_LANGUAGES].sort());
@@ -30,11 +30,23 @@ test("game page and privacy page route separately; Android is the primary destin
     assert.ok(vercel.rewrites.some(r=>r.source==="/knotty-pine"&&r.destination==="/index.html"));
     assert.ok(vercel.rewrites.some(r=>r.source==="/knotty-pine/privacy"&&r.destination==="/knotty-pine/privacy.html"));
     assert.equal(WEB_URL,"https://knotty-pine.vercel.app/");
+    assert.equal(ITCH_URL,"https://sunmeat.itch.io/knotty-pine");
     const page=readFileSync("src/components/KnottyPine.jsx","utf8");
     assert.ok(page.indexOf('url:PLAY_URL')<page.indexOf('url:WEB_URL'));
+    assert.ok(page.indexOf('url:WEB_URL')<page.indexOf('url:ITCH_URL'));
     assert.match(page,/getLanguagePath\(language\)/);
     const carousel=readFileSync("src/components/PromoCarousel.jsx","utf8");
     assert.match(carousel,/<StarlinkOffer\/>/);
     assert.match(carousel,/href=\{gamePath\(language\)\}/);
     assert.match(carousel,/prefers-reduced-motion/);
+});
+
+test("carousel advances automatically left without visible controls",()=>{
+    const jsx=readFileSync("src/components/PromoCarousel.jsx","utf8");
+    const css=readFileSync("src/components/styles/PromoCarousel.css","utf8");
+    assert.match(jsx,/},5000\)/);
+    assert.doesNotMatch(jsx,/<button|promo-carousel__dots|promo-carousel__controls/);
+    assert.match(css,/promo-enter-left/);
+    assert.match(css,/translateX\(-100%\)/);
+    assert.match(css,/prefers-reduced-motion:reduce/);
 });
