@@ -215,7 +215,7 @@ export default function Support() {
                         <span className="sup-tag">ANDROID · GOOGLE PLAY</span>
                         <div className="sup-card-icon" aria-hidden="true">▦</div><h3>{t.androidTitle}</h3><p>{t.androidDesc}</p>
                         <div className="sup-apps" id="android-apps" aria-label={t.appList}>{APPS.map(app => <a href={app.url} key={app.id} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">{app.mono}</span><span>{app.name}</span><span aria-hidden="true">↗</span></a>)}</div>
-                        <a href={portfolioUrl + "#apps"} className="sup-link">{t.allApps} →</a>
+                        <External href="https://play.google.com/store/apps/dev?id=8067905716670430073" className="sup-link">{t.allApps}</External>
                     </article>
                 </div>
             </section>
