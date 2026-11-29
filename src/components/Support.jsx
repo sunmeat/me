@@ -5,6 +5,7 @@ import SnowGlobe from "./SnowGlobe.jsx";
 import SeasonalSnow from "./SeasonalSnow.jsx";
 import SupportLanguage from "./SupportLanguage.jsx";
 import {PULSE_URL, pulseDescription} from "../pulse-copy.js";
+import {GUARD_URL, guardDescription} from "../guard-copy.js";
 import {APPS, COFFEE_URL} from "../data.js";
 import "./styles/Support.css";
 
@@ -142,6 +143,7 @@ export default function Support() {
                         <div className="sup-card-icon" aria-hidden="true">{"{ }"}</div><h3>{t.dotnetTitle}</h3><p>{t.dotnetDesc}</p>
                         <div className="sup-project-item"><div><strong>Sunmeat.Prism</strong><p>{t.prism}</p></div><div className="sup-project-actions"><External href={PRISM_URL} className="sup-project-link">{t.nuget}</External><External href="https://github.com/sunmeat/prism" className="sup-project-link sup-project-link--secondary">{t.repo}</External></div></div>
                         <div className="sup-project-item sup-project-item--pulse"><div><strong>Sunmeat.Pulse</strong><p>{pulseDescription(language)}</p></div><div className="sup-project-actions"><External href={PULSE_URL} className="sup-project-link">{t.nuget}</External><External href="https://github.com/sunmeat/pulse" className="sup-project-link sup-project-link--secondary">{t.repo}</External></div></div>
+                        <div className="sup-project-item"><div><strong>Sunmeat.Guard</strong><p>{guardDescription(language)}</p></div><div className="sup-project-actions"><External href={GUARD_URL} className="sup-project-link">{t.nuget}</External><External href="https://github.com/sunmeat/guard" className="sup-project-link sup-project-link--secondary">{t.repo}</External></div></div>
                         <External href={GITHUB_URL} className="sup-link">{t.allCode}</External>
                     </article>
                     <article className="sup-card sup-card--android">

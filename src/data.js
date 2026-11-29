@@ -12,13 +12,6 @@ export const NAV_LINKS = [
     {id: "contact", label: "Contact"},
 ];
 
-export const STATS = [
-    {value: "16", label: "Sites & projects"},
-    {value: "7", label: "Published Android apps"},
-    {value: "19+", label: "Years in software & teaching"},
-    {value: "250+", label: "GitHub repositories"},
-];
-
 export const SKILL_GROUPS = [
     {
         title: "Mobile",
@@ -280,6 +273,16 @@ export const SITES = [
         desc: "Feel the heartbeat of your application. An extensible open-source logging library for .NET 8, 9, 10 and 11, with structured logs, terminal themes, file exports, and optional SQLite and HTTP destinations.",
     },
     {
+        id: "sunmeat-guard",
+        name: "Sunmeat.Guard",
+        url: "https://www.nuget.org/packages/Sunmeat.Guard/1.0.0",
+        domain: "nuget.org/packages/Sunmeat.Guard",
+        mono: "🛡️",
+        tag: ".NET Library",
+        status: "live",
+        desc: "Validate everything. Complicate nothing. An open-source .NET 8, 9, 10 and 11 library for guard clauses and fluent validation of arguments, objects, collections, text, numbers, files and documents through one API.",
+    },
+    {
         id: "happy-lena",
         name: "Happy Lena",
         url: "https://happy-lena.netlify.app/",
@@ -350,6 +353,13 @@ export const SITES = [
         desc: "An interactive underwater arena built for TikTok LIVE Studio. Viewers become named fish, swim through a living reef, and compete through likes, gifts, growth and battles. Still in development.",
     },
 
+];
+
+export const STATS = [
+    {value: String(SITES.length), label: "Sites & projects"},
+    {value: "7", label: "Published Android apps"},
+    {value: "19+", label: "Years in software & teaching"},
+    {value: "250+", label: "GitHub repositories"},
 ];
 
 export const EXPERIENCE = [
