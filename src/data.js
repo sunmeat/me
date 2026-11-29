@@ -270,6 +270,16 @@ export const SITES = [
         desc: "One object. Any format. An open-source C# serialization library with a single API for Prism Binary, JSON, XML, YAML, TOML and CBOR. Available on NuGet for .NET 8, 9, 10 and 11.",
     },
     {
+        id: "sunmeat-pulse",
+        name: "Sunmeat.Pulse",
+        url: "https://www.nuget.org/packages/Sunmeat.Pulse/",
+        domain: "nuget.org/packages/Sunmeat.Pulse",
+        mono: "💓",
+        tag: ".NET Library",
+        status: "live",
+        desc: "Feel the heartbeat of your application. An extensible open-source logging library for .NET 8, 9, 10 and 11, with structured logs, terminal themes, file exports, and optional SQLite and HTTP destinations.",
+    },
+    {
         id: "happy-lena",
         name: "Happy Lena",
         url: "https://happy-lena.netlify.app/",

@@ -1,5 +1,6 @@
 import {useLanguage, withTranslation} from "../i18n.jsx";
 import Icon from "./Icon.jsx";
+import {pulseDescription} from "../pulse-copy.js";
 
 // Explicit card translations keep technical names intact even in experimental locales.
 const PRISM_COPY = {
@@ -21,16 +22,19 @@ const PRISM_COPY = {
 function SiteCard({site}) {
     const {language} = useLanguage();
     const isPrism = site.id === "sunmeat-prism";
-    const prismCopy = isPrism ? (PRISM_COPY[language] || PRISM_COPY.en) : null;
-    const status = isPrism ? "live" : site.status;
+    const isPulse = site.id === "sunmeat-pulse";
+    const isLibrary = isPrism || isPulse;
+    const libraryLabels = PRISM_COPY[language] || PRISM_COPY.en;
+    const prismCopy = isPulse ? [libraryLabels[0], pulseDescription(language), libraryLabels[2], libraryLabels[3]] : isPrism ? libraryLabels : null;
+    const status = isLibrary ? "live" : site.status;
 
     return (
-        <a className="site-card" translate={isPrism ? "no" : undefined} href={site.url} target="_blank" rel="noopener noreferrer">
+        <a className="site-card" translate={isLibrary ? "no" : undefined} href={site.url} target="_blank" rel="noopener noreferrer">
             <div className="site-card__top">
                 <div className="site-card__icon">{site.mono}</div>
                 <div className="site-card__heading">
-                    <h3>{isPrism ? "Sunmeat.Prism" : site.name}</h3>
-                    <span className="site-card__domain">{isPrism ? "nuget.org/packages/Sunmeat.Prism" : site.domain}</span>
+                    <h3>{isPulse ? "Sunmeat.Pulse" : isPrism ? "Sunmeat.Prism" : site.name}</h3>
+                    <span className="site-card__domain">{isPulse ? "nuget.org/packages/Sunmeat.Pulse" : isPrism ? "nuget.org/packages/Sunmeat.Prism" : site.domain}</span>
                 </div>
             </div>
             <p className="site-card__desc">{prismCopy ? prismCopy[1] : site.desc}</p>

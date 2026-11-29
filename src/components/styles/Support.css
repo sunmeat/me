@@ -120,3 +120,17 @@
 .sup-page[dir=rtl] .sup-brand{direction:ltr}
 @media(max-width:760px){.sup-hardship{padding:16px;gap:10px}.sup-visual{padding-bottom:18px}.sup-lang select{max-width:150px}.sup-globe-hint{font-size:.68rem}}
 @media(prefers-reduced-motion:reduce){.sup-heart-button:hover,.sup-heart-button:focus-visible,.sup-globe-heart{animation:none!important}}
+
+/* Orbit labels move along an ellipse at staggered phases, remaining upright. */
+.sup-chip-orbit{position:absolute;inset:0 0 24px;pointer-events:none;z-index:2}
+.sup-chip--orbit{position:absolute;top:0;left:0;offset-path:ellipse(40% 35% at 50% 46%);offset-rotate:0deg;offset-distance:var(--orbit-start);animation:sup-chip-travel 24s linear infinite;animation-delay:var(--orbit-delay);white-space:nowrap;padding:7px 11px;box-shadow:0 8px 24px #10091c55;backdrop-filter:blur(6px);background:#211a30d9}
+.sup-chip--orbit-0{--orbit-start:0%;--orbit-delay:0s;color:var(--sp-purple)}
+.sup-chip--orbit-1{--orbit-start:20%;--orbit-delay:-4.8s;color:var(--sp-rose)}
+.sup-chip--orbit-2{--orbit-start:40%;--orbit-delay:-9.6s;color:#f2d8ff}
+.sup-chip--orbit-3{--orbit-start:60%;--orbit-delay:-14.4s;color:#a6ddff}
+.sup-chip--orbit-4{--orbit-start:80%;--orbit-delay:-19.2s;color:#f6da9f}
+@keyframes sup-chip-travel{0%{offset-distance:0%;opacity:.95;transform:scale(1)}25%{opacity:.85;transform:scale(.91)}50%{opacity:.52;transform:scale(.83)}75%{opacity:.85;transform:scale(.93)}100%{offset-distance:100%;opacity:.95;transform:scale(1)}}
+.sup-project-item--pulse{margin-top:-8px}
+@media(max-width:760px){.sup-chip--orbit{padding:5px 7px;font-size:.66rem;offset-path:ellipse(39% 34% at 50% 44%)}}
+@supports not (offset-path:ellipse(40% 35% at 50% 46%)){.sup-chip-orbit{display:flex;position:relative;inset:auto;flex-wrap:wrap;justify-content:center;gap:6px}.sup-chip--orbit{position:static;animation:none}}
+@media(prefers-reduced-motion:reduce){.sup-chip--orbit{animation:none!important;offset-distance:var(--orbit-start)}}

@@ -2,6 +2,7 @@ import {useEffect, useState} from "react";
 import {SUPPORTED_LANGUAGES, getLanguagePath} from "../language-routing.js";
 import {supportTranslations} from "../support-translations.js";
 import SnowGlobe from "./SnowGlobe.jsx";
+import {PULSE_URL, pulseDescription} from "../pulse-copy.js";
 import {APPS, COFFEE_URL} from "../data.js";
 import "./styles/Support.css";
 
@@ -114,7 +115,7 @@ export default function Support() {
                     <div className="sup-actions"><a className="sup-btn sup-btn--primary" href="#give">♥ {t.primary}</a><a className="sup-btn" href="#projects">{t.browse} ↓</a></div>
                     <small>{t.note}</small>
                 </div>
-                <div className="sup-visual"><SnowGlobe label={t.shake}/><span className="sup-chip sup-chip--one">.NET / C#</span><span className="sup-chip sup-chip--two">Android</span><span className="sup-chip sup-chip--three">{t.orbit}</span><p className="sup-art-caption">{t.artCaption}</p></div>
+                <div className="sup-visual"><SnowGlobe label={t.shake}/><div className="sup-chip-orbit" aria-hidden="true">{[".NET / C#", "Android", t.orbit, "React", "Python"].map((name,i)=><span className={"sup-chip sup-chip--orbit sup-chip--orbit-"+i} key={i}>{name}</span>)}</div><p className="sup-art-caption">{t.artCaption}</p></div>
             </section>
             <section className="sup-letter" aria-labelledby="sup-letter-title">
                 <div className="sup-letter-mark" aria-hidden="true">✧</div>
@@ -127,6 +128,7 @@ export default function Support() {
                         <span className="sup-tag">.NET · C# · OSS</span>
                         <div className="sup-card-icon" aria-hidden="true">{"{ }"}</div><h3>{t.dotnetTitle}</h3><p>{t.dotnetDesc}</p>
                         <div className="sup-project-item"><div><strong>Sunmeat.Prism</strong><p>{t.prism}</p></div><div className="sup-project-actions"><External href={PRISM_URL} className="sup-project-link">{t.nuget}</External><External href="https://github.com/sunmeat/prism" className="sup-project-link sup-project-link--secondary">{t.repo}</External></div></div>
+                        <div className="sup-project-item sup-project-item--pulse"><div><strong>Sunmeat.Pulse</strong><p>{pulseDescription(language)}</p></div><div className="sup-project-actions"><External href={PULSE_URL} className="sup-project-link">{t.nuget}</External><External href="https://github.com/sunmeat/pulse" className="sup-project-link sup-project-link--secondary">{t.repo}</External></div></div>
                         <External href={GITHUB_URL} className="sup-link">{t.allCode}</External>
                     </article>
                     <article className="sup-card sup-card--android">

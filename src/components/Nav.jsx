@@ -280,7 +280,7 @@ function Nav() {
                     ))}
                 </nav>
 
-                <a className="btn btn--coffee" href={language === "uk" ? "/support" : "/support?lang=en"}>
+                <a className="btn btn--coffee" href={language === "uk" ? "/support" : "/support?lang=" + encodeURIComponent(language)}>
                     <Icon name={language === "cu" ? "goblet" : "coffee"} size={15}/>
                     <span translate="no">{language === "uk" ? "Підтримати" : "Support"}</span>
                 </a>
