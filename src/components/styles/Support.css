@@ -177,3 +177,14 @@
 .sup-globe,.sup-globe-svg{filter:none}
 .sup-globe:hover .sup-globe-svg{filter:none}
 .sup-globe-heart{transition:none}
+
+/* Sparse seasonal snowfall, independent of the year-round globe. */
+.sup-seasonal-snow{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:4;color:#f5ecff;contain:strict}
+.sup-seasonal-flake{position:absolute;top:-16px;left:var(--snow-x);width:var(--snow-size);height:var(--snow-size);opacity:0;animation:sup-seasonal-fall var(--snow-duration) var(--snow-delay) linear infinite}
+.sup-seasonal-flake svg,.sup-seasonal-flake i{display:block;width:100%;height:100%}
+.sup-seasonal-flake i{background:currentColor;border-radius:50%;box-shadow:0 0 4px #f5ecff55}
+@keyframes sup-seasonal-fall{0%{transform:translate3d(0,-12px,0) rotate(0);opacity:0}10%{opacity:var(--snow-alpha)}38%{transform:translate3d(var(--snow-drift),38vh,0) rotate(calc(var(--snow-turn) * .38))}65%{transform:translate3d(calc(var(--snow-drift) * -.35),65vh,0) rotate(calc(var(--snow-turn) * .65))}90%{opacity:var(--snow-alpha)}100%{transform:translate3d(var(--snow-drift),calc(100vh + 24px),0) rotate(var(--snow-turn));opacity:0}}
+.sup-footer a.sup-footer-home{display:inline-flex;align-items:center;min-height:44px;min-width:0;border:0;border-radius:0;padding:0;transition:color .25s,transform .25s,text-shadow .25s;text-decoration:none}
+.sup-footer a.sup-footer-home:hover,.sup-footer a.sup-footer-home:focus-visible{color:var(--sp-rose);transform:translateY(-2px);text-shadow:0 0 15px #f5a5d155}
+@media(max-width:760px){.sup-seasonal-flake:nth-child(n+11){display:none}}
+@media(prefers-reduced-motion:reduce){.sup-seasonal-snow{display:none}.sup-footer a.sup-footer-home{transform:none}}

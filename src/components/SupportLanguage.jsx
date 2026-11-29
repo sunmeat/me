@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from "react";
 import {SUPPORTED_LANGUAGES} from "../language-routing.js";
 import {flags} from "../support-flags.js";
 const names={uk:"Українська",en:"English",fr:"Français","pt-BR":"Português",es:"Español",zh:"中文","ko-KP":"조선말",ar:"العربية",sa:"संस्कृतम्",de:"Deutsch",ja:"日本語",hv:"High Valyrian",qya:"Quenya"};
-const countries={uk:"ua",en:"gb",fr:"fr","pt-BR":"br",es:"es",zh:"cn","ko-KP":"kp",ar:"sa",sa:"in",de:"de",ja:"jp"};
+const countries={uk:"ua",en:"us",fr:"fr","pt-BR":"br",es:"es",zh:"cn","ko-KP":"kp",ar:"sa",sa:"in",de:"de",ja:"jp"};
 const images=Object.fromEntries(Object.entries(flags).map(([key,svg])=>[key,"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)]));
 function Flag({code}){
     const src=images[countries[code]];

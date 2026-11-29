@@ -3,7 +3,7 @@ import {useEffect, useRef} from "react";
 import {HEART_CX,heartBounds,heartScale} from "../snow-heart-physics.js";
 
 const W=440,H=380,CX=220,CY=164,R=139;
-const COUNT=1400,BINS=54,LEFT=104,RIGHT=336,STEP=(RIGHT-LEFT)/BINS;
+const COUNT=1680,BINS=54,LEFT=104,RIGHT=336,STEP=(RIGHT-LEFT)/BINS;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const floor=x=>Math.min(278,CY+Math.sqrt(Math.max(0,(R-4)**2-(x-CX)**2))-3);
 const bin=x=>clamp(Math.floor((x-LEFT)/STEP),0,BINS-1);
@@ -17,15 +17,15 @@ export default function SnowGlobe({label}) {
         const canvas=canvasRef.current,ctx=canvas?.getContext("2d");
         if(!ctx)return;
         const media=window.matchMedia("(prefers-reduced-motion: reduce)");
-        let frame=0,previous=0,visible=true,phase=0,scale=1,idleFrames=0,gradient;
+        let frame=0,previous=0,visible=true,phase=0,scale=1,idleFrames=0,gradient,waterX=0,waterY=0,waterSpin=0;
         const piles=new Float32Array(BINS),heights=new Float32Array(BINS);
         const particles=Array.from({length:COUNT},(_,i)=>{
-            const a=Math.random()*Math.PI*2,d=Math.sqrt(Math.random())*(R-5),settled=i<COUNT*.78;
+            const a=Math.random()*Math.PI*2,d=Math.sqrt(Math.random())*(R-5),settled=i<COUNT*.66;
             const b=bin(CX+(Math.random()-.5)*205);
             if(settled)piles[b]++;
             return {x:settled?center(b):CX+Math.cos(a)*d,y:settled?floorBins[b]:CY+Math.sin(a)*d,
                 vx:0,vy:0,state:settled?1:0,b,r:.4+Math.random()**1.7*1.9,depth:Math.random(),grain:Math.random(),
-                phase:Math.random()*6.28,color:i%8===0?2:i%4===0?1:0,hold:0,skip:0,hx:0};
+                phase:Math.random()*6.28,color:i%8===0?2:i%4===0?1:0,hold:0,skip:0,hx:0,fall:.72+Math.random()*.62,spin:(Math.random()-.5)*.028};
         });
         function updateHeights(){for(let i=0;i<BINS;i++)heights[i]=Math.min(42,(piles[Math.max(0,i-1)]*.24+piles[i]*.52+piles[Math.min(BINS-1,i+1)]*.24)*1.12);}
         const surface=x=>floor(x)-heights[bin(x)];
@@ -56,8 +56,10 @@ export default function SnowGlobe({label}) {
             scale=advance?heartScale(phase,active):1;
             heartRef.current?.setAttribute("transform","translate(220 177) scale("+scale+") translate(-220 -177)");
             const pulse=Math.max(0,scale-oldScale);
-            const dragX=Math.pow(.957,dt),dragY=Math.pow(.966,dt),swirl=m.spin*.085;
-            const windTime=now*.0012;
+            const dragX=Math.pow(.957,dt),dragY=Math.pow(.966,dt);
+            // Water follows the shake with a delay and keeps circulating after the pointer stops.
+            if(advance){const blend=1-Math.pow(.91,dt);waterX+=(m.x-waterX)*blend;waterY+=(m.y-waterY)*blend;waterSpin+=(m.spin-waterSpin)*blend;}
+            const swirl=waterSpin*.092,windTime=now*.0012;
             updateHeights();
             let floating=0;
             for(const p of particles){
@@ -81,16 +83,20 @@ export default function SnowGlobe({label}) {
                     if(!bounds||(pulse>.004&&p.hold>5&&Math.random()<Math.min(.9,pulse*18))||p.hold>135||m.energy>14){
                         p.state=0;p.skip=40;
                         const side=p.x<HEART_CX?-1:1;
-                        p.vx=side*(1.1+Math.random()*1.8)+m.x*.08;
-                        p.vy=-.45-Math.random()*.85-pulse*42;
+                        const near=heartBounds(p.x-1,scale),far=heartBounds(p.x+1,scale);
+                        const slope=near&&far?clamp((far[0]-near[0])*.5,-2,2):side;
+                        p.vx=(Math.abs(slope)>.25?Math.sign(slope):side)*(1.1+Math.random()*1.8)+waterX*.08;
+                        p.vy=-.35-Math.random()*.85-pulse*42;
                     }else continue;
                 }
                 p.skip=Math.max(0,p.skip-dt);
                 const ox=p.x,oy=p.y,dx=ox-CX,dy=oy-CY;
                 const local=1/(1+((ox-m.px)**2+(oy-m.py)**2)/4200);
                 const flow=Math.sin(oy*.025+windTime+p.phase*.25)*(.022+m.energy*.03);
-                p.vx=(p.vx+(flow-dy/R*swirl+m.x*(.026+.085*local))*dt)*dragX;
-                p.vy=(p.vy+(.045+p.r*.019+dx/R*swirl+m.y*.046*local-m.energy*.018*(.4+local))*dt)*dragY;
+                const eddy=Math.cos(ox*.031-windTime*.8)*m.energy*.012;
+                const buoyancy=(.033+p.r*.023)*p.fall;
+                p.vx=(p.vx+(flow-dy/R*swirl+waterX*(.026+.085*local))*dt)*dragX;
+                p.vy=(p.vy+(buoyancy+eddy+dx/R*swirl+waterY*.046*local-m.energy*.017*(.4+local))*dt)*dragY;
                 p.x+=p.vx*dt;p.y+=p.vy*dt;
                 // Only foreground snow collides with the heart. Far snow passes behind it.
                 if(p.depth>.27&&p.x>144&&p.x<296&&p.y>111&&p.y<245){
@@ -110,6 +116,10 @@ export default function SnowGlobe({label}) {
                 }
                 const x=p.x-CX,y=p.y-CY,limit=R-3-p.r,d2=x*x+y*y;
                 if(d2>limit*limit){const d=Math.sqrt(d2),nx=x/d,ny=y/d,dot=p.vx*nx+p.vy*ny;p.x=CX+nx*limit;p.y=CY+ny*limit;if(dot>0){p.vx-=1.18*dot*nx;p.vy-=1.18*dot*ny;}}
+                if(p.y>CY+42&&p.vy>=-.2){
+                    // Grains against the curved lower wall slide inward instead of hovering there.
+                    if(p.x<LEFT||p.x>RIGHT){const inward=p.x<CX?1:-1;p.vx+=inward*.09*dt;}
+                }
                 if(p.x>=LEFT&&p.x<=RIGHT&&p.y>=surface(p.x)-p.r&&p.vy>=-.2&&p.y>CY+42){
                     p.b=bin(p.x);p.state=1;piles[p.b]++;p.vx=0;p.vy=0;floating--;
                 }
@@ -123,7 +133,9 @@ export default function SnowGlobe({label}) {
                 for(const p of particles){if(p.state===1||p.color!==color||(p.depth>.27?1:0)!==depth)continue;
                     // Behind the ornament, the far flakes are occluded.
                     if(depth===0&&p.x>157&&p.x<283&&p.y>123&&p.y<232){const bounds=heartBounds(p.x,scale);if(bounds&&p.y>bounds[0]&&p.y<bounds[1])continue;}
-                    const r=p.r*(depth?.94:.66);ctx.moveTo(p.x+r,p.y);ctx.arc(p.x,p.y,r,0,Math.PI*2);
+                    const r=p.r*(depth?.94:.66);
+                    if(depth&&p.r>1.75){const angle=p.phase+now*p.spin*.015;ctx.moveTo(p.x+Math.cos(angle)*r,p.y+Math.sin(angle)*r);ctx.ellipse(p.x,p.y,r,r*.58,angle,0,Math.PI*2);}
+                    else{ctx.moveTo(p.x+r,p.y);ctx.arc(p.x,p.y,r,0,Math.PI*2);}
                 }ctx.fill();
             }
             ctx.restore();

@@ -2,6 +2,7 @@ import {useEffect, useState} from "react";
 import {getSupportLanguage, getSupportPath, getLanguagePath} from "../language-routing.js";
 import {supportTranslations} from "../support-translations.js";
 import SnowGlobe from "./SnowGlobe.jsx";
+import SeasonalSnow from "./SeasonalSnow.jsx";
 import SupportLanguage from "./SupportLanguage.jsx";
 import {PULSE_URL, pulseDescription} from "../pulse-copy.js";
 import {APPS, COFFEE_URL} from "../data.js";
@@ -111,6 +112,7 @@ export default function Support() {
     const portfolioUrl = getLanguagePath(language);
 
     return <div className="sup-page" lang={language} dir={direction} id="top">
+        <SeasonalSnow/>
         <header className="sup-header">
             <a className="sup-brand" href={portfolioUrl}><span className="sup-brand-mark" aria-hidden="true">&lt;/&gt;</span>sunmeat<span>.dev</span></a>
             <div className="sup-header-actions">
@@ -167,6 +169,6 @@ export default function Support() {
             <section className="sup-free"><span aria-hidden="true" className="sup-free-star">✧</span><div><h2>{t.freeTitle}</h2><p>{t.freeDesc}</p><div className="sup-actions"><External href={GITHUB_URL} className="sup-btn">{t.star}</External><a href="#android-apps" className="sup-btn">{t.review} ↑</a></div></div></section>
             <div className="sup-thanks"><div className="sup-heart-stage"><button type="button" className={heart ? "sup-heart-button is-loved" : "sup-heart-button"} onClick={() => setHeart(value => !value)} aria-pressed={heart} aria-label={t.heartButton}>♥</button><span className="sup-heart-spark" aria-hidden="true">✦</span></div><h2>{t.thanks}</h2><p className="sup-final-note">{t.finalNote}</p><p className="sup-heart-message" aria-live="polite">{heart ? t.heartThanks : ""}</p></div>
         </main>
-        <footer className="sup-footer"><span>© {new Date().getFullYear()} sunmeat.dev</span><a href="#top">↑</a></footer>
+        <footer className="sup-footer"><a className="sup-footer-home" href={portfolioUrl} aria-label={t.back+": sunmeat.dev"}>© {new Date().getFullYear()} sunmeat.dev</a><a href="#top">↑</a></footer>
     </div>;
 }
