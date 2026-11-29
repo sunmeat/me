@@ -13,7 +13,7 @@ export const NAV_LINKS = [
 ];
 
 export const STATS = [
-    {value: "15", label: "Sites & projects"},
+    {value: "16", label: "Sites & projects"},
     {value: "7", label: "Published Android apps"},
     {value: "19+", label: "Years in software & teaching"},
     {value: "250+", label: "GitHub repositories"},
@@ -258,6 +258,16 @@ export const SITES = [
         tag: "Stats Card",
         status: "live",
         desc: "A minimal tool for viewing and sharing public Duolingo profile statistics. Displays avatar, XP, streaks and top courses, and generates a shareable PNG card — no login required.",
+    },
+    {
+        id: "sunmeat-prism",
+        name: "Sunmeat.Prism",
+        url: "https://www.nuget.org/packages/Sunmeat.Prism",
+        domain: "nuget.org/packages/Sunmeat.Prism",
+        mono: "💎",
+        tag: ".NET Library",
+        status: "live",
+        desc: "One object. Any format. An open-source C# serialization library with a single API for Prism Binary, JSON, XML, YAML, TOML and CBOR. Available on NuGet for .NET 8, 9, 10 and 11.",
     },
     {
         id: "happy-lena",
