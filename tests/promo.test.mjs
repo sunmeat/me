@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";
 import {APPS,STATS} from "../src/data.js";
 import {SUPPORTED_LANGUAGES} from "../src/language-routing.js";
-import {promoCopy,copyFor,COVER,ART,PLAY_URL,WEB_URL,ITCH_URL,gamePath} from "../src/promo-copy.js";
+import {promoCopy,copyFor,COVER,ART,PLAY_URL,PLAYGAMA_URL,WEB_URL,ITCH_URL,MUSIC_URL,gamePath} from "../src/promo-copy.js";
 
 test("all 13 editions contain the complete carousel, game and app copy",()=>{
     assert.deepEqual(Object.keys(promoCopy).sort(),[...SUPPORTED_LANGUAGES].sort());
@@ -32,7 +32,9 @@ test("game page and privacy page route separately; Android is the primary destin
     assert.equal(WEB_URL,"https://knotty-pine.vercel.app/");
     assert.equal(ITCH_URL,"https://sunmeat.itch.io/knotty-pine");
     const page=readFileSync("src/components/KnottyPine.jsx","utf8");
-    assert.ok(page.indexOf('url:PLAY_URL')<page.indexOf('url:WEB_URL'));
+    assert.equal(PLAYGAMA_URL,'https://playgama.ai/play/ob7jtocx4lchj3');
+    assert.ok(page.indexOf('url:PLAY_URL')<page.indexOf('url:PLAYGAMA_URL'));
+    assert.ok(page.indexOf('url:PLAYGAMA_URL')<page.indexOf('url:WEB_URL'));
     assert.ok(page.indexOf('url:WEB_URL')<page.indexOf('url:ITCH_URL'));
     assert.match(page,/getLanguagePath\(language\)/);
     const carousel=readFileSync("src/components/PromoCarousel.jsx","utf8");
@@ -49,4 +51,17 @@ test("carousel advances automatically left without visible controls",()=>{
     assert.match(css,/promo-enter-left/);
     assert.match(css,/translateX\(-100%\)/);
     assert.match(css,/prefers-reduced-motion:reduce/);
+});
+
+test("game page has a single set of links, language flags and page-scoped music",()=>{
+ const page=readFileSync("src/components/KnottyPine.jsx","utf8");
+ assert.doesNotMatch(page,/className="kp-platform"/);
+ assert.match(page,/buttons\(stores.slice\(0,1\)\)/);
+ assert.match(page,/buttons\(stores.slice\(1\)\)/);
+ assert.match(page,/GameFlag/);
+ assert.match(page,/new Audio\(MUSIC_URL\)/);
+ assert.match(page,/pagehide/);
+ assert.match(page,/visibilitychange/);
+ assert.match(page,/track.pause\(\)/);
+ assert.match(MUSIC_URL,/creepy-tokyogeisha\.mp3$/);
 });
