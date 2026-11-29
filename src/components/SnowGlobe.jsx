@@ -1,102 +1,151 @@
 import {useEffect, useRef} from "react";
 
+import {HEART_CX,heartBounds,heartScale} from "../snow-heart-physics.js";
+
 const W=440,H=380,CX=220,CY=164,R=139;
-const COUNT=1800,BINS=54,LEFT=104,RIGHT=336,STEP=(RIGHT-LEFT)/BINS;
+const COUNT=1400,BINS=54,LEFT=104,RIGHT=336,STEP=(RIGHT-LEFT)/BINS;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const floor=x=>Math.min(278,CY+Math.sqrt(Math.max(0,(R-4)**2-(x-CX)**2))-3);
 const bin=x=>clamp(Math.floor((x-LEFT)/STEP),0,BINS-1);
 const center=i=>LEFT+(i+.5)*STEP;
+const floorBins=Array.from({length:BINS},(_,i)=>floor(center(i)));
+const colors=["#fffaff","#e1d4ff","#fbcde7"];
 export default function SnowGlobe({label}) {
-    const canvasRef=useRef(null), motion=useRef({x:0,y:0,px:CX,py:CY,energy:0,spin:0,last:null});
+    const canvasRef=useRef(null),heartRef=useRef(null),wakeRef=useRef(null);
+    const motion=useRef({x:0,y:0,px:CX,py:CY,energy:0,spin:0,last:null,hover:false,focus:false});
     useEffect(()=>{
         const canvas=canvasRef.current,ctx=canvas?.getContext("2d");
         if(!ctx)return;
         const media=window.matchMedia("(prefers-reduced-motion: reduce)");
-        let frame=0,previous=0,visible=true;
-        const piles=new Float32Array(BINS);
+        let frame=0,previous=0,visible=true,phase=0,scale=1,idleFrames=0,gradient;
+        const piles=new Float32Array(BINS),heights=new Float32Array(BINS);
         const particles=Array.from({length:COUNT},(_,i)=>{
-            const a=Math.random()*Math.PI*2,d=Math.sqrt(Math.random())*(R-5);
-            const settled=i<COUNT*.79;
-            const b=bin(CX+(Math.random()-.5)*195);
+            const a=Math.random()*Math.PI*2,d=Math.sqrt(Math.random())*(R-5),settled=i<COUNT*.78;
+            const b=bin(CX+(Math.random()-.5)*205);
             if(settled)piles[b]++;
-            return {x:settled?center(b):CX+Math.cos(a)*d,y:settled?floor(center(b)):CY+Math.sin(a)*d,vx:0,vy:0,settled,b,r:.32+Math.random()**1.65*1.95,depth:.35+Math.random()*.65,grain:Math.random(),phase:Math.random()*6.28,alpha:.48+Math.random()*.52,tint:i%6===0?"#f7c5e9":i%5===0?"#d7cbff":"#fff9ff"};
+            return {x:settled?center(b):CX+Math.cos(a)*d,y:settled?floorBins[b]:CY+Math.sin(a)*d,
+                vx:0,vy:0,state:settled?1:0,b,r:.4+Math.random()**1.7*1.9,depth:Math.random(),grain:Math.random(),
+                phase:Math.random()*6.28,color:i%8===0?2:i%4===0?1:0,hold:0,skip:0,hx:0};
         });
-        const height=i=>Math.min(39,(piles[Math.max(0,i-1)]*.24+piles[i]*.52+piles[Math.min(BINS-1,i+1)]*.24)*.9);
-        const surface=x=>floor(x)-height(bin(x));
+        function updateHeights(){for(let i=0;i<BINS;i++)heights[i]=Math.min(42,(piles[Math.max(0,i-1)]*.24+piles[i]*.52+piles[Math.min(BINS-1,i+1)]*.24)*1.12);}
+        const surface=x=>floor(x)-heights[bin(x)];
         function resize(){
-            const dpr=Math.min(window.devicePixelRatio||1,2);
-            canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+            const dpr=Math.min(window.devicePixelRatio||1,1.5);
+            canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
+            gradient=ctx.createLinearGradient(0,232,0,290);gradient.addColorStop(0,"#fffaff");gradient.addColorStop(.44,"#e8e1f4");gradient.addColorStop(1,"#ac95cc");
         }
         function drawPile(){
-            const points=Array.from({length:BINS},(_,i)=>[center(i),floor(center(i))-height(i)]);
-            const gradient=ctx.createLinearGradient(0,233,0,290);
-            gradient.addColorStop(0,"#fffaff");gradient.addColorStop(.44,"#e8e1f4");gradient.addColorStop(1,"#ac95cc");
-            ctx.globalAlpha=.97;ctx.fillStyle=gradient;ctx.beginPath();
-            ctx.moveTo(LEFT,floor(LEFT));ctx.lineTo(...points[0]);
-            for(let i=1;i<points.length-1;i++){const [x,y]=points[i],next=points[i+1];ctx.quadraticCurveTo(x,y,(x+next[0])/2,(y+next[1])/2);}
-            ctx.lineTo(...points[points.length-1]);ctx.lineTo(RIGHT,floor(RIGHT));
-            for(let i=BINS-1;i>=0;i--)ctx.lineTo(center(i),floor(center(i))+2);
+            ctx.globalAlpha=.97;ctx.fillStyle=gradient;ctx.beginPath();ctx.moveTo(LEFT,floor(LEFT));
+            ctx.lineTo(center(0),floorBins[0]-heights[0]);
+            for(let i=1;i<BINS-1;i++){const x=center(i),y=floorBins[i]-heights[i];ctx.quadraticCurveTo(x,y,x+STEP/2,(y+floorBins[i+1]-heights[i+1])/2);}
+            ctx.lineTo(center(BINS-1),floorBins[BINS-1]-heights[BINS-1]);ctx.lineTo(RIGHT,floor(RIGHT));
+            for(let i=BINS-1;i>=0;i--)ctx.lineTo(center(i),floorBins[i]+2);
             ctx.closePath();ctx.fill();
-            ctx.globalAlpha=.65;ctx.strokeStyle="#fff";ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(...points[0]);
-            for(let i=1;i<points.length-1;i++){const [x,y]=points[i],next=points[i+1];ctx.quadraticCurveTo(x,y,(x+next[0])/2,(y+next[1])/2);}
-            ctx.lineTo(...points[points.length-1]);ctx.stroke();
-            // Stable grains give the accumulated snow a soft, granular surface.
-            for(const p of particles){
-                if(!p.settled)continue;
-                const x=center(p.b)+(p.grain-.5)*STEP,y=surface(x)+2+Math.abs(Math.sin(p.phase))*Math.max(0,height(p.b)-3);
-                ctx.globalAlpha=.19+p.depth*.3;ctx.fillStyle=p.tint;
-                ctx.beginPath();ctx.arc(x,y,.35+p.r*.42,0,Math.PI*2);ctx.fill();
-            }
-            ctx.globalAlpha=1;
+            // A single batched path for stationary snow texture.
+            ctx.globalAlpha=.38;ctx.fillStyle="#fff";ctx.beginPath();
+            for(let i=0;i<particles.length;i+=3){const p=particles[i];if(p.state!==1)continue;
+                const x=center(p.b)+(p.grain-.5)*STEP,y=floorBins[p.b]-heights[p.b]+2+p.grain*Math.max(0,heights[p.b]-3),r=.35+p.r*.38;
+                ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,Math.PI*2);
+            }ctx.fill();ctx.globalAlpha=1;
         }
         function draw(now,advance){
-            const dt=previous?clamp((now-previous)/16.667,.25,2):1;previous=now;
-            const m=motion.current;
-            ctx.clearRect(0,0,W,H);ctx.save();ctx.beginPath();ctx.arc(CX,CY,R-1,0,Math.PI*2);ctx.clip();
+            const dt=previous?clamp((now-previous)/16.667,.15,2):1;previous=now;
+            const m=motion.current,active=m.hover||m.focus||m.energy>2;
+            const oldScale=scale;
+            if(advance)phase=(phase+dt*(active?1/63:1/218))%1;
+            scale=advance?heartScale(phase,active):1;
+            heartRef.current?.setAttribute("transform","translate(220 177) scale("+scale+") translate(-220 -177)");
+            const pulse=Math.max(0,scale-oldScale);
+            const dragX=Math.pow(.957,dt),dragY=Math.pow(.966,dt),swirl=m.spin*.085;
+            const windTime=now*.0012;
+            updateHeights();
+            let floating=0;
             for(const p of particles){
-                if(!advance)continue;
-                if(p.settled){
-                    const local=Math.exp(-(((center(p.b)-m.px)/82)**2));
-                    if(m.energy<.3||Math.random()>Math.min(.46,m.energy*.009*(.45+local)*dt))continue;
-                    p.settled=false;piles[p.b]=Math.max(0,piles[p.b]-1);
+                if(!advance){if(p.state!==1)floating++;continue;}
+                if(p.state===1){
+                    if(m.energy<.35)continue;
+                    const local=1/(1+((center(p.b)-m.px)/76)**2);
+                    if(Math.random()>Math.min(.42,m.energy*.008*(.45+local)*dt))continue;
+                    p.state=0;piles[p.b]=Math.max(0,piles[p.b]-1);
                     p.x=center(p.b)+(Math.random()-.5)*STEP;p.y=surface(p.x)-p.r-1;
-                    p.vx=m.x*.36+(Math.random()-.5)*(3+m.energy*.4);
-                    p.vy=-1.7-Math.random()*(2+m.energy*.56);
+                    p.vx=m.x*.34+(Math.random()-.5)*(3+m.energy*.42);
+                    p.vy=-1.8-Math.random()*(2+m.energy*.48);
                 }
-                const dx=p.x-CX,dy=p.y-CY;
-                const local=Math.exp(-((p.x-m.px)**2+(p.y-m.py)**2)/12500);
-                const flow=Math.sin(p.y*.027+now*.0008)*Math.cos(p.x*.019-now*.0006);
-                const turbulence=flow*m.energy*.035+Math.sin(p.phase+now*.0015)*(.014+m.energy*.014);
-                const swirl=m.spin*.092;
-                p.vx=(p.vx+(turbulence-dy/R*swirl+m.x*(.022+.082*local))*dt)*Math.pow(.952,dt);
-                p.vy=(p.vy+(.058+p.r*.018+dx/R*swirl+m.y*.05*local-m.energy*.017*(.42+local)+Math.cos(p.phase+now*.002)*m.energy*.012)*dt)*Math.pow(.962,dt);
+                floating++;
+                if(p.state===2){
+                    p.hold+=dt;
+                    p.x=HEART_CX+(p.hx-HEART_CX)*scale;
+                    const bounds=heartBounds(p.x,scale);
+                    if(bounds)p.y=bounds[0]-p.r-.3;
+                    // Rising beat knocks grains sideways; they subsequently fall under gravity.
+                    if(!bounds||(pulse>.004&&p.hold>5&&Math.random()<Math.min(.9,pulse*18))||p.hold>135||m.energy>14){
+                        p.state=0;p.skip=40;
+                        const side=p.x<HEART_CX?-1:1;
+                        p.vx=side*(1.1+Math.random()*1.8)+m.x*.08;
+                        p.vy=-.45-Math.random()*.85-pulse*42;
+                    }else continue;
+                }
+                p.skip=Math.max(0,p.skip-dt);
+                const ox=p.x,oy=p.y,dx=ox-CX,dy=oy-CY;
+                const local=1/(1+((ox-m.px)**2+(oy-m.py)**2)/4200);
+                const flow=Math.sin(oy*.025+windTime+p.phase*.25)*(.022+m.energy*.03);
+                p.vx=(p.vx+(flow-dy/R*swirl+m.x*(.026+.085*local))*dt)*dragX;
+                p.vy=(p.vy+(.045+p.r*.019+dx/R*swirl+m.y*.046*local-m.energy*.018*(.4+local))*dt)*dragY;
                 p.x+=p.vx*dt;p.y+=p.vy*dt;
-                const x=p.x-CX,y=p.y-CY,d=Math.hypot(x,y),limit=R-3-p.r;
-                if(d>limit){const nx=x/d,ny=y/d,dot=p.vx*nx+p.vy*ny;p.x=CX+nx*limit;p.y=CY+ny*limit;if(dot>0){p.vx-=1.22*dot*nx;p.vy-=1.22*dot*ny;}}
+                // Only foreground snow collides with the heart. Far snow passes behind it.
+                if(p.depth>.27&&p.x>144&&p.x<296&&p.y>111&&p.y<245){
+                    const bounds=heartBounds(p.x,scale);
+                    if(bounds){
+                        const [upper,lower]=bounds;
+                        if(p.skip<=0&&p.vy>=0&&oy<=upper+2&&p.y+p.r>=upper&&p.y<lower){
+                            p.state=2;p.hold=0;p.hx=HEART_CX+(p.x-HEART_CX)/scale;p.y=upper-p.r-.3;p.vx=0;p.vy=0;continue;
+                        }
+                        // A sliding particle cannot travel through the solid heart.
+                        if(p.y>upper-p.r&&p.y<lower+p.r){
+                            if(oy<upper+3){p.y=upper-p.r-.4;p.vx+=(p.x<HEART_CX?-1:1)*.36;p.vy=Math.min(0,p.vy)*.3;}
+                            else if(oy>lower-2){p.y=lower+p.r+.4;p.vy=Math.max(0,p.vy);}
+                            else{p.x=ox;p.vx*=-.55;}
+                        }
+                    }
+                }
+                const x=p.x-CX,y=p.y-CY,limit=R-3-p.r,d2=x*x+y*y;
+                if(d2>limit*limit){const d=Math.sqrt(d2),nx=x/d,ny=y/d,dot=p.vx*nx+p.vy*ny;p.x=CX+nx*limit;p.y=CY+ny*limit;if(dot>0){p.vx-=1.18*dot*nx;p.vy-=1.18*dot*ny;}}
                 if(p.x>=LEFT&&p.x<=RIGHT&&p.y>=surface(p.x)-p.r&&p.vy>=-.2&&p.y>CY+42){
-                    p.b=bin(p.x);p.settled=true;piles[p.b]++;p.vx=0;p.vy=0;
+                    p.b=bin(p.x);p.state=1;piles[p.b]++;p.vx=0;p.vy=0;floating--;
                 }
             }
+            updateHeights();
+            ctx.clearRect(0,0,W,H);ctx.save();ctx.beginPath();ctx.arc(CX,CY,R-1,0,Math.PI*2);ctx.clip();
             drawPile();
-            for(const p of particles){
-                if(p.settled)continue;
-                ctx.globalAlpha=p.alpha*p.depth;ctx.fillStyle=p.tint;
-                ctx.beginPath();ctx.arc(p.x,p.y,p.r*(.6+.4*p.depth),0,Math.PI*2);ctx.fill();
-                if(p.r>1.9){ctx.globalAlpha*=.5;ctx.fillRect(p.x-3,p.y-.35,6,.7);ctx.fillRect(p.x-.35,p.y-3,.7,6);}
+            // Six batches instead of one fill operation per flake. Rear flakes are smaller and faint.
+            for(let depth=0;depth<2;depth++)for(let color=0;color<3;color++){
+                ctx.globalAlpha=depth?.88:.38;ctx.fillStyle=colors[color];ctx.beginPath();
+                for(const p of particles){if(p.state===1||p.color!==color||(p.depth>.27?1:0)!==depth)continue;
+                    // Behind the ornament, the far flakes are occluded.
+                    if(depth===0&&p.x>157&&p.x<283&&p.y>123&&p.y<232){const bounds=heartBounds(p.x,scale);if(bounds&&p.y>bounds[0]&&p.y<bounds[1])continue;}
+                    const r=p.r*(depth?.94:.66);ctx.moveTo(p.x+r,p.y);ctx.arc(p.x,p.y,r,0,Math.PI*2);
+                }ctx.fill();
             }
             ctx.restore();
             if(advance){m.energy*=Math.pow(.982,dt);m.spin*=Math.pow(.955,dt);m.x*=Math.pow(.91,dt);m.y*=Math.pow(.91,dt);}
+            return floating;
         }
-        function tick(now){draw(now,true);frame=requestAnimationFrame(tick);}
-        function sync(){cancelAnimationFrame(frame);previous=0;if(visible&&!document.hidden&&!media.matches)frame=requestAnimationFrame(tick);else draw(0,false);}
-        resize();sync();
+        function tick(now){
+            frame=0;const floating=draw(now,true),m=motion.current;
+            // Stop the canvas when the scene is calm and no snow is moving.
+            idleFrames=floating===0&&!m.hover&&!m.focus&&m.energy<.35?idleFrames+1:0;
+            if(idleFrames<50)frame=requestAnimationFrame(tick);else previous=0;
+        }
+        function wake(){if(!frame&&visible&&!document.hidden&&!media.matches){idleFrames=0;previous=0;frame=requestAnimationFrame(tick);}}
+        function sync(){cancelAnimationFrame(frame);frame=0;previous=0;if(visible&&!document.hidden&&!media.matches)wake();else draw(0,false);}
+        wakeRef.current=wake;resize();sync();
         const observer=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;sync();}):null;
         observer?.observe(canvas);
         media.addEventListener("change",sync);document.addEventListener("visibilitychange",sync);
-        return()=>{cancelAnimationFrame(frame);observer?.disconnect();media.removeEventListener("change",sync);document.removeEventListener("visibilitychange",sync);};
+        return()=>{wakeRef.current=null;cancelAnimationFrame(frame);observer?.disconnect();media.removeEventListener("change",sync);document.removeEventListener("visibilitychange",sync);};
     },[]);
     const stir=(x,y,power,spin=0)=>{
-        const m=motion.current;m.x=clamp(m.x+x,-22,22);m.y=clamp(m.y+y,-22,22);m.energy=clamp(m.energy+power,0,26);m.spin=clamp(m.spin+spin,-24,24);
+        const m=motion.current;m.x=clamp(m.x+x,-22,22);m.y=clamp(m.y+y,-22,22);m.energy=clamp(m.energy+power,0,26);m.spin=clamp(m.spin+spin,-24,24);wakeRef.current?.();
     };
     const move=event=>{
         const rect=canvasRef.current?.getBoundingClientRect();if(!rect||!rect.width)return;
@@ -109,7 +158,7 @@ export default function SnowGlobe({label}) {
         }
     };
     const shake=()=>{motion.current.px=CX;motion.current.py=250;stir((Math.random()-.5)*32,-20,26,14);};
-    return <button type="button" className="sup-globe" aria-label={label} onPointerMove={move} onPointerEnter={()=>{motion.current.last=null;stir(2,-3,4,2);}} onPointerLeave={()=>{motion.current.last=null;}} onClick={shake}>
+    return <button type="button" className="sup-globe" aria-label={label} onPointerMove={move} onPointerEnter={()=>{motion.current.hover=true;motion.current.last=null;stir(2,-3,4,2);}} onPointerLeave={()=>{motion.current.hover=false;motion.current.last=null;}} onFocus={()=>{motion.current.focus=true;wakeRef.current?.();}} onBlur={()=>{motion.current.focus=false;}} onClick={shake}>
         <svg viewBox="0 0 440 380" className="sup-globe-svg" aria-hidden="true">
             <defs>
                 <radialGradient id="sg-glass" cx=".33" cy=".23" r=".8"><stop stopColor="#a89add" stopOpacity=".35"/><stop offset=".45" stopColor="#423155" stopOpacity=".6"/><stop offset="1" stopColor="#24162f" stopOpacity=".95"/></radialGradient>
@@ -128,7 +177,7 @@ export default function SnowGlobe({label}) {
                 <path d="M69 265Q124 229 175 248T263 251T371 247V316H69Z" fill="#a99ed0" opacity=".65"/>
                 <path d="M69 282Q125 253 186 269T280 269T371 262V320H69Z" fill="url(#sg-snow)"/>
                 <g fill="#76628f" opacity=".85"><path d="M119 254l18-40 18 40h-12v10h-12v-10z"/><path d="M282 253l20-48 20 48h-14v14h-12v-14z"/><path d="M306 258l14-34 14 34z"/></g>
-                <g className="sup-globe-heart">
+                <g className="sup-globe-heart" ref={heartRef}>
                     <ellipse className="sup-globe-heart-aura" cx="220" cy="177" rx="80" ry="75" fill="url(#sg-light)" opacity=".75"/>
                     <path d="M220 231C199 215 157 184 158 158C159 125 200 116 220 148C240 116 281 125 282 158C283 184 241 215 220 231Z" fill="url(#sg-heart)" stroke="url(#sg-heart-edge)" strokeWidth="1.8"/>
                     <path d="M170 159C170 141 185 133 197 136" stroke="#fff" strokeWidth="4.3" fill="none" strokeLinecap="round" opacity=".8"/>

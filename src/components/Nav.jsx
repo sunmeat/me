@@ -1,3 +1,4 @@
+import {getSupportPath} from "../language-routing.js";
 import {useEffect, useRef, useState} from "react";
 import Icon from "./Icon.jsx";
 import {NAV_LINKS} from "../data.js";
@@ -280,7 +281,7 @@ function Nav() {
                     ))}
                 </nav>
 
-                <a className="btn btn--coffee" href={language === "uk" ? "/support" : "/support?lang=" + encodeURIComponent(language)}>
+                <a className="btn btn--coffee" href={getSupportPath(language)}>
                     <Icon name={language === "cu" ? "goblet" : "coffee"} size={15}/>
                     <span translate="no">{language === "uk" ? "Підтримати" : "Support"}</span>
                 </a>

@@ -5,11 +5,20 @@
       "source": "/uk",
       "destination": "/",
       "permanent": true
+    },
+    {
+      "source": "/support/en",
+      "destination": "/support",
+      "permanent": true
     }
   ],
   "rewrites": [
     {
       "source": "/support",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/support/:language",
       "destination": "/index.html"
     },
     {

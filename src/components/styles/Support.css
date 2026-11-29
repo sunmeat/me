@@ -165,3 +165,15 @@
 @keyframes sup-globe-beat{0%,100%{transform:scale(1)}12%{transform:scale(1.15)}24%{transform:scale(1.025)}39%{transform:scale(1.11)}58%{transform:scale(1)}}
 @media(max-width:450px){.sup-lang-trigger{min-width:0;gap:7px}.sup-lang-trigger>span:not(.sup-lang-symbol){display:none}.sup-lang-trigger>svg{margin-inline-start:3px}}
 @media(prefers-reduced-motion:reduce){.sup-impact .sup-impact-card:hover,.sup-impact-card:hover .sup-impact-icon{transform:none}}
+
+/* Show the entire language list; use page scrolling on short viewports. */
+.sup-page{overflow:clip}
+.sup-lang-menu{max-height:none;overflow:visible}
+.sup-lang-option{min-height:34px;padding:6px 11px!important}
+@media(max-height:650px){.sup-lang-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:min(390px,calc(100vw - 36px))}.sup-lang-option{white-space:normal;gap:6px}}
+
+/* Heart scale is driven by the same frame clock as collisions. */
+.sup-globe-heart,.sup-globe:hover .sup-globe-heart,.sup-globe:focus-visible .sup-globe-heart,.sup-globe:active .sup-globe-heart{animation:none!important;transform-origin:0 0;transform-box:view-box}
+.sup-globe,.sup-globe-svg{filter:none}
+.sup-globe:hover .sup-globe-svg{filter:none}
+.sup-globe-heart{transition:none}

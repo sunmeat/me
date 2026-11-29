@@ -20,11 +20,12 @@ import NewsFeed from "./components/NewsFeed.jsx";
 import PromoCarousel from "./components/PromoCarousel.jsx";
 import KnottyPine from "./components/KnottyPine.jsx";
 import Support from "./components/Support.jsx";
+import {isSupportPath} from "./language-routing.js";
 import KoreanMarch from "./components/KoreanMarch.jsx";
 import QuenyaMusic from "./components/QuenyaMusic.jsx";
 
 export default function App() {
-    if (window.location.pathname.replace(/\/+$/, "") === "/support") return <Support/>;
+    if (isSupportPath(window.location.pathname)) return <Support/>;
     if (window.location.pathname.replace(/\/+$/, "") === "/knotty-pine") return <KnottyPine/>;
     return (
         <LanguageProvider>

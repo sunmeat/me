@@ -29,3 +29,19 @@ test("unknown paths do not override the default", () => {
   assert.equal(getLanguageFromPath("/en/other"), "uk");
   assert.equal(getLanguagePath("unknown"), "/");
 });
+
+import {getSupportPath,getSupportLanguage,isSupportPath} from "../src/language-routing.js";
+test("support has an English root and explicit paths for every other locale",()=>{
+  assert.equal(getSupportLanguage("/support"),"en");
+  assert.equal(getSupportPath("en"),"/support");
+  assert.equal(getSupportPath("uk"),"/support/uk");
+  for(const lang of SUPPORTED_LANGUAGES){
+    const path=getSupportPath(lang);
+    assert.equal(isSupportPath(path),true);
+    assert.equal(getSupportLanguage(path),lang);
+    assert.equal(getSupportLanguage(path+"/"),lang);
+  }
+  assert.equal(isSupportPath("/support/es/extra"),false);
+  assert.equal(getSupportLanguage("/support","?lang=fr"),"fr");
+  assert.equal(getSupportLanguage("/support/es","?lang=fr"),"es");
+});

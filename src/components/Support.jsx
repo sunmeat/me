@@ -1,5 +1,5 @@
 import {useEffect, useState} from "react";
-import {SUPPORTED_LANGUAGES, getLanguagePath} from "../language-routing.js";
+import {getSupportLanguage, getSupportPath, getLanguagePath} from "../language-routing.js";
 import {supportTranslations} from "../support-translations.js";
 import SnowGlobe from "./SnowGlobe.jsx";
 import SupportLanguage from "./SupportLanguage.jsx";
@@ -79,11 +79,21 @@ function External({href, className, children}) {
     return <a href={href} className={className} target="_blank" rel="noopener noreferrer">{children}<span aria-hidden="true"> ↗</span></a>;
 }
 export default function Support() {
-    const [language, setLanguage] = useState(() => {
-        const requested = new URLSearchParams(window.location.search).get("lang");
-        return SUPPORTED_LANGUAGES.includes(requested) ? requested : "uk";
-    });
-    const t = copy[language] || copy.uk;
+    const [language, setLanguage] = useState(() => getSupportLanguage(window.location.pathname, window.location.search));
+    const t = copy[language] || copy.en;
+    useEffect(() => {
+        const sync = () => {
+            const next = getSupportLanguage(window.location.pathname, window.location.search);
+            const url = new URL(window.location.href);
+            url.pathname = getSupportPath(next);
+            url.searchParams.delete("lang");
+            if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
+            setLanguage(next);
+        };
+        sync();
+        window.addEventListener("popstate", sync);
+        return () => window.removeEventListener("popstate", sync);
+    }, []);
     const direction = language === "ar" ? "rtl" : "ltr";
     const [heart, setHeart] = useState(false);
     useEffect(() => {
@@ -94,9 +104,9 @@ export default function Support() {
     const changeLanguage = next => {
         setLanguage(next);
         const url = new URL(window.location.href);
-        if (next !== "uk") url.searchParams.set("lang", next);
-        else url.searchParams.delete("lang");
-        window.history.replaceState(null, "", url);
+        url.pathname = getSupportPath(next);
+        url.searchParams.delete("lang");
+        if (url.href !== window.location.href) window.history.pushState(null, "", url);
     };
     const portfolioUrl = getLanguagePath(language);
 
