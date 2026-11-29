@@ -4,8 +4,10 @@ import {readFileSync} from "node:fs";
 import {HERO_BIO} from "../src/hero-bio.js";
 
 test("Hero prioritizes backend and frontend before Android in both editions", () => {
-    assert.deepEqual(Object.keys(HERO_BIO), ["uk", "en"]);
-    for (const [language, text] of Object.entries(HERO_BIO)) {
+    assert.equal(Object.keys(HERO_BIO).length, 13);
+    for (const text of Object.values(HERO_BIO)) assert.match(text, /[7७]/u);
+    for (const language of ["uk","en"]) {
+        const text=HERO_BIO[language];
         assert.ok(text.length >= 320, language + " introduction is complete");
         const backend = text.indexOf(language === "uk" ? "бекенд" : "backend");
         const frontend = text.indexOf(language === "uk" ? "фронтенд" : "frontend");
@@ -23,9 +25,9 @@ test("Hero prioritizes backend and frontend before Android in both editions", ()
 
 test("Ukrainian copy has no leftover English sentence and other locales retain original BIO", () => {
     assert.doesNotMatch(HERO_BIO.uk, /\b(?:I am|I'm|published apps so far|just the beginning|Over nineteen years)\b/i);
-    assert.match(HERO_BIO.uk, /понад п’ять моїх застосунків/);
+    assert.match(HERO_BIO.uk, /7 мобільних застосунків/);
     const hero = readFileSync("src/components/Hero.jsx", "utf8");
-    assert.match(hero, /HERO_BIO\[language\] \|\| BIO/);
-    assert.match(hero, /translate=\{HERO_BIO\[language\] \? "no" : undefined\}/);
+    assert.match(hero, /HERO_BIO\[language\] \|\| HERO_BIO\.uk/);
+    assert.match(hero, /className="hero__lede" translate="no"/);
     assert.match(hero, /<h1 className="hero__title">/);
 });

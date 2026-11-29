@@ -1,7 +1,7 @@
 export const BIO = "Orléans-based software engineer and lecturer building native Android applications end to end — " +
     "from first sketch to a live listing on Google Play. " +
     "Also developing full-stack web applications with React on the frontend and Spring Boot / Django / ASP.NET Core / Node.js on the backend. " +
-    "Five+ published apps so far — just the beginning. " +
+    "Seven published mobile apps so far. " +
     "Over nineteen years of writing and teaching code.";
 
 export const NAV_LINKS = [
@@ -14,7 +14,7 @@ export const NAV_LINKS = [
 
 export const STATS = [
     {value: "15", label: "Sites & projects"},
-    {value: "5+", label: "Published Android apps"},
+    {value: "7", label: "Published Android apps"},
     {value: "19+", label: "Years in software & teaching"},
     {value: "250+", label: "GitHub repositories"},
 ];
@@ -44,14 +44,14 @@ export const SKILL_GROUPS = [
 
 export const APPS = [
     {
-        name: "Voice Recorder",
-        id: "sunmeat.recorder",
-        rating: "4.9",
-        tag: "Utility",
-        desc:
-            "A lightweight recorder for quick memos, lectures and interviews, built around a clean, distraction-free list of saved recordings.",
-        url: "https://play.google.com/store/apps/details?id=sunmeat.recorder",
-        mono: "🎙️",
+        name: "KNOTTY PINE: Fiona in Hell",
+        id: "com.maxcringe.knottypine",
+        rating: null,
+        tag: "3D runner",
+        desc: "Play as Fiona: race through a burning pine forest, collect souls, dodge traps and beat your records.",
+        url: "https://play.google.com/store/apps/details?id=com.maxcringe.knottypine",
+        mono: "🔥",
+        icon: "/photo_2026-11-28_20-05-28.jpg",
     },
     {
         name: "Munchkin Level Counter",
@@ -64,16 +64,6 @@ export const APPS = [
         mono: "🎲",
     },
     {
-        name: "QR Code Reader: Scan & Create!",
-        id: "com.sunmeat.qr",
-        rating: null,
-        tag: "Utility",
-        desc:
-            "A fast, no-friction QR scanner that also generates custom codes for links, plain text and contact cards.",
-        url: "https://play.google.com/store/apps/details?id=com.sunmeat.qr",
-        mono: "📱",
-    },
-    {
         name: "Vzhuh Cat",
         id: "com.sunmeat.vzhuh",
         rating: "4.3",
@@ -82,6 +72,26 @@ export const APPS = [
             "A playful, cat-themed mini game designed for quick, casual sessions and a bit of on-the-go fun.",
         url: "https://play.google.com/store/apps/details?id=com.sunmeat.vzhuh",
         mono: "🐈",
+    },
+    {
+        name: "Voice Recorder",
+        id: "sunmeat.recorder",
+        rating: "4.9",
+        tag: "Utility",
+        desc:
+            "A lightweight recorder for quick memos, lectures and interviews, built around a clean, distraction-free list of saved recordings.",
+        url: "https://play.google.com/store/apps/details?id=sunmeat.recorder",
+        mono: "🎙️",
+    },
+    {
+        name: "QR Code Reader: Scan & Create!",
+        id: "com.sunmeat.qr",
+        rating: null,
+        tag: "Utility",
+        desc:
+            "A fast, no-friction QR scanner that also generates custom codes for links, plain text and contact cards.",
+        url: "https://play.google.com/store/apps/details?id=com.sunmeat.qr",
+        mono: "📱",
     },
     {
         name: "Gullibility Test",

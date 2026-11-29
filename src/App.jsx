@@ -17,11 +17,13 @@ import Websites from "./components/Websites.jsx";
 import AadsBanner from "./components/AadsBanner.jsx";
 import VisitorSupport from "./components/VisitorSupport.jsx";
 import NewsFeed from "./components/NewsFeed.jsx";
-import StarlinkOffer from "./components/StarlinkOffer.jsx";
+import PromoCarousel from "./components/PromoCarousel.jsx";
+import KnottyPine from "./components/KnottyPine.jsx";
 import KoreanMarch from "./components/KoreanMarch.jsx";
 import QuenyaMusic from "./components/QuenyaMusic.jsx";
 
 export default function App() {
+    if (window.location.pathname.replace(/\/+$/, "") === "/knotty-pine") return <KnottyPine/>;
     return (
         <LanguageProvider>
         <KoreanMarch/>
@@ -30,7 +32,7 @@ export default function App() {
             <Nav/>
             <main>
                 <Hero/>
-                <StarlinkOffer/>
+                <PromoCarousel/>
                 <About/>
                 <AadsBanner/>
                 <VisitorSupport/>

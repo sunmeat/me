@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,existsSync} from "node:fs";
+import {APPS,STATS} from "../src/data.js";
+import {SUPPORTED_LANGUAGES} from "../src/language-routing.js";
+import {promoCopy,copyFor,COVER,ART,PLAY_URL,WEB_URL,gamePath} from "../src/promo-copy.js";
+
+test("all 13 editions contain the complete carousel, game and app copy",()=>{
+    assert.deepEqual(Object.keys(promoCopy).sort(),[...SUPPORTED_LANGUAGES].sort());
+    const keys=Object.keys(promoCopy.en).sort();
+    for(const language of SUPPORTED_LANGUAGES){
+        const copy=copyFor(language);
+        assert.deepEqual(Object.keys(copy).sort(),keys,language);
+        for(const key of keys)assert.ok(typeof copy[key]==="string"&&copy[key].trim(),language+":"+key);
+        assert.match(copy.apps,/[7७]/u);
+        assert.match(copy.count,/[7७]/u);
+        assert.equal(gamePath(language),language==="uk"?"/knotty-pine":"/knotty-pine?lang="+encodeURIComponent(language));
+    }
+});
+test("seven published apps, required ordering and actual artwork",()=>{
+    assert.equal(APPS.length,7);
+    assert.deepEqual(APPS.slice(0,3).map(app=>app.id),["com.maxcringe.knottypine","sunmeat.munchkin","com.sunmeat.vzhuh"]);
+    assert.equal(APPS[0].url,PLAY_URL);
+    assert.equal(APPS[0].icon,ART);
+    assert.equal(STATS.find(stat=>stat.label==="Published Android apps").value,"7");
+    for(const img of [ART,COVER])assert.ok(existsSync("public"+img));
+});
+test("game page and privacy page route separately; Android is the primary destination",()=>{
+    const vercel=JSON.parse(readFileSync("vercel.json","utf8"));
+    assert.ok(vercel.rewrites.some(r=>r.source==="/knotty-pine"&&r.destination==="/index.html"));
+    assert.ok(vercel.rewrites.some(r=>r.source==="/knotty-pine/privacy"&&r.destination==="/knotty-pine/privacy.html"));
+    assert.equal(WEB_URL,"https://knotty-pine.vercel.app/");
+    const page=readFileSync("src/components/KnottyPine.jsx","utf8");
+    assert.ok(page.indexOf('url:PLAY_URL')<page.indexOf('url:WEB_URL'));
+    assert.match(page,/getLanguagePath\(language\)/);
+    const carousel=readFileSync("src/components/PromoCarousel.jsx","utf8");
+    assert.match(carousel,/<StarlinkOffer\/>/);
+    assert.match(carousel,/href=\{gamePath\(language\)\}/);
+    assert.match(carousel,/prefers-reduced-motion/);
+});
