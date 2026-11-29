@@ -134,3 +134,34 @@
 @media(max-width:760px){.sup-chip--orbit{padding:5px 7px;font-size:.66rem;offset-path:ellipse(39% 34% at 50% 44%)}}
 @supports not (offset-path:ellipse(40% 35% at 50% 46%)){.sup-chip-orbit{display:flex;position:relative;inset:auto;flex-wrap:wrap;justify-content:center;gap:6px}.sup-chip--orbit{position:static;animation:none}}
 @media(prefers-reduced-motion:reduce){.sup-chip--orbit{animation:none!important;offset-distance:var(--orbit-start)}}
+
+/* Local flag images, accessible language menu and responsive impact cards. */
+.sup-header{position:relative;z-index:10}
+.sup-language{position:relative;display:block;padding:4px}
+.sup-lang-trigger,.sup-lang-option{display:flex;align-items:center;gap:10px;text-align:start;white-space:nowrap}
+.sup-lang-trigger{min-width:144px;justify-content:space-between;padding:7px 10px!important;color:#fce0f0!important}
+.sup-lang-trigger>svg{flex-shrink:0;margin-inline-start:8px;transition:transform .2s}
+.sup-lang-trigger[aria-expanded=true]>svg{transform:rotate(180deg)}
+.sup-lang-flag{display:block;flex:none;width:26px;height:19px;object-fit:cover;border-radius:3px;box-shadow:0 0 0 1px #ffffff25}
+.sup-lang-symbol{display:grid;place-items:center;font-size:14px;background:#38274c;box-shadow:none}
+.sup-lang-menu{position:absolute;inset-inline-end:0;top:calc(100% + 8px);min-width:214px;max-height:min(60vh,420px);overflow:auto;z-index:20;padding:6px;background:#21192d;border:1px solid #594268;border-radius:14px;box-shadow:0 14px 45px #0008}
+.sup-lang-option{width:100%;padding:9px 11px!important;min-height:40px}
+.sup-lang-option:hover,.sup-lang-option:focus-visible{background:#392748;color:#fce0f0}
+.sup-lang-check{margin-inline-start:auto;color:var(--sp-rose)}
+.sup-impact .sup-impact-card{--impact-glow:#bda9ff;position:relative;isolation:isolate;overflow:hidden;transition:transform .3s ease,border-color .3s ease,box-shadow .3s ease;min-height:156px}
+.sup-impact .sup-impact-card:nth-child(2){--impact-glow:#f0a8e7}
+.sup-impact .sup-impact-card:nth-child(3){--impact-glow:#f5a5d1}
+.sup-impact-card::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at var(--mx,50%) var(--my,0%),color-mix(in srgb,var(--impact-glow) 20%,transparent),transparent 68%);opacity:0;transition:opacity .25s;pointer-events:none}
+.sup-impact-icon{display:block;width:30px;height:30px;color:var(--impact-glow);transition:transform .3s,filter .3s}
+.sup-impact-card h3{margin:14px 0 8px;transition:color .25s}
+.sup-impact-card p{line-height:1.65}
+@media(hover:hover){.sup-impact .sup-impact-card:hover{transform:translateY(-5px);border-color:var(--impact-glow);box-shadow:0 16px 36px #0004}.sup-impact-card:hover::before{opacity:1}.sup-impact-card:hover .sup-impact-icon{transform:scale(1.12);filter:drop-shadow(0 0 8px var(--impact-glow))}.sup-impact-card:hover h3{color:var(--impact-glow)}}
+.sup-globe-glass{position:absolute;inset:0 0 auto;width:100%;height:auto;pointer-events:none}
+.sup-globe-heart{transform-origin:220px 177px;transform-box:view-box;animation:sup-heart-idle 3.8s ease-in-out infinite;transition:filter .3s}
+.sup-globe-heart-aura{transition:opacity .3s}
+.sup-globe:hover .sup-globe-heart,.sup-globe:focus-visible .sup-globe-heart,.sup-globe:active .sup-globe-heart{animation:sup-globe-beat 1.05s ease-in-out infinite;filter:drop-shadow(0 0 10px #f5a5d1b0) drop-shadow(0 0 22px #d946ef66)}
+.sup-globe:hover .sup-globe-heart-aura,.sup-globe:focus-visible .sup-globe-heart-aura{opacity:1}
+@keyframes sup-heart-idle{0%,100%{transform:scale(1)}20%{transform:scale(1.035)}35%{transform:scale(1)}48%{transform:scale(1.025)}65%{transform:scale(1)}}
+@keyframes sup-globe-beat{0%,100%{transform:scale(1)}12%{transform:scale(1.15)}24%{transform:scale(1.025)}39%{transform:scale(1.11)}58%{transform:scale(1)}}
+@media(max-width:450px){.sup-lang-trigger{min-width:0;gap:7px}.sup-lang-trigger>span:not(.sup-lang-symbol){display:none}.sup-lang-trigger>svg{margin-inline-start:3px}}
+@media(prefers-reduced-motion:reduce){.sup-impact .sup-impact-card:hover,.sup-impact-card:hover .sup-impact-icon{transform:none}}

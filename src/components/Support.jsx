@@ -2,6 +2,7 @@ import {useEffect, useState} from "react";
 import {SUPPORTED_LANGUAGES, getLanguagePath} from "../language-routing.js";
 import {supportTranslations} from "../support-translations.js";
 import SnowGlobe from "./SnowGlobe.jsx";
+import SupportLanguage from "./SupportLanguage.jsx";
 import {PULSE_URL, pulseDescription} from "../pulse-copy.js";
 import {APPS, COFFEE_URL} from "../data.js";
 import "./styles/Support.css";
@@ -98,13 +99,13 @@ export default function Support() {
         window.history.replaceState(null, "", url);
     };
     const portfolioUrl = getLanguagePath(language);
-    const languageNames = {uk:"🇺🇦 Українська",en:"🇬🇧 English",fr:"🇫🇷 Français","pt-BR":"🇧🇷 Português",es:"🇪🇸 Español",zh:"🇨🇳 中文","ko-KP":"🇰🇵 조선말",ar:"🇸🇦 العربية",sa:"🇮🇳 संस्कृतम्",de:"🇩🇪 Deutsch",ja:"🇯🇵 日本語",hv:"🐉 High Valyrian",qya:"🍃 Quenya"};
+
     return <div className="sup-page" lang={language} dir={direction} id="top">
         <header className="sup-header">
             <a className="sup-brand" href={portfolioUrl}><span className="sup-brand-mark" aria-hidden="true">&lt;/&gt;</span>sunmeat<span>.dev</span></a>
             <div className="sup-header-actions">
                 <a className="sup-back" href={portfolioUrl}>← {t.back}</a>
-                <div className="sup-lang"><select aria-label={t.languageLabel} value={language} onChange={event => changeLanguage(event.target.value)}>{SUPPORTED_LANGUAGES.map(code => <option key={code} value={code}>{languageNames[code]}</option>)}</select></div>
+                <SupportLanguage language={language} onChange={changeLanguage} label={t.languageLabel}/>
             </div>
         </header>
         <main className="sup-main">
@@ -140,7 +141,11 @@ export default function Support() {
                 </div>
             </section>
             <section className="sup-section" aria-labelledby="sup-impact"><span className="sup-kicker">{t.impactLabel}</span><h2 id="sup-impact">{t.impact}</h2>
-                <div className="sup-impact">{t.impacts.map(([number,title,desc]) => <article key={number}><span>{number} /</span><h3>{title}</h3><p>{desc}</p></article>)}</div>
+                <div className="sup-impact">{t.impacts.map(([number,title,desc],index) => <article className="sup-impact-card" key={number} onPointerMove={event=>{
+                    const rect=event.currentTarget.getBoundingClientRect();
+                    event.currentTarget.style.setProperty("--mx",((event.clientX-rect.left)/rect.width*100)+"%");
+                    event.currentTarget.style.setProperty("--my",((event.clientY-rect.top)/rect.height*100)+"%");
+                }}><svg className="sup-impact-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{index===0?<><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2M18 3l3 3"/></>:index===1?<><path d="m12 3 8 4v5c0 4-3.5 7-8 9-4.5-2-8-5-8-9V7z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></>:<><path d="M12 21v-9M12 15C5 15 3 10 3 5c5 0 9 3 9 8M12 12c0-5 4-8 9-8 0 6-3 10-9 10"/></>}</svg><h3>{title}</h3><p>{desc}</p></article>)}</div>
             </section>
             <section className="sup-section sup-give" id="give" aria-labelledby="sup-give-title">
                 <span className="sup-kicker">{t.giveLabel}</span><h2 id="sup-give-title">{t.give}</h2><p className="sup-lead">{t.giveIntro}</p><div className="sup-hardship"><span aria-hidden="true">✧</span><p>{t.hardship}</p></div>
