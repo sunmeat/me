@@ -82,3 +82,17 @@ test("third carousel slide uses the uploaded NuGet banner and cycles through all
     assert.match(jsx,/\{t\.nuget\}/);
     assert.match(jsx,/previous===i/);
 });
+
+test("Knotty Pine language menu expands naturally and both storefronts have matching icon tiles",()=>{
+    const css=readFileSync("src/components/styles/KnottyPine.css","utf8");
+    const menu=css.match(/\.kp-lang__menu\{([^}]+)\}/)?.[1]||"";
+    assert.match(menu,/max-height:none/);
+    assert.match(menu,/overflow:visible/);
+    assert.doesNotMatch(menu,/overflow(?:-y)?:\s*(?:auto|scroll)/);
+    for(const store of ["primary","microsoft"]){
+        const tile=css.match(new RegExp("\\.kp-store--"+store+" \\.kp-store__icon\\{([^}]+)\\}"))?.[1]||"";
+        assert.match(tile,/padding:8px/);
+        assert.match(tile,/border-radius:11px/);
+    }
+    assert.match(css,/\.kp-store--primary\{[^}]*#ffe3a9[^}]*#ff9a45/);
+});
