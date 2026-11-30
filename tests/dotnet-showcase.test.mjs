@@ -21,7 +21,7 @@ test("all published packages appear exactly once",()=>{
  assert.equal(isDotnetPath("/en"),false);
 });
 
-test("showcase ranks seven core products and preserves both Lens extensions",async()=>{
+test("showcase ranks seven core products and keeps Lens accessible without a lower card",async()=>{
  const {featuredNames,featuredPackages,showcaseCopy}=await import("../src/dotnet-showcase-data.js");
  assert.deepEqual(featuredNames,["Prism","Guard","Pulse","Morph","Forge","Diff","Lens"]);
  assert.equal(featuredPackages.length,7);
@@ -39,7 +39,10 @@ test("showcase ranks seven core products and preserves both Lens extensions",asy
  const {readFileSync}=await import("node:fs");
  const page=readFileSync("src/components/DotnetShowcase.jsx","utf8");
  assert.match(page,/featuredPackages\.map/);
- assert.match(page,/\["Roslyn","Raster"\]/);
+ assert.match(page,/featuredPackages\.filter\(product=>product\.name!=="Lens"\)/);
+ assert.match(page,/https:\/\/www\.nuget\.org\/packages\/Sunmeat\.Lens/);
+ assert.match(page,/product\.name!=="Diff"/);
+ assert.match(page,/catalogProducts\.map/);
  assert.match(page,/href=\{COFFEE_URL\}/);
  assert.match(page,/navigator\.clipboard\.writeText/);
  const footer=readFileSync("src/components/Footer.jsx","utf8");
