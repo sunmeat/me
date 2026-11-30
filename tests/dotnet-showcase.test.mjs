@@ -21,7 +21,7 @@ test("all published packages appear exactly once",()=>{
  assert.equal(isDotnetPath("/en"),false);
 });
 
-test("showcase ranks seven core products and preserves both Lens extensions",async()=>{
+test("showcase ranks seven core products and keeps Lens accessible without a lower card",async()=>{
  const {featuredNames,featuredPackages,showcaseCopy}=await import("../src/dotnet-showcase-data.js");
  assert.deepEqual(featuredNames,["Prism","Guard","Pulse","Morph","Forge","Diff","Lens"]);
  assert.equal(featuredPackages.length,7);
@@ -39,11 +39,30 @@ test("showcase ranks seven core products and preserves both Lens extensions",asy
  const {readFileSync}=await import("node:fs");
  const page=readFileSync("src/components/DotnetShowcase.jsx","utf8");
  assert.match(page,/featuredPackages\.map/);
- assert.match(page,/\["Roslyn","Raster"\]/);
+ assert.match(page,/featuredPackages\.filter\(product=>product\.name!=="Lens"\)/);
+ assert.match(page,/https:\/\/www\.nuget\.org\/packages\/Sunmeat\.Lens/);
+ assert.match(page,/product\.name!=="Diff"/);
+ assert.match(page,/catalogProducts\.map/);
  assert.match(page,/href=\{COFFEE_URL\}/);
  assert.match(page,/navigator\.clipboard\.writeText/);
  const footer=readFileSync("src/components/Footer.jsx","utf8");
  assert.match(footer,/💜/u);
- assert.match(footer,/href=\{COFFEE_URL\}/);
+ assert.doesNotMatch(footer,/COFFEE_URL|Monobank/);
  assert.doesNotMatch(footer,/React •|Available for projects/);
+});
+
+test("catalog removes redundant labels and lower donation section while retaining hero support",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const page=readFileSync("src/components/DotnetShowcase.jsx","utf8");
+ assert.doesNotMatch(page,/dn-live|dn-universe-caption|01 \/ SUNMEAT|02 \/ OPEN SOURCE|className="dn-support"/);
+ assert.match(page,/dn-hero-actions[^\n]+<Mono>/);
+ assert.match(page,/<ProductArt name=\{product.name\}/);
+ assert.match(page,/requestAnimationFrame/);
+ assert.match(page,/cancelAnimationFrame/);
+ assert.match(page,/onPointerLeave=\{reset\}/);
+ const art=readFileSync("src/components/DotnetProductArt.jsx","utf8");
+ for(const name of ["Prism","Guard","Pulse","Morph","Forge","Diff"])assert.ok(art.includes('case "'+name+'"'));
+ const css=readFileSync("src/components/styles/DotnetShowcase.css","utf8");
+ assert.match(css,/prefers-reduced-motion:reduce/);
+ assert.match(css,/\.dn-product-grid>\.dn-product:first-child/);
 });
