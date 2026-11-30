@@ -3,7 +3,7 @@ export const DEFAULT_LANGUAGE = "uk";
 export const SUPPORTED_LANGUAGES = ["en","uk","fr","pt-BR","es","zh","ko-KP","ar","sa","de","ja","hv","qya"];
 
 export function getLanguageFromPath(pathname) {
-    const path = (pathname || "/").replace(/^\/+|\/+$/g, "");
+    const path = (pathname || "/").replace(/^\/+|\/+$/g, "").replace(/^dotnet(?:\/|$)/, "");
     return SUPPORTED_LANGUAGES.includes(path) ? path : DEFAULT_LANGUAGE;
 }
 
@@ -30,3 +30,6 @@ export function getSupportLanguage(pathname, search = "") {
     }
     return "en";
 }
+
+export function isDotnetPath(pathname) { return /^\/dotnet(?:\/[^/]+)?\/?$/.test(pathname || ""); }
+export function getDotnetPath(language) { const suffix=getLanguagePath(language); return "/dotnet"+(suffix==="/"?"":suffix); }
