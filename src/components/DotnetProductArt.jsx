@@ -26,6 +26,10 @@ export default function ProductArt({name}){
  case "Diff":
   art=<>{panel(25,21,310,138)}<path d="M180 21V159" stroke="currentColor" strokeOpacity=".4"/>{[0,1,2,3].map(i=><g key={i}><rect x="40" y={38+i*26} width="125" height="19" rx="4" fill={i===1?"#da758a":"currentColor"} fillOpacity={i===1?".2":".08"}/><rect x="195" y={38+i*26} width="125" height="19" rx="4" fill={i===1?"#85e8bd":"currentColor"} fillOpacity={i===1?".2":".08"}/><path d={"M58 "+(48+i*26)+"H"+(147-i*8)+"M213 "+(48+i*26)+"H"+(300-i*6)} stroke={i===1?"#d3f3ea":"currentColor"} strokeOpacity=".6" strokeWidth="3" strokeLinecap="round"/></g>)}<text x="45" y="76" fontSize="13" fill="#ff9aae">−</text><text x="200" y="76" fontSize="13" fill="#a5f1c8">+</text></>;
   break;
+ case "Vault":
+  art=<>{panel(97,23,166,135,20)}<rect x="112" y="38" width="136" height="105" rx="13" fill="currentColor" fillOpacity=".07" stroke="currentColor" strokeOpacity=".5"/><circle cx="180" cy="89" r="35" fill={fill} stroke="currentColor" strokeWidth="1.7"/><circle cx="180" cy="89" r="25" stroke="currentColor" strokeOpacity=".4"/><path d="M180 64V114M155 89H205M162 71L198 107M198 71L162 107" stroke="currentColor" strokeOpacity=".75" strokeWidth="2.5" strokeLinecap="round"/><circle cx="180" cy="89" r="8" fill="#d4fff2"/><path d="M263 66H278M263 113H278M82 66H97M82 113H97" stroke={line} strokeWidth="3"/>{text(180,168,"AES-256-GCM",10)}</>;
+  break;
+ case "Lens":
  default:
   art=<>{[[180,57,84,38],[32,118,90,38],[238,118,90,38]].map(([x,y,w,h],i)=><g key={i}>{panel(x-w/2*(i===0?1:0),y-30,w,h)}<path d={"M"+(i===0?147:x+12)+" "+(y-6)+"h"+(w-24)} stroke="currentColor" strokeOpacity=".6" strokeWidth="2"/></g>)}<path d="M180 65V94H77V88M180 94H283V88" fill="none" stroke={line} strokeWidth="2"/><circle cx="180" cy="94" r="4" fill="currentColor"/>{text(180,43,"Type",10)}{text(77,105,"Class",10)}{text(283,105,"Interface",10)}<path d="M77 128V151H283V128" stroke="currentColor" strokeOpacity=".35" strokeDasharray="4 4" fill="none"/></>;
  }
