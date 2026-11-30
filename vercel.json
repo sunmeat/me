@@ -14,6 +14,14 @@
   ],
   "rewrites": [
     {
+      "source": "/dotnet",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/dotnet/:language",
+      "destination": "/index.html"
+    },
+    {
       "source": "/support",
       "destination": "/index.html"
     },
