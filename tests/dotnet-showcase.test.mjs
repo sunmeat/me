@@ -20,3 +20,30 @@ test("all published packages appear exactly once",()=>{
  assert.equal(isDotnetPath("/dotnet/en/extra"),false);
  assert.equal(isDotnetPath("/en"),false);
 });
+
+test("showcase ranks seven core products and preserves both Lens extensions",async()=>{
+ const {featuredNames,featuredPackages,showcaseCopy}=await import("../src/dotnet-showcase-data.js");
+ assert.deepEqual(featuredNames,["Prism","Guard","Pulse","Morph","Forge","Diff","Lens"]);
+ assert.equal(featuredPackages.length,7);
+ for(const p of featuredPackages){
+  assert.equal(packages[p.index][0],p.name);
+  assert.equal(p.logo,"https://api.nuget.org/v3-flatcontainer/sunmeat."+p.name.toLowerCase()+"/"+p.version+"/icon");
+  assert.match(p.fallback,/^https:\/\/raw\.githubusercontent\.com\/sunmeat\//);
+  assert.ok(p.sample&&p.features);
+ }
+ assert.match(showcaseCopy("uk").intro,/^Я створив екосистему,/);
+ for(const lang of SUPPORTED_LANGUAGES){
+  const t=showcaseCopy(lang);
+  for(const key of ["built","donate","supportTitle","supportText","copy","copied","extensions","start","open"])assert.ok(t[key],lang+":"+key);
+ }
+ const {readFileSync}=await import("node:fs");
+ const page=readFileSync("src/components/DotnetShowcase.jsx","utf8");
+ assert.match(page,/featuredPackages\.map/);
+ assert.match(page,/\["Roslyn","Raster"\]/);
+ assert.match(page,/href=\{COFFEE_URL\}/);
+ assert.match(page,/navigator\.clipboard\.writeText/);
+ const footer=readFileSync("src/components/Footer.jsx","utf8");
+ assert.match(footer,/💜/u);
+ assert.match(footer,/href=\{COFFEE_URL\}/);
+ assert.doesNotMatch(footer,/React •|Available for projects/);
+});
