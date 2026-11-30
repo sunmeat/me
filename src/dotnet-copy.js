@@ -9,7 +9,8 @@ export const packages = [
  ["Lens.Roslyn","lens","1.0.0","{ }","#0067b8"],
  ["Morph","morph","1.0.0","◇","#b75096"],
  ["Prism","prism","1.0.2","△","#7048ce"],
- ["Pulse","pulse","1.0.0","∿","#ca415b"]
+ ["Pulse","pulse","1.0.0","∿","#ca415b"],
+ ["Vault","vault","1.0.0","▣","#26a7a0"]
 ];
 const copy = {
  en: [
@@ -147,8 +148,23 @@ const copy = {
  hv: ["Sȳz dārys .NET|Arlie dārys, sȳz kostilus.|Sunmeat: dārys se gīmigon. .NET dārys: validation, data transformation, testing, architecture se logging.|NuGet hen urnegon|Gūrogon|Dārys se udra|Arlī lenton|9 NuGet · MIT · .NET 8–11"],
  qya: ["Carmar an .NET|Mínë carmë, amba lúmë.|Sunmeat carmanyë an danyalë, vista, tyestië, carmangolë ar tengwelë. Ilca carma an .NET.|Á cenë i carmar|Á mapa|Carmë ar tengwar|Nanwenna marenna|9 carmar · MIT · .NET 8–11"]
 };
+const vaultCopy={
+ "en": "Cryptography and secrets|Authenticated encryption, password hashing and local secret storage for .NET. Use AES-GCM or ChaCha20-Poly1305, Argon2id, signatures and encrypted files through a unified API.",
+ "uk": "Криптографія та секрети|Автентифіковане шифрування, хешування паролів і локальне сховище секретів. AES-GCM, ChaCha20-Poly1305, Argon2id, цифрові підписи та шифрування файлів через єдиний API.",
+ "fr": "Cryptographie et secrets|Chiffrement authentifié, hachage des mots de passe et stockage local des secrets. AES-GCM, ChaCha20-Poly1305, Argon2id, signatures et fichiers chiffrés via une API.",
+ "de": "Kryptografie und Geheimnisse|Authentifizierte Verschlüsselung, Passwort-Hashing und lokaler Geheimnisspeicher. AES-GCM, ChaCha20-Poly1305, Argon2id, Signaturen und Dateiverschlüsselung.",
+ "es": "Criptografía y secretos|Cifrado autenticado, hash de contraseñas y almacenamiento local de secretos. AES-GCM, ChaCha20-Poly1305, Argon2id, firmas y cifrado de archivos.",
+ "pt-BR": "Criptografia e segredos|Criptografia autenticada, hash de senhas e armazenamento local de segredos. AES-GCM, ChaCha20-Poly1305, Argon2id, assinaturas e arquivos criptografados.",
+ "zh": "密码学与机密|认证加密、密码哈希和本地机密存储。统一 API 支持 AES-GCM、ChaCha20-Poly1305、Argon2id、数字签名和文件加密。",
+ "ja": "暗号化とシークレット|認証付き暗号化、パスワードハッシュ、ローカルの秘密情報保管。AES-GCM、ChaCha20-Poly1305、Argon2id、署名、ファイル暗号化に対応。",
+ "ko-KP": "암호화와 비밀자료|인증된 암호화, 암호 해시 및 로컬 비밀자료 저장. AES-GCM, ChaCha20-Poly1305, Argon2id, 전자서명과 파일 암호화를 지원합니다.",
+ "ar": "التشفير والأسرار|تشفير موثّق وتجزئة كلمات المرور وتخزين محلي للأسرار. يدعم AES-GCM وChaCha20-Poly1305 وArgon2id والتوقيعات وتشفير الملفات.",
+ "sa": "गूढलेखनं रहस्यानि च|प्रमाणितगूढलेखनं कूटशब्दस्य hash स्थानीयगुप्तसञ्चयश्च। AES-GCM ChaCha20-Poly1305 Argon2id हस्ताक्षराणि सञ्चिकागूढलेखनं च।",
+ "hv": "Vīlībazmot se sȳz udra|Authenticated encryption, password hashing and local secret storage. AES-GCM, ChaCha20-Poly1305, Argon2id and signatures.",
+ "qya": "Nurtalë ar muinar|Authenticated encryption, password hashing and local secret storage. AES-GCM, ChaCha20-Poly1305, Argon2id and signatures."
+};
 export function dotnetCopy(language) {
  const entries = copy[language] || copy.en;
  const [title,tagline,intro,explore,install,source,home,summary] = entries[0].split("|");
- return {title,tagline,intro,explore,install,source,home,summary,technicalEnglish:entries.length===1,items:packages.map((p,i)=>(entries[i+1]||copy.en[i+1]).split("|"))};
+ return {title,tagline,intro,explore,install,source,home,summary:summary.replace(/[9९]/,"10"),technicalEnglish:entries.length===1,items:packages.map((p,i)=>(p[0]==="Vault"?(vaultCopy[language]||vaultCopy.en):(entries[i+1]||copy.en[i+1])).split("|"))};
 }
