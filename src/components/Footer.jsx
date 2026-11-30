@@ -1,7 +1,6 @@
 import {getSupportPath} from "../language-routing.js";
 import {useLanguage, withTranslation} from "../i18n.jsx";
 import React from "react";
-import {COFFEE_URL} from "../data.js";
 import {showcaseCopy} from "../dotnet-showcase-data.js";
 import Icon from "./Icon.jsx";
 
@@ -17,7 +16,6 @@ function Footer() {
                     <Icon name={language === "cu" ? "goblet" : "coffee"} size={15}/>
                     <span translate="no">{language === "uk" ? "Підтримати проєкти" : "Support my projects"}</span>
                 </a>
-                <a className="coffee-btn" href={COFFEE_URL} target="_blank" rel="noopener noreferrer" translate="no"><span style={{color:"#b68aff"}} aria-hidden="true">♥</span><span>{t.donate} · Monobank</span></a>
                 <button
                     className="footer__top"
                     onClick={() => document.getElementById("top")?.scrollIntoView({behavior: "smooth"})}
