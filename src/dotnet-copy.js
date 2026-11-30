@@ -13,7 +13,7 @@ export const packages = [
 ];
 const copy = {
  en: [
- "Libraries for everyday .NET development|Less repetitive code. More time to build.|I created Sunmeat to bring common development tasks into small, reusable tools: validating input, transforming data, testing, inspecting architecture and observing applications. Each library can be used independently in a new or existing .NET project.|Explore the packages|Installation|Source & documentation|Back to home|9 packages · MIT · .NET 8–11",
+ "Libraries for everyday .NET development|Less repetitive code. More time to build.|I created this ecosystem to bring common development tasks into small, reusable tools: validating input, transforming data, testing, inspecting architecture and observing applications. Each library can be used independently in a new or existing .NET project.|Explore the packages|Installation|Source & documentation|Back to home|9 packages · MIT · .NET 8–11",
  "Data comparison|Compare objects, text, JSON, XML, bytes, files and directories. Structured changes, reversible patches and HTML reports help with audits, regression tests and configuration reviews.",
  "Synthetic test data|Generate localized profiles and populate C# models with reproducible seeds. Related datasets, boundary cases, scenarios and exports help build demos and repeatable tests without real personal data.",
  "Input validation|Use guard clauses, boolean checks and fluent validators for arguments, models, collections and documents. Conditional and nested rules make API boundaries and business logic easier to maintain.",
@@ -25,7 +25,7 @@ const copy = {
  "Structured logging|Log to the console and files with themes, scopes and structured events. Rotation, redaction and offline HTML reports help diagnose behavior; optional packages add SQLite, HTTP and ASP.NET Core integration."
  ],
  uk: [
- "Бібліотеки для щоденної .NET-розробки|Менше повторюваного коду. Більше часу на створення.|Я створив Sunmeat, щоб об’єднати типові завдання розробки в невеликі повторно використовувані інструменти: валідацію, перетворення даних, тестування, аналіз архітектури та спостереження за застосунками. Кожну бібліотеку можна використовувати незалежно в нових і наявних .NET-проєктах.|Переглянути пакети|Встановлення|Код і документація|На головну|9 пакетів · MIT · .NET 8–11",
+ "Бібліотеки для щоденної .NET-розробки|Менше повторюваного коду. Більше часу на створення.|Я створив екосистему, щоб об’єднати типові завдання розробки в невеликі повторно використовувані інструменти: валідацію, перетворення даних, тестування, аналіз архітектури та спостереження за застосунками. Кожну бібліотеку можна використовувати незалежно в нових і наявних .NET-проєктах.|Переглянути пакети|Встановлення|Код і документація|На головну|9 пакетів · MIT · .NET 8–11",
  "Порівняння даних|Порівнюйте об’єкти, текст, JSON, XML, байти, файли й каталоги. Структуровані зміни, зворотні патчі та HTML-звіти допомагають в аудиті, регресійних тестах і перевірці конфігурацій.",
  "Генерація тестових даних|Створюйте локалізовані синтетичні профілі й заповнюйте C#-моделі з відтворюваним seed. Пов’язані набори, граничні випадки, сценарії та експорт корисні для демо й тестів без реальних персональних даних.",
  "Валідація|Перевіряйте аргументи, моделі, колекції та документи за допомогою guard clauses, булевих перевірок і fluent-правил. Умовні та вкладені правила спрощують підтримку API й бізнес-логіки.",
@@ -37,7 +37,7 @@ const copy = {
  "Структуроване логування|Логи в консоль і файли з темами, контекстом та структурованими подіями. Ротація, маскування секретів і автономні HTML-звіти допомагають діагностиці; додаткові пакети додають SQLite, HTTP та ASP.NET Core."
  ],
  fr: [
- "Des bibliothèques pour le développement .NET|Moins de code répétitif. Plus de temps pour créer.|J’ai créé Sunmeat pour réunir les tâches courantes dans des outils réutilisables : validation, transformation, tests, analyse d’architecture et observation des applications. Chaque bibliothèque s’utilise indépendamment dans un projet .NET nouveau ou existant.|Découvrir les packages|Installation|Code et documentation|Retour à l’accueil|9 packages · MIT · .NET 8–11",
+ "Des bibliothèques pour le développement .NET|Moins de code répétitif. Plus de temps pour créer.|J’ai créé cet écosystème pour réunir les tâches courantes dans des outils réutilisables : validation, transformation, tests, analyse d’architecture et observation des applications. Chaque bibliothèque s’utilise indépendamment dans un projet .NET nouveau ou existant.|Découvrir les packages|Installation|Code et documentation|Retour à l’accueil|9 packages · MIT · .NET 8–11",
  "Comparaison de données|Comparez objets, texte, JSON, XML, octets, fichiers et dossiers. Les changements structurés, correctifs réversibles et rapports HTML facilitent les audits et tests de régression.",
  "Données de test synthétiques|Générez des profils localisés et des modèles C# avec une graine reproductible. Les jeux de données liés, cas limites, scénarios et exports servent aux démonstrations et aux tests sans données personnelles réelles.",
  "Validation|Vérifiez arguments, modèles, collections et documents avec des clauses de garde, tests booléens et règles fluides. Les règles conditionnelles et imbriquées simplifient les API.",
@@ -49,7 +49,7 @@ const copy = {
  "Journalisation structurée|Journalisez dans la console et les fichiers avec thèmes et contextes. Rotation, masquage des secrets et rapports HTML hors ligne facilitent le diagnostic ; des extensions ajoutent SQLite, HTTP et ASP.NET Core."
  ],
  de: [
- "Bibliotheken für die tägliche .NET-Entwicklung|Weniger Routinecode. Mehr Zeit zum Entwickeln.|Ich habe Sunmeat entwickelt, um Validierung, Datentransformation, Tests, Architekturanalyse und Anwendungsbeobachtung in wiederverwendbare Werkzeuge zu bündeln. Jede Bibliothek lässt sich eigenständig in neue und bestehende .NET-Projekte integrieren.|Pakete entdecken|Installation|Quellcode und Dokumentation|Zur Startseite|9 Pakete · MIT · .NET 8–11",
+ "Bibliotheken für die tägliche .NET-Entwicklung|Weniger Routinecode. Mehr Zeit zum Entwickeln.|Ich habe dieses Ökosystem entwickelt, um Validierung, Datentransformation, Tests, Architekturanalyse und Anwendungsbeobachtung in wiederverwendbare Werkzeuge zu bündeln. Jede Bibliothek lässt sich eigenständig in neue und bestehende .NET-Projekte integrieren.|Pakete entdecken|Installation|Quellcode und Dokumentation|Zur Startseite|9 Pakete · MIT · .NET 8–11",
  "Datenvergleich|Vergleichen Sie Objekte, Text, JSON, XML, Bytes, Dateien und Verzeichnisse. Strukturierte Änderungen, umkehrbare Patches und HTML-Berichte helfen bei Audits und Regressionstests.",
  "Synthetische Testdaten|Erzeugen Sie lokalisierte Profile und C#-Modelle mit reproduzierbaren Seeds. Verknüpfte Datensätze, Grenzfälle, Szenarien und Exporte erleichtern Tests ohne echte personenbezogene Daten.",
  "Validierung|Prüfen Sie Argumente, Modelle, Sammlungen und Dokumente per Guard Clauses, booleschen Prüfungen und Fluent-Regeln. Bedingte und verschachtelte Regeln vereinfachen APIs.",
@@ -61,7 +61,7 @@ const copy = {
  "Strukturiertes Logging|Protokollieren Sie in Konsole und Dateien mit Themen und Kontext. Rotation, Maskierung und Offline-HTML-Berichte helfen bei der Diagnose; Erweiterungen bieten SQLite, HTTP und ASP.NET Core."
  ],
  es: [
- "Bibliotecas para el desarrollo .NET diario|Menos código repetitivo. Más tiempo para crear.|Creé Sunmeat para reunir tareas habituales en herramientas reutilizables: validación, transformación de datos, pruebas, análisis de arquitectura y observación de aplicaciones. Cada biblioteca se puede utilizar de forma independiente en proyectos .NET nuevos o existentes.|Explorar paquetes|Instalación|Código y documentación|Volver al inicio|9 paquetes · MIT · .NET 8–11",
+ "Bibliotecas para el desarrollo .NET diario|Menos código repetitivo. Más tiempo para crear.|Creé este ecosistema para reunir tareas habituales en herramientas reutilizables: validación, transformación de datos, pruebas, análisis de arquitectura y observación de aplicaciones. Cada biblioteca se puede utilizar de forma independiente en proyectos .NET nuevos o existentes.|Explorar paquetes|Instalación|Código y documentación|Volver al inicio|9 paquetes · MIT · .NET 8–11",
  "Comparación de datos|Compara objetos, texto, JSON, XML, bytes, archivos y carpetas. Los cambios estructurados, parches reversibles e informes HTML ayudan con auditorías y pruebas de regresión.",
  "Datos sintéticos de prueba|Genera perfiles localizados y rellena modelos C# con semillas reproducibles. Los datos relacionados, casos límite, escenarios y exportaciones permiten probar sin datos personales reales.",
  "Validación|Comprueba argumentos, modelos, colecciones y documentos con cláusulas de guarda, comprobaciones booleanas y reglas fluidas. Las reglas condicionales y anidadas simplifican las API.",
@@ -73,7 +73,7 @@ const copy = {
  "Registro estructurado|Registra en consola y archivos con temas y contexto. La rotación, ocultación de secretos e informes HTML sin conexión ayudan al diagnóstico; extensiones añaden SQLite, HTTP y ASP.NET Core."
  ],
  "pt-BR": [
- "Bibliotecas para o desenvolvimento .NET diário|Menos código repetitivo. Mais tempo para criar.|Criei a Sunmeat para reunir tarefas comuns em ferramentas reutilizáveis: validação, transformação, testes, análise de arquitetura e observação de aplicações. Cada biblioteca funciona de forma independente em projetos .NET novos ou existentes.|Explorar pacotes|Instalação|Código e documentação|Voltar ao início|9 pacotes · MIT · .NET 8–11",
+ "Bibliotecas para o desenvolvimento .NET diário|Menos código repetitivo. Mais tempo para criar.|Criei este ecossistema para reunir tarefas comuns em ferramentas reutilizáveis: validação, transformação, testes, análise de arquitetura e observação de aplicações. Cada biblioteca funciona de forma independente em projetos .NET novos ou existentes.|Explorar pacotes|Instalação|Código e documentação|Voltar ao início|9 pacotes · MIT · .NET 8–11",
  "Comparação de dados|Compare objetos, texto, JSON, XML, bytes, arquivos e diretórios. Alterações estruturadas, patches reversíveis e relatórios HTML ajudam em auditorias e testes de regressão.",
  "Dados sintéticos para testes|Gere perfis localizados e preencha modelos C# com sementes reproduzíveis. Conjuntos relacionados, casos-limite, cenários e exportações permitem testes sem dados pessoais reais.",
  "Validação|Valide argumentos, modelos, coleções e documentos com guard clauses, verificações booleanas e regras fluentes. Regras condicionais e aninhadas simplificam as APIs.",
@@ -85,7 +85,7 @@ const copy = {
  "Logging estruturado|Registre eventos no console e em arquivos com temas e contexto. Rotação, ocultação de segredos e relatórios HTML offline ajudam no diagnóstico; extensões adicionam SQLite, HTTP e ASP.NET Core."
  ],
  zh: [
- "面向日常 .NET 开发的类库|少写重复代码，多花时间创造。|我创建 Sunmeat，是为了将常见开发任务封装为可复用工具：验证、数据转换、测试、架构分析和应用观测。每个库都可独立用于新建或现有的 .NET 项目。|探索软件包|安装|源码与文档|返回首页|9 个软件包 · MIT · .NET 8–11",
+ "面向日常 .NET 开发的类库|少写重复代码，多花时间创造。|我创建这个生态系统，是为了将常见开发任务封装为可复用工具：验证、数据转换、测试、架构分析和应用观测。每个库都可独立用于新建或现有的 .NET 项目。|探索软件包|安装|源码与文档|返回首页|9 个软件包 · MIT · .NET 8–11",
  "数据比较|比较对象、文本、JSON、XML、字节、文件和目录。结构化变更、可逆补丁和 HTML 报告便于审计、回归测试和配置检查。",
  "合成测试数据|通过可复现的随机种子生成本地化档案并填充 C# 模型。关联数据集、边界案例、场景和导出功能让演示与测试不必使用真实个人数据。",
  "输入验证|使用保护子句、布尔检查和流式规则验证参数、模型、集合和文档。条件与嵌套规则简化 API 和业务逻辑的维护。",
@@ -97,7 +97,7 @@ const copy = {
  "结构化日志|带主题和上下文的控制台及文件日志。日志轮转、敏感信息遮蔽和离线 HTML 报告帮助排查问题；扩展包支持 SQLite、HTTP 和 ASP.NET Core。"
  ],
  ja: [
- "日々の .NET 開発を支えるライブラリ|繰り返しのコードを減らし、創造に時間を。|入力検証、データ変換、テスト、アーキテクチャ分析、アプリの観測といった日常の作業を再利用可能なツールにまとめるため、Sunmeat を開発しました。各ライブラリは新規・既存の .NET プロジェクトで独立して利用できます。|パッケージを見る|インストール|ソースとドキュメント|ホームに戻る|9 パッケージ · MIT · .NET 8–11",
+ "日々の .NET 開発を支えるライブラリ|繰り返しのコードを減らし、創造に時間を。|入力検証、データ変換、テスト、アーキテクチャ分析、アプリの観測といった日常の作業を再利用可能なツールにまとめるため、このエコシステムを開発しました。各ライブラリは新規・既存の .NET プロジェクトで独立して利用できます。|パッケージを見る|インストール|ソースとドキュメント|ホームに戻る|9 パッケージ · MIT · .NET 8–11",
  "データ比較|オブジェクト、テキスト、JSON、XML、バイト、ファイル、ディレクトリを比較。構造化された差分、可逆パッチ、HTML レポートで監査や回帰テストを支援します。",
  "合成テストデータ|再現可能なシードで地域に合わせたプロフィールや C# モデルを生成。関連データ、境界値、シナリオ、エクスポートにより実在する個人データを使わずにテストできます。",
  "入力検証|ガード節、真偽値チェック、流れるような API で引数、モデル、コレクション、文書を検証。条件付き・入れ子のルールで API の保守を簡潔にします。",
@@ -109,7 +109,7 @@ const copy = {
  "構造化ログ|テーマとコンテキストを備えたコンソール・ファイルログ。ローテーション、秘密情報のマスク、オフライン HTML レポートで診断を支援し、拡張で SQLite、HTTP、ASP.NET Core に対応します。"
  ],
  "ko-KP": [
- "일상적인 .NET 개발을 위한 라이브러리|반복 코드는 줄이고 창조에 시간을 쓰십시오.|검증, 자료변환, 시험, 구조분석, 응용프로그람 관찰과 같은 일상적인 작업을 재사용 가능한 도구로 묶기 위해 Sunmeat를 만들었습니다. 각 라이브러리는 새 .NET 프로그람과 기존 프로그람에서 독립적으로 쓸 수 있습니다.|꾸러미 살펴보기|설치|원천코드와 문서|첫 페지로|9개 꾸러미 · MIT · .NET 8–11",
+ "일상적인 .NET 개발을 위한 라이브러리|반복 코드는 줄이고 창조에 시간을 쓰십시오.|검증, 자료변환, 시험, 구조분석, 응용프로그람 관찰과 같은 일상적인 작업을 재사용 가능한 도구로 묶기 위해 이 생태계를 만들었습니다. 각 라이브러리는 새 .NET 프로그람과 기존 프로그람에서 독립적으로 쓸 수 있습니다.|꾸러미 살펴보기|설치|원천코드와 문서|첫 페지로|9개 꾸러미 · MIT · .NET 8–11",
  "자료 비교|객체, 본문, JSON, XML, 바이트, 파일, 등록부를 비교합니다. 구조화된 변경사항, 되돌릴 수 있는 패치와 HTML 보고서는 검사와 회귀시험에 도움이 됩니다.",
  "합성 시험자료|재현 가능한 씨앗값으로 지역화된 인물자료와 C# 모델을 생성합니다. 련관 자료집합, 경계값, 시나리오와 내보내기를 통해 실제 개인정보 없이 시험할 수 있습니다.",
  "입력 검증|보호절, 론리검사와 연쇄규칙으로 인수, 모델, 집합과 문서를 검증합니다. 조건부 및 중첩 규칙은 API 보수를 쉽게 합니다.",
@@ -121,7 +121,7 @@ const copy = {
  "구조화된 기록|테마와 문맥이 있는 콘솔 및 파일 기록을 제공합니다. 순환저장, 비밀값 가림, 오프라인 HTML 보고서로 진단하며 확장 꾸러미는 SQLite, HTTP, ASP.NET Core를 지원합니다."
  ],
  ar: [
- "مكتبات لتطوير .NET اليومي|شيفرة متكررة أقل، ووقت أكبر للإبداع.|أنشأت Sunmeat لجمع مهام التطوير الشائعة في أدوات قابلة لإعادة الاستخدام: التحقق من المدخلات، وتحويل البيانات، والاختبار، وتحليل البنية، ومراقبة التطبيقات. يمكن استخدام كل مكتبة بشكل مستقل في مشاريع .NET الجديدة والقائمة.|استكشف الحزم|التثبيت|الشيفرة والتوثيق|العودة إلى الرئيسية|9 حزم · MIT · .NET 8–11",
+ "مكتبات لتطوير .NET اليومي|شيفرة متكررة أقل، ووقت أكبر للإبداع.|أنشأت هذه المنظومة لجمع مهام التطوير الشائعة في أدوات قابلة لإعادة الاستخدام: التحقق من المدخلات، وتحويل البيانات، والاختبار، وتحليل البنية، ومراقبة التطبيقات. يمكن استخدام كل مكتبة بشكل مستقل في مشاريع .NET الجديدة والقائمة.|استكشف الحزم|التثبيت|الشيفرة والتوثيق|العودة إلى الرئيسية|9 حزم · MIT · .NET 8–11",
  "مقارنة البيانات|قارن الكائنات والنصوص وJSON وXML والبايتات والملفات والمجلدات. تساعد التغييرات المهيكلة والرقع القابلة للعكس وتقارير HTML في التدقيق واختبارات الانحدار.",
  "بيانات اختبار اصطناعية|ولّد ملفات تعريف محلية واملأ نماذج C# ببذور قابلة لإعادة الإنتاج. تتيح مجموعات البيانات المترابطة والحالات الحدية والسيناريوهات والتصدير الاختبار دون بيانات شخصية حقيقية.",
  "التحقق من المدخلات|تحقق من الوسائط والنماذج والمجموعات والمستندات باستخدام شروط الحماية والفحوص المنطقية وقواعد متسلسلة. تبسط القواعد الشرطية والمتداخلة صيانة واجهات API.",
