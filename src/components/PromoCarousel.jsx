@@ -10,7 +10,7 @@ export default function PromoCarousel(){
     const {language}=useLanguage(), t=copyFor(language);
     const [{active,previous,direction},setSlide]=useState({active:0,previous:null}),[focus,setFocus]=useState(false);
     const gesture=useRef(null), suppressClick=useRef(false);
-    const [dragging,setDragging]=useState(false), [hover,setHover]=useState(false);
+    const [dragging,setDragging]=useState(false);
     const move=step=>setSlide(({active})=>({active:(active+step+3)%3,previous:active,direction:step}));
     const start=e=>{
         if(reduced||!e.isPrimary||e.button!==0)return;
@@ -39,19 +39,20 @@ export default function PromoCarousel(){
         return()=>q.removeEventListener("change",change);
     },[]);
     useEffect(()=>{
-        if(reduced||focus||dragging||hover)return;
+        if(reduced||focus||dragging)return;
         const timer=setInterval(()=>{
             if(document.hidden)return;
             setSlide(({active})=>({active:nextPromoSlide(active),previous:active,direction:1}));
         },5000);
         return()=>clearInterval(timer);
-    },[focus,reduced,dragging,hover]);
+    },[focus,reduced,dragging]);
     const slideClass=i=>"promo-carousel__slide "+(active===i?(previous!==null?"is-entering":"is-current"):(previous===i?"is-leaving":"is-waiting"));
     return <section className="promo-carousel" aria-label={t.featured}
         onFocusCapture={()=>setFocus(true)}
-        onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocus(false)}}>
+        onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocus(false)}}
+        onKeyDown={e=>{if(!reduced&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){e.preventDefault();move(e.key==="ArrowRight"?1:-1);}}}>
         <div className={"promo-carousel__stage"+(direction===-1?" is-reverse":"")} onPointerDown={start} onPointerMove={track} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
-            onPointerEnter={e=>{if(e.pointerType==="mouse")setHover(true)}} onPointerLeave={e=>{setHover(false);if(gesture.current&&!e.currentTarget.hasPointerCapture(e.pointerId))end(e)}}
+            onPointerLeave={e=>{if(gesture.current&&!e.currentTarget.hasPointerCapture(e.pointerId))end(e)}}
             onDragStart={e=>e.preventDefault()} onClickCapture={e=>{if(suppressClick.current&&e.detail!==0){e.preventDefault();e.stopPropagation();suppressClick.current=false;}}}>
             <div className={slideClass(0)} inert={!reduced&&active!==0} aria-hidden={!reduced&&active!==0?true:undefined}><StarlinkOffer/></div>
             <div className={slideClass(1)} inert={!reduced&&active!==1} aria-hidden={!reduced&&active!==1?true:undefined}>
@@ -76,6 +77,5 @@ export default function PromoCarousel(){
                 </a>
             </div>
         </div>
-        {!reduced&&<div className="promo-carousel__controls"><button type="button" aria-label={t.prev} onClick={()=>move(-1)}>‹</button>{[0,1,2].map(i=><button key={i} type="button" aria-label={String(i+1)} aria-current={active===i?"true":undefined} onClick={()=>setSlide(({active})=>active===i?{active,previous:null}:{active:i,previous:active,direction:i>active?1:-1})}>•</button>)}<button type="button" aria-label={t.next} onClick={()=>move(1)}>›</button></div>}
     </section>
 }
