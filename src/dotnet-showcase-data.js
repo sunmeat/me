@@ -1,7 +1,7 @@
 import {packages,dotnetCopy} from "./dotnet-copy.js";
 
 // Editorial order: broadly useful runtime tools first, testing and specialist tooling next.
-export const featuredNames=["Prism","Guard","Pulse","Morph","Forge","Diff","Lens"];
+export const featuredNames=["Prism","Guard","Pulse","Vault","Morph","Forge","Diff","Lens"];
 const samples={
  Prism:["var json = Prism.ToJson(person);","JSON · XML · YAML · TOML · CBOR · Binary"],
  Guard:['Guard.NotWhiteSpace("Ada");',"Guard clauses · Fluent validation · Documents"],
@@ -9,6 +9,7 @@ const samples={
  Morph:["var dto = Morph.Map<MemberView>(source);","DTO · Deep clone · Merge · Partial update"],
  Forge:["var row = Forge.Generate<Customer>();","Seed · Locale · Fixtures · Datasets"],
  Diff:["var result = Diff.Compare(before, after);","Objects · JSON · Patches · Reports"],
+ Vault:["var encrypted = Vault.Encrypt(\"Hello\", key);","AES-GCM · Argon2id · Secrets"],
  Lens:["Lens.Uml<Person>().Save(\"person.svg\");","Reflection · UML · Roslyn · Raster"]
 };
 export const featuredPackages=featuredNames.map(name=> {
