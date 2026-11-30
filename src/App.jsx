@@ -20,7 +20,8 @@ import NewsFeed from "./components/NewsFeed.jsx";
 import PromoCarousel from "./components/PromoCarousel.jsx";
 import KnottyPine from "./components/KnottyPine.jsx";
 import Support from "./components/Support.jsx";
-import {isSupportPath} from "./language-routing.js";
+import DotnetShowcase from "./components/DotnetShowcase.jsx";
+import {isSupportPath,isDotnetPath} from "./language-routing.js";
 import KoreanMarch from "./components/KoreanMarch.jsx";
 import QuenyaMusic from "./components/QuenyaMusic.jsx";
 
@@ -33,7 +34,7 @@ export default function App() {
         <QuenyaMusic/>
         <div className="page">
             <Nav/>
-            <main>
+            {isDotnetPath(window.location.pathname) ? <DotnetShowcase/> : <main>
                 <Hero/>
                 <PromoCarousel/>
                 <About/>
@@ -47,7 +48,7 @@ export default function App() {
                 <Contact/>
                 <Estimator/>
                 <NewsFeed/>
-            </main>
+            </main>}
             <Footer/>
         </div>
         </LanguageProvider>
