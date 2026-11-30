@@ -1,6 +1,6 @@
 import {useEffect,useState} from "react";
 import {useLanguage} from "../i18n.jsx";
-import {copyFor,gamePath,COVER,NUGET_BANNER,NUGET_URL,nextPromoSlide} from "../promo-copy.js";
+import {copyFor,gamePath,COVER,NUGET_BANNER,NUGET_MOBILE_BANNER,NUGET_URL,nextPromoSlide} from "../promo-copy.js";
 import StarlinkOffer from "./StarlinkOffer.jsx";
 import "./styles/PromoCarousel.css";
 
@@ -37,17 +37,11 @@ export default function PromoCarousel(){
             </div>
             <div className={slideClass(2)} inert={!reduced&&active!==2} aria-hidden={!reduced&&active!==2?true:undefined}>
                 <a className="promo-nuget" href={NUGET_URL} target="_blank" rel="noopener noreferrer" translate="no">
-                    <img className="promo-nuget__art" src={NUGET_BANNER} alt="New Projects · C# 15 · .NET 11 · Sunmeat.Diff, Sunmeat.Guard, Sunmeat.Morph, Sunmeat.Prism, Sunmeat.Pulse" width="2172" height="724" decoding="async"/>
-                    <div className="promo-nuget__mobile-art" dir="ltr">
-                        <span className="promo-nuget__brand">SUNMEAT <span>·</span> NUGET</span>
-                        <div className="promo-nuget__versions">
-                            <strong>.NET <span>11</span></strong>
-                            <strong>C# <span>15</span></strong>
-                        </div>
-                        <div className="promo-nuget__libraries">
-                            {[["🔀","Diff"],["🛡️","Guard"],["🦋","Morph"],["💎","Prism"],["💓","Pulse"],["⚒️","Forge"]].map(([icon,name])=><span key={name}><span aria-hidden="true">{icon}</span> {name}</span>)}
-                        </div>
-                    </div>
+                    <picture className="promo-nuget__picture">
+                        <source media="(max-width:760px)" srcSet={NUGET_MOBILE_BANNER}/>
+                        <img className="promo-nuget__art" src={NUGET_BANNER} alt="Sunmeat · .NET 11 · C# 15" width="2172" height="724" decoding="async"
+                            onError={e=>{if(!e.currentTarget.dataset.fallback){e.currentTarget.dataset.fallback="true";e.currentTarget.parentElement.querySelector("source")?.removeAttribute("srcset");e.currentTarget.src=NUGET_MOBILE_BANNER;}}}/>
+                    </picture>
                     <span className="promo-nuget__cta">
                         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="5" width="16" height="16" rx="4" fill="currentColor" opacity=".95"/><circle cx="12" cy="14" r="3.3" fill="#152b63"/><circle cx="17.7" cy="8.4" r="1.7" fill="#152b63"/><circle cx="3" cy="3" r="2" fill="currentColor"/></svg>
                         <span>{t.nuget}</span><span aria-hidden="true">↗</span>

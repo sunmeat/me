@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="340" viewBox="0 0 480 340" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="480" y2="340" gradientUnits="userSpaceOnUse"><stop stop-color="#100b29"/><stop offset=".55" stop-color="#211340"/><stop offset="1" stop-color="#0b172d"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#8951ff" stop-opacity=".55"/><stop offset="1" stop-color="#8951ff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="orbit" x1="50" y1="45" x2="415" y2="275" gradientUnits="userSpaceOnUse"><stop stop-color="#9267ff" stop-opacity=".14"/><stop offset=".48" stop-color="#be9cff" stop-opacity=".85"/><stop offset="1" stop-color="#4ddfff" stop-opacity=".16"/></linearGradient>
+    <linearGradient id="type" x1="0" y1="80" x2="480" y2="250" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset=".65" stop-color="#f2e9ff"/><stop offset="1" stop-color="#a8e8ff"/></linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" stroke="#a9a4ff" stroke-opacity=".07" stroke-width="1"/></pattern>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h480v340H0z"/>
+  <path fill="url(#grid)" d="M0 0h480v340H0z"/>
+  <ellipse cx="220" cy="143" rx="230" ry="180" fill="url(#glow)"/>
+  <g stroke="url(#orbit)" stroke-width="1.2">
+    <ellipse cx="240" cy="153" rx="213" ry="100" transform="rotate(-22 240 153)"/>
+    <ellipse cx="240" cy="153" rx="210" ry="101" transform="rotate(22 240 153)" opacity=".65"/>
+    <ellipse cx="240" cy="153" rx="180" ry="126" opacity=".26"/>
+  </g>
+  <g fill="#d6baff"><circle cx="52" cy="186" r="3"/><circle cx="407" cy="62" r="2.5"/><circle cx="360" cy="259" r="2"/></g>
+  <g fill="#86eaff"><circle cx="426" cy="200" r="3"/><circle cx="96" cy="72" r="2"/></g>
+  <g text-anchor="middle" font-family="system-ui, sans-serif">
+    <text x="240" y="46" fill="#ddd0ff" font-size="15" font-weight="650" letter-spacing="4">SUNMEAT / NUGET</text>
+    <text x="240" y="141" fill="url(#type)" font-size="88" font-weight="800" letter-spacing="-6">.NET 11</text>
+    <text x="240" y="212" fill="url(#type)" font-size="68" font-weight="750" letter-spacing="-4">C# 15</text>
+    <path d="M162 243h156" stroke="#bfa6ff" stroke-opacity=".62" stroke-width="1"/>
+    <text x="240" y="277" fill="#e8e3ff" font-size="19" font-weight="600" letter-spacing=".4">Prism · Pulse · Guard</text>
+    <text x="240" y="303" fill="#e8e3ff" font-size="19" font-weight="600" letter-spacing=".4">Diff · Morph · Forge</text>
+  </g>
+</svg>

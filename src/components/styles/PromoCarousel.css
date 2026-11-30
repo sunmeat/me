@@ -11,28 +11,19 @@
 
 /* Sunmeat .NET ecosystem: retain the full artwork, including all five labels. */
 .promo-nuget{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;width:100%;min-width:0;min-height:240px;aspect-ratio:1024/500;max-height:420px;overflow:hidden;isolation:isolate;border:1px solid #6e71fa66;border-radius:var(--radius-l,18px);background:radial-gradient(ellipse at 75% 60%,#281448 0%,#0a0c20 48%,#03040a 88%);color:#fff;text-decoration:none;box-shadow:inset 0 0 36px #4b47d115}
-.promo-nuget__art{display:block;width:100%;height:auto;max-height:100%;object-fit:contain;transition:filter .35s ease;flex-shrink:0}
+.promo-nuget__picture{position:absolute;inset:0;display:block;z-index:0;overflow:hidden}
+.promo-nuget__art{display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;transition:filter .35s ease}
 .promo-nuget__cta{position:absolute;top:clamp(12px,2vw,24px);right:clamp(12px,2vw,24px);z-index:1;display:inline-flex;align-items:center;gap:9px;padding:11px 17px;min-height:44px;border-radius:12px;border:1px solid #a7c6ffb3;background:linear-gradient(125deg,#182a63ed,#502779f5);box-shadow:0 4px 24px #5653ff55,inset 0 1px 0 #ffffff26;color:#fff;font-size:clamp(.78rem,1.5vw,.96rem);font-weight:750;line-height:1.2;backdrop-filter:blur(14px);transition:transform .2s ease,box-shadow .2s ease;direction:ltr}
 .promo-nuget__cta svg{flex-shrink:0}
 .promo-nuget__cta>span:last-child{color:#aeefff;font-size:1.1em}
 .promo-nuget:hover .promo-nuget__cta,.promo-nuget:focus-visible .promo-nuget__cta{transform:translateY(-2px);box-shadow:0 6px 30px #865bff99,inset 0 1px 0 #ffffff44}
 .promo-nuget:hover .promo-nuget__art{filter:brightness(1.045)}
 .promo-nuget:focus-visible{outline:2px solid #93e8ff;outline-offset:-4px}
-.promo-nuget__mobile-art{display:none}
 @media(max-width:760px){
-    .promo-nuget{min-height:315px;max-height:none;aspect-ratio:auto;padding:20px 14px;gap:16px;justify-content:center;background:radial-gradient(ellipse at 15% 0%,#5632a4 0%,transparent 55%),radial-gradient(ellipse at 100% 100%,#1c416b 0%,transparent 55%),#0b0c24}
-    .promo-nuget__art{display:none}
-    .promo-nuget__mobile-art{display:grid;gap:12px;width:min(100%,420px);text-align:center}
-    .promo-nuget__brand{font-size:.73rem;font-weight:800;letter-spacing:.17em;color:#d9d5ff}
-    .promo-nuget__brand>span{color:#94e9ff}
-    .promo-nuget__versions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-    .promo-nuget__versions>strong{display:flex;align-items:center;justify-content:center;gap:.25em;min-width:0;padding:14px 3px;border:1px solid #a598ff80;border-radius:13px;background:linear-gradient(135deg,#7656dc55,#242051aa);font-size:clamp(1.65rem,7vw,2.7rem);line-height:1.1;letter-spacing:-.065em;white-space:nowrap;color:#fff}
-    .promo-nuget__versions>strong:last-child{border-color:#86d5ff70;background:linear-gradient(135deg,#3b66a366,#242051aa)}
-    .promo-nuget__versions>strong>span{color:#ace6ff}
-    .promo-nuget__libraries{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-    .promo-nuget__libraries>span{display:flex;align-items:center;justify-content:center;gap:4px;padding:7px 3px;min-width:0;border:1px solid #8c99db40;border-radius:8px;background:#131832b3;color:#ecedff;font-size:clamp(.7rem,2.8vw,.9rem);font-weight:700;white-space:nowrap}
-    .promo-nuget__libraries>span>span{font-size:1em}
-    .promo-nuget__cta{position:static;max-width:100%;justify-content:center;padding:10px 14px;text-align:center}
+    .promo-nuget{min-height:315px;max-height:none;aspect-ratio:auto;padding:0;justify-content:flex-end;background:linear-gradient(135deg,#100b29,#211340 55%,#0b172d)}
+    .promo-nuget__picture{inset:0 0 64px}
+    .promo-nuget__art{object-fit:contain;object-position:center}
+    .promo-nuget__cta{position:relative;top:auto;right:auto;margin:0 12px 12px;max-width:calc(100% - 24px);min-height:44px;justify-content:center;padding:10px 18px;text-align:center}
 }
-@media(max-width:480px){.promo-nuget{min-height:290px}}
+@media(max-width:480px){.promo-nuget{min-height:310px}}
 @media(prefers-reduced-motion:reduce){.promo-nuget__art,.promo-nuget__cta{transition:none}.promo-nuget:hover .promo-nuget__cta,.promo-nuget:focus-visible .promo-nuget__cta{transform:none}}

@@ -506,7 +506,8 @@ export const COVER = '/photo_2026-11-28_20-10-03.jpg';
 export const ART = '/photo_2026-11-28_20-05-28.jpg';
 export const gamePath = lang => '/knotty-pine' + (lang === 'uk' ? '' : '?lang='+encodeURIComponent(lang));
 
-export const NUGET_BANNER = "/Новые проекты Sunmeat_ неоновые .NET-библиотеки.png";
+export const NUGET_BANNER = "/nuget-desktop.png";
+export const NUGET_MOBILE_BANNER = "/nuget-mobile.svg";
 export const NUGET_URL = "https://www.nuget.org/packages?q=sunmeat";
 export const PROMO_SLIDE_COUNT = 3;
 export const nextPromoSlide = index => (index + 1) % PROMO_SLIDE_COUNT;

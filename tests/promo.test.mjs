@@ -97,16 +97,21 @@ test("Knotty Pine language menu expands naturally and both storefronts have matc
     assert.match(css,/\.kp-store--primary\{[^}]*#ffe3a9[^}]*#ff9a45/);
 });
 
-test("autoplay continues under a stationary mouse and mobile NuGet artwork shows six libraries",()=>{
+test("autoplay continues under a stationary mouse and NuGet uses separate responsive artwork",async()=>{
+    const {NUGET_BANNER,NUGET_MOBILE_BANNER}=await import("../src/promo-copy.js");
     const jsx=readFileSync("src/components/PromoCarousel.jsx","utf8");
     const css=readFileSync("src/components/styles/PromoCarousel.css","utf8");
     assert.doesNotMatch(jsx,/setHover|onPointerEnter/);
     assert.match(jsx,/if\(reduced\|\|focus\)return/);
     assert.match(jsx,/},5000\)/);
-    assert.match(jsx,/promo-nuget__mobile-art/);
-    assert.match(jsx,/\.NET <span>11<\/span>/);
-    assert.match(jsx,/C# <span>15<\/span>/);
-    assert.match(jsx,/"Forge"/);
-    assert.match(css,/\.promo-nuget__mobile-art\{display:none\}/);
-    assert.match(css,/\.promo-nuget__art\{display:none\}/);
+    assert.equal(NUGET_BANNER,"/nuget-desktop.png");
+    assert.equal(NUGET_MOBILE_BANNER,"/nuget-mobile.svg");
+    assert.ok(existsSync("public"+NUGET_BANNER));
+    const art=readFileSync("public"+NUGET_MOBILE_BANNER,"utf8");
+    for(const label of [".NET 11","C# 15","Prism","Pulse","Guard","Diff","Morph","Forge"])assert.ok(art.includes(label),label);
+    assert.match(jsx,/<picture className="promo-nuget__picture">/);
+    assert.match(jsx,/<source media="\(max-width:760px\)" srcSet=\{NUGET_MOBILE_BANNER\}/);
+    assert.match(css,/\.promo-nuget__picture\{position:absolute;inset:0;/);
+    assert.match(css,/\.promo-nuget__art\{display:block;width:100%;height:100%;/);
+    assert.doesNotMatch(css,/\.promo-nuget__art\{display:none/);
 });
