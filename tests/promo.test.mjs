@@ -54,6 +54,11 @@ test("carousel advances automatically left without visible controls",()=>{
     assert.match(css,/promo-enter-left/);
     assert.match(css,/translateX\(-100%\)/);
     assert.match(css,/prefers-reduced-motion:reduce/);
+    for(const handler of ["onPointerDown","onPointerMove","onPointerUp","onPointerCancel","onLostPointerCapture","onClickCapture","onKeyDown"])assert.ok(jsx.includes(handler),handler);
+    assert.match(css,/touch-action:pan-y/);
+    assert.match(jsx,/move\(dx<0\?1:-1\)/);
+    assert.match(jsx,/suppressClick\.current/);
+    assert.match(css,/promo-enter-right/);
 });
 
 test("game page has a single set of links, language flags and page-scoped music",()=>{
@@ -69,7 +74,7 @@ test("game page has a single set of links, language flags and page-scoped music"
  assert.match(MUSIC_URL,/creepy-tokyogeisha\.mp3$/);
 });
 
-test("third carousel slide uses the uploaded NuGet banner and cycles through all three slides",async()=>{
+test("third carousel slide keeps desktop artwork and links to the localized package catalog",async()=>{
     const {NUGET_BANNER,NUGET_URL,PROMO_SLIDE_COUNT,nextPromoSlide}=await import("../src/promo-copy.js");
     assert.ok(existsSync("public"+NUGET_BANNER));
     assert.equal(NUGET_URL,"https://www.nuget.org/packages?q=sunmeat");
@@ -77,9 +82,9 @@ test("third carousel slide uses the uploaded NuGet banner and cycles through all
     assert.deepEqual([0,1,2].map(nextPromoSlide),[1,2,0]);
     const jsx=readFileSync("src/components/PromoCarousel.jsx","utf8");
     assert.ok(jsx.indexOf("slideClass(0)")<jsx.indexOf("slideClass(1)")&&jsx.indexOf("slideClass(1)")<jsx.indexOf("slideClass(2)"));
-    assert.match(jsx,/href=\{NUGET_URL\}/);
+    assert.match(jsx,/href=\{getDotnetPath\(language\)\}/);
     assert.match(jsx,/src=\{NUGET_BANNER\}/);
-    assert.match(jsx,/\{t\.nuget\}/);
+    assert.match(jsx,/\{dotnetCopy\(language\)\.explore\}/);
     assert.match(jsx,/previous===i/);
 });
 
@@ -97,18 +102,20 @@ test("Knotty Pine language menu expands naturally and both storefronts have matc
     assert.match(css,/\.kp-store--primary\{[^}]*#ffe3a9[^}]*#ff9a45/);
 });
 
-test("autoplay continues under a stationary mouse and NuGet uses separate responsive artwork",async()=>{
+test("autoplay continues under a stationary mouse and mobile NuGet uses responsive package tiles",async()=>{
     const {NUGET_BANNER,NUGET_MOBILE_BANNER}=await import("../src/promo-copy.js");
     const jsx=readFileSync("src/components/PromoCarousel.jsx","utf8");
     const css=readFileSync("src/components/styles/PromoCarousel.css","utf8");
     assert.doesNotMatch(jsx,/setHover|onPointerEnter/);
-    assert.match(jsx,/if\(reduced\|\|focus\)return/);
+    assert.match(jsx,/if\(reduced\|\|focus\|\|dragging\)return/);
     assert.match(jsx,/},5000\)/);
     assert.equal(NUGET_BANNER,"/nuget-desktop.png");
     assert.equal(NUGET_MOBILE_BANNER,"/nuget-mobile.svg");
     assert.ok(existsSync("public"+NUGET_BANNER));
-    const art=readFileSync("public"+NUGET_MOBILE_BANNER,"utf8");
-    for(const label of [".NET 11","C# 15","Prism","Pulse","Guard","Diff","Morph","Forge"])assert.ok(art.includes(label),label);
+    assert.match(jsx,/promo-nuget__mobile-grid/);
+    assert.match(jsx,/packages\.map\(/);
+    assert.match(css,/\.promo-nuget__picture\{display:none\}/);
+    assert.match(css,/\.promo-nuget__mobile-grid\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
     assert.match(jsx,/<picture className="promo-nuget__picture">/);
     assert.match(jsx,/<source media="\(max-width:760px\)" srcSet=\{NUGET_MOBILE_BANNER\}/);
     assert.match(css,/\.promo-nuget__picture\{position:absolute;inset:0;/);
