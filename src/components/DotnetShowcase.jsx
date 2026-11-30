@@ -10,7 +10,7 @@ function Logo({product,className=""}){
  return failed===2?<span className={"dn-logo dn-logo-fallback "+className} aria-hidden="true">{product.icon}</span>:<img className={"dn-logo "+className} src={failed===0?product.logo:product.fallback} alt="" width="96" height="96" decoding="async" onError={()=>setFailed(n=>Math.min(n+1,2))}/>;
 }
 function Mono({children,className=""}){
- return <a className={"dn-mono "+className} href={COFFEE_URL} target="_blank" rel="noopener noreferrer"><span className="dn-mono-mark" aria-hidden="true">mono<span>✦</span></span><span>{children}</span><span aria-hidden="true">↗</span></a>;
+ return <a className={"dn-mono "+className} aria-label={typeof children==="string"?children+" · Monobank":undefined} href={COFFEE_URL} target="_blank" rel="noopener noreferrer"><span className="dn-mono-mark" aria-hidden="true">mono<span>✦</span></span><span>{children}</span><span aria-hidden="true">↗</span></a>;
 }
 function CopyCommand({command,t}){
  const [copied,setCopied]=useState(false),timer=useRef(null);
@@ -29,7 +29,7 @@ function ProductCard({product,t,position}){
    <div className="dn-product-title"><h3 dir="ltr">{id}</h3><p>{short}</p></div>
    <p className="dn-description">{detail}</p>
    <div className="dn-product-visual" dir="ltr" aria-hidden="true"><div className="dn-visual-grid"/><div className="dn-visual-orb"/><Logo product={product} className="dn-visual-logo"/><div className="dn-code-window"><div className="dn-code-bar"><i/><i/><i/><span>C#</span></div><code>{product.sample}</code></div><div className="dn-feature-row">{product.features.split(" · ").map(feature=><span key={feature}>{feature}</span>)}</div></div>
-   {product.name==="Lens"&&<div className="dn-extensions"><strong>{t.extensions}</strong><div>{["Roslyn","Raster"].map(name=><a key={name} href={"https://www.nuget.org/packages/Sunmeat.Lens."+name} target="_blank" rel="noopener noreferrer"><span dir="ltr">Lens.{name} ↗</span><small>{t.items[name==="Roslyn"?5:4][0]}</small></a>)}</div></div>}
+   {product.name==="Lens"&&<div className="dn-extensions"><strong>{t.extensions}</strong><div>{["Roslyn","Raster"].map(name=><a key={name} href={"https://www.nuget.org/packages/Sunmeat.Lens."+name} target="_blank" rel="noopener noreferrer"><span dir="ltr">Lens.{name} ↗</span><small>{t.items[name==="Roslyn"?5:4][0]}</small><small>{t.items[name==="Roslyn"?5:4][1]}</small></a>)}</div></div>}
    <div className="dn-install"><span>{t.install}</span><CopyCommand command={"dotnet add package "+id} t={t}/></div>
    <div className="dn-card-links"><a className="dn-card-primary" href={"https://www.nuget.org/packages/"+id} target="_blank" rel="noopener noreferrer">NuGet <span aria-hidden="true">↗</span></a><a href={"https://github.com/sunmeat/"+product.repo} target="_blank" rel="noopener noreferrer">{t.source} <span aria-hidden="true">↗</span></a></div>
  </article>;
@@ -67,7 +67,7 @@ export default function DotnetShowcase(){
        <div className="dn-universe-caption"><span>01 — 07</span><span>Sunmeat / .NET</span></div>
      </div>
    </section>
-   <div className="dn-shell"><div className="dn-metrics" dir="ltr"><div><strong>07</strong><span>{t.explore}</span></div><div><strong>09</strong><span>NuGet</span></div><div><strong>8—11</strong><span>.NET</span></div><div><strong>MIT</strong><span>{t.open}</span></div></div>
+   <div className="dn-shell"><div className="dn-metrics" dir="ltr"><div><strong>07</strong><span>{t.libraryLabel}</span></div><div><strong>09</strong><span>NuGet</span></div><div><strong>8—11</strong><span>.NET</span></div><div><strong>MIT</strong><span>{t.open}</span></div></div>
    <section id="packages" className="dn-catalog" aria-label={t.explore}>
      <div className="dn-section-heading"><div><div className="dn-section-index">01 / SUNMEAT</div><h2>{t.explore}<span>.</span></h2></div><a className="dn-back" href="https://www.nuget.org/profiles/sunmeat" target="_blank" rel="noopener noreferrer">NuGet ↗</a></div>
      <div className="dn-product-grid" lang={t.technicalEnglish?"en":language}>{featuredPackages.map((product,position)=><ProductCard key={product.name} product={product} position={position} t={t}/>)}</div>
