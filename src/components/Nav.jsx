@@ -1,4 +1,4 @@
-import {getSupportPath} from "../language-routing.js";
+import {getSupportPath,getLanguagePath,isDotnetPath} from "../language-routing.js";
 import {useEffect, useRef, useState} from "react";
 import Icon from "./Icon.jsx";
 import {NAV_LINKS} from "../data.js";
@@ -67,6 +67,7 @@ function Nav() {
     }, []);
 
     const go = (id) => {
+        if (isDotnetPath(window.location.pathname)) { window.location.href = getLanguagePath(language) + (id === "top" ? "" : "#" + id); return; }
         document.getElementById(id)?.scrollIntoView({behavior: "smooth"});
     };
 

@@ -1,12 +1,36 @@
-import {useEffect,useState} from "react";
+import {useEffect,useState,useRef} from "react";
 import {useLanguage} from "../i18n.jsx";
-import {copyFor,gamePath,COVER,NUGET_BANNER,NUGET_MOBILE_BANNER,NUGET_URL,nextPromoSlide} from "../promo-copy.js";
+import {copyFor,gamePath,COVER,NUGET_BANNER,NUGET_MOBILE_BANNER,nextPromoSlide} from "../promo-copy.js";
+import {getDotnetPath} from "../language-routing.js";
+import {dotnetCopy,packages} from "../dotnet-copy.js";
 import StarlinkOffer from "./StarlinkOffer.jsx";
 import "./styles/PromoCarousel.css";
 
 export default function PromoCarousel(){
     const {language}=useLanguage(), t=copyFor(language);
-    const [{active,previous},setSlide]=useState({active:0,previous:null}),[focus,setFocus]=useState(false);
+    const [{active,previous,direction},setSlide]=useState({active:0,previous:null}),[focus,setFocus]=useState(false);
+    const gesture=useRef(null), suppressClick=useRef(false);
+    const [dragging,setDragging]=useState(false), [hover,setHover]=useState(false);
+    const move=step=>setSlide(({active})=>({active:(active+step+3)%3,previous:active,direction:step}));
+    const start=e=>{
+        if(reduced||!e.isPrimary||e.button!==0)return;
+        suppressClick.current=false;
+        gesture.current={id:e.pointerId,x:e.clientX,y:e.clientY};
+        setDragging(true);
+    };
+    const track=e=>{
+        const g=gesture.current;if(!g||g.id!==e.pointerId)return;
+        if(Math.abs(e.clientX-g.x)>12&&Math.abs(e.clientX-g.x)>Math.abs(e.clientY-g.y)) {
+            suppressClick.current=true;
+            if(!e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.setPointerCapture(e.pointerId);
+        }
+    };
+    const end=e=>{
+        const g=gesture.current;if(!g||g.id!==e.pointerId)return;
+        const dx=e.clientX-g.x,dy=e.clientY-g.y;
+        if(e.type==="pointerup"&&Math.abs(dx)>=40&&Math.abs(dx)>Math.abs(dy)*1.2){suppressClick.current=true;move(dx<0?1:-1);}
+        gesture.current=null;setDragging(false);
+    };
     const [reduced,setReduced]=useState(()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     useEffect(()=>{
         const q=window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -15,18 +39,20 @@ export default function PromoCarousel(){
         return()=>q.removeEventListener("change",change);
     },[]);
     useEffect(()=>{
-        if(reduced||focus)return;
+        if(reduced||focus||dragging||hover)return;
         const timer=setInterval(()=>{
             if(document.hidden)return;
-            setSlide(({active})=>({active:nextPromoSlide(active),previous:active}));
+            setSlide(({active})=>({active:nextPromoSlide(active),previous:active,direction:1}));
         },5000);
         return()=>clearInterval(timer);
-    },[focus,reduced]);
+    },[focus,reduced,dragging,hover]);
     const slideClass=i=>"promo-carousel__slide "+(active===i?(previous!==null?"is-entering":"is-current"):(previous===i?"is-leaving":"is-waiting"));
     return <section className="promo-carousel" aria-label={t.featured}
         onFocusCapture={()=>setFocus(true)}
         onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocus(false)}}>
-        <div className="promo-carousel__stage">
+        <div className={"promo-carousel__stage"+(direction===-1?" is-reverse":"")} onPointerDown={start} onPointerMove={track} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
+            onPointerEnter={e=>{if(e.pointerType==="mouse")setHover(true)}} onPointerLeave={e=>{setHover(false);if(gesture.current&&!e.currentTarget.hasPointerCapture(e.pointerId))end(e)}}
+            onDragStart={e=>e.preventDefault()} onClickCapture={e=>{if(suppressClick.current&&e.detail!==0){e.preventDefault();e.stopPropagation();suppressClick.current=false;}}}>
             <div className={slideClass(0)} inert={!reduced&&active!==0} aria-hidden={!reduced&&active!==0?true:undefined}><StarlinkOffer/></div>
             <div className={slideClass(1)} inert={!reduced&&active!==1} aria-hidden={!reduced&&active!==1?true:undefined}>
                 <a className="promo-game" href={gamePath(language)}>
@@ -36,18 +62,20 @@ export default function PromoCarousel(){
                 </a>
             </div>
             <div className={slideClass(2)} inert={!reduced&&active!==2} aria-hidden={!reduced&&active!==2?true:undefined}>
-                <a className="promo-nuget" href={NUGET_URL} target="_blank" rel="noopener noreferrer" translate="no">
+                <a className="promo-nuget" href={getDotnetPath(language)} translate="no">
                     <picture className="promo-nuget__picture">
                         <source media="(max-width:760px)" srcSet={NUGET_MOBILE_BANNER}/>
                         <img className="promo-nuget__art" src={NUGET_BANNER} alt="Sunmeat · .NET 11 · C# 15" width="2172" height="724" decoding="async"
                             onError={e=>{if(!e.currentTarget.dataset.fallback){e.currentTarget.dataset.fallback="true";e.currentTarget.parentElement.querySelector("source")?.removeAttribute("srcset");e.currentTarget.src=NUGET_MOBILE_BANNER;}}}/>
                     </picture>
+                    <div className="promo-nuget__mobile" aria-hidden="true" dir="ltr"><div className="promo-nuget__mobile-title">Sunmeat <span>.NET 11 · C# 15</span></div><div className="promo-nuget__mobile-grid">{packages.map(([name,,,icon,color])=><div key={name} style={{"--tile":color}}><b>{icon}</b><small>{name}</small></div>)}</div></div>
                     <span className="promo-nuget__cta">
                         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="5" width="16" height="16" rx="4" fill="currentColor" opacity=".95"/><circle cx="12" cy="14" r="3.3" fill="#152b63"/><circle cx="17.7" cy="8.4" r="1.7" fill="#152b63"/><circle cx="3" cy="3" r="2" fill="currentColor"/></svg>
-                        <span>{t.nuget}</span><span aria-hidden="true">↗</span>
+                        <span>{dotnetCopy(language).explore}</span><span aria-hidden="true">→</span>
                     </span>
                 </a>
             </div>
         </div>
+        {!reduced&&<div className="promo-carousel__controls"><button type="button" aria-label={t.prev} onClick={()=>move(-1)}>‹</button>{[0,1,2].map(i=><button key={i} type="button" aria-label={String(i+1)} aria-current={active===i?"true":undefined} onClick={()=>setSlide(({active})=>active===i?{active,previous:null}:{active:i,previous:active,direction:i>active?1:-1})}>•</button>)}<button type="button" aria-label={t.next} onClick={()=>move(1)}>›</button></div>}
     </section>
 }
