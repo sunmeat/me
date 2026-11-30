@@ -27,22 +27,28 @@ const catalogProducts=featuredPackages;
 
 function ProductCard({product,t}){
  const [short,detail]=t.items[product.index],id="Sunmeat."+product.name;
- return <article id={"product-"+product.name.toLowerCase()} className={"dn-product dn-product--"+product.name.toLowerCase()} style={{"--accent":product.color}}>
-   <div className="dn-product-head">
-    <div className="dn-logo-frame"><Logo product={product}/></div>
-    <div className="dn-product-title"><h3 dir="ltr">{id}</h3><p>{short}</p></div>
-    <span className="dn-version" dir="ltr">v{product.version}</span>
+ const url="https://www.nuget.org/packages/"+id;
+ return <article id={"product-"+product.name.toLowerCase()} className={"dn-edition dn-edition--"+product.name.toLowerCase()} style={{"--accent":product.color}}>
+   <div className="dn-edition-stage">
+    <div className="dn-stage-halo" aria-hidden="true"/>
+    <div className="dn-stage-art" dir="ltr" aria-hidden="true"><ProductArt name={product.name}/></div>
+    <div className="dn-stage-emblem"><Logo product={product}/></div>
+    <span className="dn-edition-version" dir="ltr">v{product.version}</span>
    </div>
-   <div className="dn-product-visual" dir="ltr" aria-hidden="true">
-    <div className="dn-visual-grid"/>
-    <ProductArt name={product.name}/>
-    <div className="dn-code-window"><div className="dn-code-bar"><span className="dn-code-language">C#</span><span className="dn-code-decoration">{"{ }"}</span></div><code>{product.sample.split(/("(?:[^"\\]|\\.)*"|\bvar\b|\b[A-Z][A-Za-z]+\b)/g).map((token,i)=><span key={i} className={token.startsWith('"')?"dn-token-string":token==="var"?"dn-token-keyword":/^[A-Z][A-Za-z]+$/.test(token)?"dn-token-type":undefined}>{token}</span>)}</code></div>
+   <div className="dn-edition-content">
+    <h3 dir="ltr"><span>Sunmeat.</span>{product.name}</h3>
+    <p className="dn-edition-category">{short}</p>
+    <p className="dn-edition-description">{detail}</p>
+    {product.name==="Lens"&&<div className="dn-edition-extensions">{["Roslyn","Raster"].map(name=><a key={name} href={"https://www.nuget.org/packages/Sunmeat.Lens."+name} target="_blank" rel="noopener noreferrer" title={t.items[name==="Roslyn"?5:4][0]}>Lens.{name} ↗</a>)}</div>}
+    <div className="dn-edition-bottom">
+      <details className="dn-edition-code">
+       <summary><span className="dn-edition-code-icon" aria-hidden="true">{"</>"}</span><span>C#</span><span className="dn-edition-chevron" aria-hidden="true"/></summary>
+       <div className="dn-edition-code-body" dir="ltr"><code>{product.sample}</code><span>{product.features}</span></div>
+      </details>
+      <div className="dn-edition-install"><CopyCommand command={"dotnet add package "+id} t={t}/></div>
+      <div className="dn-edition-links"><a className="dn-edition-nuget" href={url} target="_blank" rel="noopener noreferrer"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="5" y="5" width="16" height="16" rx="4"/><circle cx="12" cy="14" r="3"/><circle cx="17" cy="8.5" r="1"/><circle cx="3" cy="3" r="1.5"/></svg>NuGet <span aria-hidden="true">↗</span></a>{product.name!=="Diff"&&<a className="dn-edition-source" href={"https://github.com/sunmeat/"+product.repo} target="_blank" rel="noopener noreferrer" aria-label={t.source} title={t.source}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H7a2 2 0 0 1 0-4h12M5 4v14M9 8h6m-6 4h5"/></svg><span>{t.source}</span></a>}</div>
+    </div>
    </div>
-   <div className="dn-feature-row" dir="ltr">{product.features.split(" · ").slice(0,3).map(feature=><span key={feature}>{feature}</span>)}</div>
-   <p className="dn-description">{detail}</p>
-   {product.name==="Lens"&&<div className="dn-extensions"><div>{["Roslyn","Raster"].map(name=><a key={name} href={"https://www.nuget.org/packages/Sunmeat.Lens."+name} target="_blank" rel="noopener noreferrer" title={t.items[name==="Roslyn"?5:4][0]}>Lens.{name} ↗</a>)}</div></div>}
-   <div className="dn-install"><span>{t.install}</span><CopyCommand command={"dotnet add package "+id} t={t}/></div>
-   <div className="dn-card-links"><a className="dn-card-primary" href={"https://www.nuget.org/packages/"+id} target="_blank" rel="noopener noreferrer">NuGet <span aria-hidden="true">↗</span></a>{product.name!=="Diff"&&<a href={"https://github.com/sunmeat/"+product.repo} target="_blank" rel="noopener noreferrer">{t.source} <span aria-hidden="true">↗</span></a>}</div>
  </article>;
 }
 
