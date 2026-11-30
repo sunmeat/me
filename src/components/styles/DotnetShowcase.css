@@ -64,7 +64,7 @@
 .dn-description{margin:0;line-height:1.72;font-size:.94rem;color:#b9b6c8;flex:1}
 .dn-product-visual{min-height:176px;position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:9px;padding:15px;border:1px solid #d5c9ff18;border-radius:15px;background:radial-gradient(ellipse at 85% 0%,color-mix(in srgb,var(--accent) 35%,#101019),transparent 65%),#0b0b14;overflow:hidden;isolation:isolate}
 .dn-visual-grid{position:absolute;inset:0;z-index:-1;background-image:linear-gradient(#d0c4ff0d 1px,transparent 1px),linear-gradient(90deg,#d0c4ff0d 1px,transparent 1px);background-size:24px 24px;mask-image:linear-gradient(180deg,#000,transparent 85%)}
-.dn-visual-orb{position:absolute;right:-8%;top:-46%;width:65%;aspect-ratio:1;border-radius:50%;border:1px solid #fff2;box-shadow:0 0 0 15px #fff05,0 0 0 35px #fff03;z-index:-1;transform:rotate(-15deg)}
+.dn-visual-orb{position:absolute;right:-8%;top:-46%;width:65%;aspect-ratio:1;border-radius:50%;border:1px solid #fff2;box-shadow:0 0 0 15px #ffffff05,0 0 0 35px #ffffff03;z-index:-1;transform:rotate(-15deg)}
 .dn-visual-logo{position:absolute;right:16px;top:14px;width:61px;height:61px;filter:drop-shadow(0 8px 15px #0008);transition:transform .3s}
 .dn-product:hover .dn-visual-logo{transform:translateY(-3px) rotate(-5deg)}
 .dn-code-window{margin-top:50px;background:#10111ce8;border:1px solid #e2d7ff22;border-radius:10px;box-shadow:0 10px 24px #0003;padding:10px 12px;min-width:0;z-index:1}
