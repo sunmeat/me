@@ -1,6 +1,7 @@
 import React, {createContext, useContext, useEffect, useState} from "react";
 import {MEDITATION_TRANSLATIONS} from "./meditation-i18n.js";
-import {DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES, getLanguageFromPath, getLanguagePath} from "./language-routing.js";
+import {DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES, getLanguageFromPath, getLanguagePath, isDotnetPath, getDotnetPath} from "./language-routing.js";
+import {dotnetCopy} from "./dotnet-copy.js";
 import {arabizeVisibleText} from "./arabic-localization.js";
 
 const LanguageContext = createContext({language: DEFAULT_LANGUAGE, setLanguage: () => {}});
@@ -47,7 +48,7 @@ export function LanguageProvider({children}) {
             const element = document.querySelector(selector);
             if (element) element.setAttribute("content", language === "cu" ? translateExperimentalFallback(content, language) : language === "ar" && !/url/i.test(selector) ? arabizeVisibleText(content) : content);
         };
-        const canonicalUrl = window.location.origin + getLanguagePath(language);
+        const canonicalUrl = window.location.origin + (isDotnetPath(window.location.pathname) ? getDotnetPath(language) : getLanguagePath(language));
         const canonical = document.querySelector('link[rel="canonical"]');
         if (canonical) canonical.setAttribute("href", canonicalUrl);
         updateMeta('meta[property="og:url"]', canonicalUrl);
@@ -120,11 +121,12 @@ export function LanguageProvider({children}) {
             updateMeta('meta[name="twitter:title"]', "Олександр Загоруйко — Android та Full-Stack розробник");
             updateMeta('meta[name="twitter:description"]', "Android-застосунки та full-stack веброзробка. Реальні проєкти й досвід викладання. Орлеан, Франція.");
         }
+        if (isDotnetPath(window.location.pathname)) { const t = dotnetCopy(language); document.title = "Sunmeat .NET | " + t.title; for (const key of ["title","og:title","twitter:title"]) updateMeta('meta[property="'+key+'"],meta[name="'+key+'"]',document.title); for(const key of ["description","og:description","twitter:description"]) updateMeta('meta[property="'+key+'"],meta[name="'+key+'"]',t.intro); }
     }, [language]);
 
     const changeLanguage = (next) => {
         if (!SUPPORTED_LANGUAGES.includes(next)) return;
-        const pathname = getLanguagePath(next);
+        const pathname = isDotnetPath(window.location.pathname) ? getDotnetPath(next) : getLanguagePath(next);
         if (window.location.pathname !== pathname) {
             window.history.pushState(window.history.state, "", pathname + window.location.search + window.location.hash);
         }
