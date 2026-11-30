@@ -1,0 +1,40 @@
+import {packages,dotnetCopy} from "./dotnet-copy.js";
+
+// Editorial order: broadly useful runtime tools first, testing and specialist tooling next.
+export const featuredNames=["Prism","Guard","Pulse","Morph","Forge","Diff","Lens"];
+const samples={
+ Prism:["var json = Prism.ToJson(person);","JSON · XML · YAML · TOML · CBOR · Binary"],
+ Guard:['Guard.NotWhiteSpace("Ada");',"Guard clauses · Fluent validation · Documents"],
+ Pulse:['Pulse.Info("Application started");',"Console · Files · Structured events"],
+ Morph:["var dto = Morph.Map<MemberView>(source);","DTO · Deep clone · Merge · Partial update"],
+ Forge:["var row = Forge.Generate<Customer>();","Seed · Locale · Fixtures · Datasets"],
+ Diff:["var result = Diff.Compare(before, after);","Objects · JSON · Patches · Reports"],
+ Lens:["Lens.Uml<Person>().Save(\"person.svg\");","Reflection · UML · Roslyn · Raster"]
+};
+export const featuredPackages=featuredNames.map(name=> {
+ const index=packages.findIndex(p=>p[0]===name);
+ const [id,repo,version,icon,color]=packages[index];
+ return {name:id,repo,version,icon,color,index,sample:samples[id][0],features:samples[id][1],
+ logo:"https://api.nuget.org/v3-flatcontainer/sunmeat."+id.toLowerCase()+"/"+version+"/icon",
+ fallback:"https://raw.githubusercontent.com/sunmeat/"+repo+"/main/docs/"+repo+".png"};
+});
+// UI strings, including donation and footer, for every selectable language.
+const ui={
+ en:["Built with","Support financially","Independent software. Shared with everyone.","If these tools help you build, a contribution helps keep them growing and available to everyone.","Copy install command","Copied","Extensions","Start building","Open source"],
+ uk:["Зроблено з","Підтримати матеріально","Незалежна розробка. Відкрита для всіх.","Якщо ці інструменти допомагають вам створювати, ваш внесок допоможе розвивати їх і зберігати доступними для всіх.","Копіювати команду встановлення","Скопійовано","Розширення","Почніть створювати","Відкритий код"],
+ fr:["Créé avec","Soutenir financièrement","Logiciels indépendants. Accessibles à tous.","Si ces outils vous aident à créer, votre contribution favorise leur développement et leur accessibilité.","Copier la commande","Copié","Extensions","Commencez à créer","Open source"],
+ de:["Erstellt mit","Finanziell unterstützen","Unabhängige Software. Für alle.","Wenn diese Werkzeuge Ihnen helfen, unterstützt Ihr Beitrag ihre Weiterentwicklung und freien Zugang.","Installationsbefehl kopieren","Kopiert","Erweiterungen","Jetzt entwickeln","Open Source"],
+ es:["Hecho con","Apoyar económicamente","Software independiente. Para todos.","Si estas herramientas te ayudan a crear, tu aporte impulsa su desarrollo y acceso para todos.","Copiar comando","Copiado","Extensiones","Empieza a crear","Código abierto"],
+ "pt-BR":["Feito com","Apoiar financeiramente","Software independente. Para todos.","Se estas ferramentas ajudam você a criar, sua contribuição mantém o desenvolvimento e o acesso para todos.","Copiar comando","Copiado","Extensões","Comece a criar","Código aberto"],
+ zh:["用心制作","提供资金支持","独立软件，人人可用。","如果这些工具帮助您开发，您的捐助将支持它们持续发展并向所有人开放。","复制安装命令","已复制","扩展","开始开发","开源"],
+ ja:["制作","資金面で支援する","独立したソフトウェアを、すべての人へ。","これらのツールが開発に役立つなら、ご支援は継続的な開発と公開を支えます。","インストールコマンドをコピー","コピー済み","拡張機能","開発を始める","オープンソース"],
+ "ko-KP":["정성을 담아 제작","재정적으로 지원하기","독립적인 소프트웨어, 모두를 위한 도구.","이 도구들이 개발에 도움이 된다면 후원은 지속적인 발전과 공개에 기여합니다.","설치 명령 복사","복사됨","확장","개발 시작","공개 원천코드"],
+ ar:["صُنع بـ","ادعم ماليًا","برمجيات مستقلة ومتاحة للجميع.","إذا ساعدتك هذه الأدوات على التطوير، فإن مساهمتك تدعم استمرار تطويرها وإتاحتها للجميع.","نسخ أمر التثبيت","تم النسخ","الإضافات","ابدأ التطوير","مفتوح المصدر"],
+ sa:["निर्मितम्","आर्थिकसहाय्यं करोतु","स्वतन्त्रं तन्त्रांशं सर्वेभ्यः।","यदि एतानि उपकरणानि उपकारकाणि सन्ति तर्हि दानं विकासाय सर्वेषां लाभाय च भवति।","स्थापनादेशं प्रतिलिपिं करोतु","प्रतिलिपिः कृता","विस्ताराः","निर्माणम् आरभताम्","मुक्तमूलकोडः"],
+ hv:["Dārys lēda","Sunmeat dohaeragon","Sȳz dārys, tolvio.","Sȳz dārys se dohaeragon. Support helps keep the libraries open to everyone.","Copy","Copied","Extensions","Dārys","Open source"],
+ qya:["Carna as","Á anta Sunmeat","Carmar latya ilquenna.","Á resta i carmar. Support helps keep the libraries open to everyone.","Copy","Copied","Extensions","Á carë","Open source"]
+};
+export function showcaseCopy(language){
+ const [built,donate,supportTitle,supportText,copy,copied,extensions,start,open]=ui[language]||ui.en;
+ return {...dotnetCopy(language),built,donate,supportTitle,supportText,copy,copied,extensions,start,open};
+}
