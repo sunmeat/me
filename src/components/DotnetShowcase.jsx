@@ -22,6 +22,8 @@ function CopyCommand({command,t}){
  };
  return <div className="dn-command" dir="ltr"><code><span aria-hidden="true">$ </span>{command}</code><button type="button" title={copied?t.copied:t.copy} aria-label={copied?t.copied:t.copy} onClick={copy}>{copied?"✓":<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>}</button><span className="dn-sr" role="status">{copied?t.copied:""}</span></div>;
 }
+const catalogProducts=featuredPackages.filter(product=>product.name!=="Lens");
+
 function ProductCard({product,t}){
  const [short,detail]=t.items[product.index],id="Sunmeat."+product.name;
  const frame=useRef(null);
@@ -55,9 +57,8 @@ function ProductCard({product,t}){
    </div>
    <div className="dn-feature-row" dir="ltr">{product.features.split(" · ").map(feature=><span key={feature}>{feature}</span>)}</div>
    <p className="dn-description">{detail}</p>
-   {product.name==="Lens"&&<div className="dn-extensions"><strong>{t.extensions}</strong><div>{["Roslyn","Raster"].map(name=><a key={name} href={"https://www.nuget.org/packages/Sunmeat.Lens."+name} target="_blank" rel="noopener noreferrer"><span dir="ltr">Lens.{name} ↗</span><small>{t.items[name==="Roslyn"?5:4][0]}</small></a>)}</div></div>}
    <div className="dn-install"><span>{t.install}</span><CopyCommand command={"dotnet add package "+id} t={t}/></div>
-   <div className="dn-card-links"><a className="dn-card-primary" href={"https://www.nuget.org/packages/"+id} target="_blank" rel="noopener noreferrer">NuGet <span aria-hidden="true">↗</span></a><a href={"https://github.com/sunmeat/"+product.repo} target="_blank" rel="noopener noreferrer">{t.source} <span aria-hidden="true">↗</span></a></div>
+   <div className="dn-card-links"><a className="dn-card-primary" href={"https://www.nuget.org/packages/"+id} target="_blank" rel="noopener noreferrer">NuGet <span aria-hidden="true">↗</span></a>{product.name!=="Diff"&&<a href={"https://github.com/sunmeat/"+product.repo} target="_blank" rel="noopener noreferrer">{t.source} <span aria-hidden="true">↗</span></a>}</div>
  </article>;
 }
 
@@ -89,13 +90,13 @@ export default function DotnetShowcase(){
      <div className="dn-universe" dir="ltr">
        <div className="dn-universe-grid" aria-hidden="true"/><div className="dn-ring dn-ring--one" aria-hidden="true"/><div className="dn-ring dn-ring--two" aria-hidden="true"/><div className="dn-ring dn-ring--three" aria-hidden="true"/>
        <div className="dn-core"><span>THE ECOSYSTEM</span><strong>.NET<span>11</span></strong><div>C# 15</div></div>
-       {featuredPackages.map((p,i)=><a className="dn-satellite" key={p.name} href={"#product-"+p.name.toLowerCase()} style={{"--angle":(i*360/7-90)+"deg","--reverse":(90-i*360/7)+"deg","--accent":p.color}}><Logo product={p}/><span>{p.name}</span></a>)}
+       {featuredPackages.map((p,i)=><a className="dn-satellite" key={p.name} href={p.name==="Lens"?"https://www.nuget.org/packages/Sunmeat.Lens":"#product-"+p.name.toLowerCase()} target={p.name==="Lens"?"_blank":undefined} rel={p.name==="Lens"?"noopener noreferrer":undefined} style={{"--angle":(i*360/7-90)+"deg","--reverse":(90-i*360/7)+"deg","--accent":p.color}}><Logo product={p}/><span>{p.name}</span></a>)}
      </div>
    </section>
    <div className="dn-shell"><div className="dn-metrics" dir="ltr"><div><strong>07</strong><span>{t.libraryLabel}</span></div><div><strong>09</strong><span>NuGet</span></div><div><strong>8—11</strong><span>.NET</span></div><div><strong>MIT</strong><span>{t.open}</span></div></div>
    <section id="packages" className="dn-catalog" aria-label={t.explore}>
      <div className="dn-section-heading"><div><h2>{t.explore}<span>.</span></h2></div><a className="dn-back" href="https://www.nuget.org/profiles/sunmeat" target="_blank" rel="noopener noreferrer">NuGet ↗</a></div>
-     <div className="dn-product-grid" lang={t.technicalEnglish?"en":language}>{featuredPackages.map(product=><ProductCard key={product.name} product={product} t={t}/>)}</div>
+     <div className="dn-product-grid" lang={t.technicalEnglish?"en":language}>{catalogProducts.map(product=><ProductCard key={product.name} product={product} t={t}/>)}</div>
    </section>
    <div className="dn-bottom"><a className="dn-back" href={getLanguagePath(language)}>← {t.home}</a><a className="dn-back" href="https://www.nuget.org/profiles/sunmeat" target="_blank" rel="noopener noreferrer">Sunmeat / NuGet ↗</a></div></div>
  </main>
