@@ -34,7 +34,8 @@ const ui={
  hv:["Dārys lēda","Sunmeat dohaeragon","Sȳz dārys, tolvio.","Sȳz dārys se dohaeragon. Support helps keep the libraries open to everyone.","Copy","Copied","Extensions","Dārys","Open source"],
  qya:["Carna as","Á anta Sunmeat","Carmar latya ilquenna.","Á resta i carmar. Support helps keep the libraries open to everyone.","Copy","Copied","Extensions","Á carë","Open source"]
 };
+const libraryLabels={en:"Libraries",uk:"Бібліотеки",fr:"Bibliothèques",de:"Bibliotheken",es:"Bibliotecas","pt-BR":"Bibliotecas",zh:"类库",ja:"ライブラリ","ko-KP":"라이브러리",ar:"مكتبات",sa:"ग्रन्थालयाः",hv:"Dārys",qya:"Carmar"};
 export function showcaseCopy(language){
  const [built,donate,supportTitle,supportText,copy,copied,extensions,start,open]=ui[language]||ui.en;
- return {...dotnetCopy(language),built,donate,supportTitle,supportText,copy,copied,extensions,start,open};
+ return {...dotnetCopy(language),libraryLabel:libraryLabels[language]||libraryLabels.en,built,donate,supportTitle,supportText,copy,copied,extensions,start,open};
 }
