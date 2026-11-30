@@ -96,3 +96,17 @@ test("Knotty Pine language menu expands naturally and both storefronts have matc
     }
     assert.match(css,/\.kp-store--primary\{[^}]*#ffe3a9[^}]*#ff9a45/);
 });
+
+test("autoplay continues under a stationary mouse and mobile NuGet artwork shows six libraries",()=>{
+    const jsx=readFileSync("src/components/PromoCarousel.jsx","utf8");
+    const css=readFileSync("src/components/styles/PromoCarousel.css","utf8");
+    assert.doesNotMatch(jsx,/setHover|onPointerEnter/);
+    assert.match(jsx,/if\(reduced\|\|focus\)return/);
+    assert.match(jsx,/},5000\)/);
+    assert.match(jsx,/promo-nuget__mobile-art/);
+    assert.match(jsx,/\.NET <span>11<\/span>/);
+    assert.match(jsx,/C# <span>15<\/span>/);
+    assert.match(jsx,/"Forge"/);
+    assert.match(css,/\.promo-nuget__mobile-art\{display:none\}/);
+    assert.match(css,/\.promo-nuget__art\{display:none\}/);
+});
