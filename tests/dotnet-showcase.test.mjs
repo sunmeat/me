@@ -65,5 +65,11 @@ test("catalog removes redundant labels and lower donation section while retainin
  assert.match(css,/prefers-reduced-motion:reduce/);
  assert.match(css,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
  assert.match(css,/transition:opacity/);
+ assert.match(page,/className="dn-edition-stage"/);
+ assert.match(page,/<details className="dn-edition-code">/);
+ assert.match(page,/<CopyCommand command=/);
+ assert.match(css,/\.dn-stage-emblem \.dn-logo/);
+ assert.match(css,/grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+ assert.doesNotMatch(css,/animation:(?!none)|backdrop-filter|will-change/);
  assert.doesNotMatch(css,/--mx|--my/);
 });
