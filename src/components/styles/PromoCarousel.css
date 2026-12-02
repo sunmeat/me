@@ -134,3 +134,15 @@
  .promo-carousel__slide{will-change:auto}
  .promo-carousel__slide.is-entering .promo-game img,.promo-carousel__slide.is-entering .promo-nuget__art,.promo-carousel__slide.is-entering .promo-game__copy,.promo-carousel__slide.is-entering .magnum-system__core{animation:none}
 }
+
+/* Regression fix: keep the actual Knotty Pine artwork above its opaque base.
+   The earlier z-index:-1 placed it behind the isolated link background. */
+.promo-game img{z-index:0}
+.promo-game::before,.promo-game__shade,.magnum-architecture{z-index:1}
+.promo-game__copy{z-index:2}
+.promo-game__shade{pointer-events:none}
+.promo-nuget__picture{z-index:1}
+.magnum-system{z-index:0}
+.promo-nuget__mobile{position:relative;z-index:2}
+.promo-nuget__cta{z-index:3}
+@media(max-width:760px){.promo-game img{object-fit:cover;object-position:center 25%}}
