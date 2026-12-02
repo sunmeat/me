@@ -33,3 +33,53 @@
 @media(prefers-reduced-motion:reduce){.promo-carousel__stage{touch-action:auto;user-select:auto;cursor:auto}.promo-carousel__stage.is-reverse .is-entering,.promo-carousel__stage.is-reverse .is-leaving{animation:none}}
 
 @media(max-width:760px){.promo-nuget__mobile-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.promo-nuget__mobile-grid>div{min-height:48px}.promo-nuget__mobile-grid small{font-size:clamp(.53rem,2vw,.68rem);white-space:normal;overflow-wrap:anywhere;text-align:center}}
+
+
+/* MAGNUM OPUS — cinematic triptych. Visual layer only: gesture handlers,
+   slide order, links and localized copy remain untouched. */
+.promo-carousel{position:relative}
+.promo-carousel__stage{position:relative;background:#05070d;border:1px solid #ffffff18;box-shadow:0 34px 90px -55px #000,0 0 0 1px #ffffff08}
+.promo-carousel__stage::after{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;border:1px solid #ffffff18;border-radius:inherit;box-shadow:inset 0 1px #ffffff24,inset 0 -1px #0008}
+.promo-carousel__slide{min-height:clamp(300px,34vw,420px)}
+/* I — Earth seen from the dark side of orbit */
+.promo-carousel .starlink-offer__content{min-height:clamp(300px,34vw,420px);background:radial-gradient(ellipse 48% 12% at 77% 80%,#a8d9ffb8 0%,#2e83b58a 18%,transparent 90%),radial-gradient(ellipse 53% 78% at 83% 116%,#0c263b 10%,#07131f 51%,transparent 72%),radial-gradient(ellipse at 65% 20%,#172737 0%,#050910 64%,#030508 100%);border:0;border-radius:0}
+.promo-carousel .starlink-offer__content::before{background-image:radial-gradient(#d5e8ff99 .65px,transparent 1px);background-size:37px 43px;mask-image:linear-gradient(90deg,transparent 20%,#000 80%);opacity:.55}
+.promo-carousel .starlink-offer__content::after{width:70%;height:160%;right:-12%;top:100%;transform:translateY(-50%) rotate(-18deg);border-radius:50%;background:radial-gradient(ellipse at 40% 3%,#b8e5ff55,transparent 18%),radial-gradient(ellipse at 48% 34%,#12354b,#071523 53%,#02060a 69%);box-shadow:0 -9px 26px -14px #9ddaff,0 -2px 3px #c5ebff80;filter:none;opacity:.92}
+.promo-carousel .starlink-offer__orbit{border-color:#c6e7ff38;box-shadow:0 0 24px #9dd5ff13}
+.promo-carousel .starlink-offer__title{font-size:clamp(2.4rem,5.5vw,4.8rem);font-weight:750;letter-spacing:-.075em;line-height:.92;text-wrap:balance}
+.promo-carousel .starlink-offer__label{color:#b8d8e7a3}
+.promo-carousel .starlink-offer__text{color:#c7d4e0c9;max-width:390px}
+.promo-carousel .starlink-offer__footer{border-top-color:#ffffff21}
+.promo-carousel .starlink-offer__coordinates{color:#b9d5e78c}
+/* II — a repeating room at the edge of an impossible universe */
+.promo-game{border:0;border-radius:0;background:#120d10;box-shadow:none}
+.promo-game::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(90deg,#130d11ba 0%,transparent 58%),repeating-linear-gradient(90deg,transparent 0 14.8%,#d7a47a0c 15%,transparent 15.3%);mix-blend-mode:normal}
+.promo-game__shade{z-index:0;background:linear-gradient(0deg,#08080cf5 0%,#100b13a8 36%,#160b180d 90%),linear-gradient(90deg,#180c18a6,transparent 75%)}
+.promo-game__copy{z-index:1;position:relative;padding:clamp(22px,4vw,48px);gap:10px;max-width:750px}
+.promo-game__copy strong{font-size:clamp(1.7rem,4.2vw,3.8rem);font-weight:750;letter-spacing:-.065em;line-height:1.02;text-wrap:balance}
+.promo-game__eyebrow{color:#d9bca3;letter-spacing:.23em}
+.promo-game__cta{border:1px solid #e6c6a47a;background:#e4c9ac;color:#21130f;border-radius:3px;padding:12px 20px;box-shadow:0 8px 32px #0005}
+/* III — computation as a monumental architectural object */
+.promo-nuget{border:0;border-radius:0;background:radial-gradient(ellipse at 65% 40%,#392f6c 0%,#11152d 45%,#04060e 90%);box-shadow:none}
+.promo-nuget::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;background:linear-gradient(115deg,#03050e9c,transparent 50%),repeating-linear-gradient(90deg,transparent 0 79px,#a8b3ff0b 80px),repeating-linear-gradient(0deg,transparent 0 79px,#a8b3ff08 80px);mask-image:linear-gradient(90deg,#000,transparent 90%)}
+.promo-nuget__picture{z-index:1}
+.promo-nuget__cta{z-index:3;border-radius:3px;background:#0c1435eb;border-color:#c6c9ff7a;box-shadow:0 12px 38px #05061d8a;backdrop-filter:blur(8px)}
+@media(max-width:760px){
+ .promo-carousel__slide{min-height:315px}
+ .promo-carousel .starlink-offer__content{min-height:315px;padding:25px 22px}
+ .promo-carousel .starlink-offer__content::after{width:100%;height:105%;right:-49%;top:100%;opacity:.68}
+ .promo-carousel .starlink-offer__main{gap:14px;margin-top:15px}
+ .promo-carousel .starlink-offer__title{font-size:clamp(2rem,9vw,3.5rem)}
+ .promo-carousel .starlink-offer__text{font-size:.84rem;line-height:1.45;margin-top:9px}
+ .promo-carousel .starlink-offer__footer{margin-top:12px;padding-top:9px}
+ .promo-carousel .starlink-offer__button{min-height:44px}
+ .promo-game{border-radius:0}
+ .promo-game__copy{padding:22px;gap:7px}
+ .promo-game__copy strong{font-size:clamp(1.65rem,7vw,2.6rem)}
+ .promo-nuget{border-radius:0;background:radial-gradient(ellipse at 65% 10%,#50417e,#151b3b 52%,#070b1b)}
+ .promo-nuget__mobile-grid>div{border-radius:3px;border:1px solid #ffffff20}
+}
+@media(prefers-reduced-motion:reduce){
+ .promo-carousel__stage::after{pointer-events:none}
+ .promo-game img,.promo-nuget__art{transition:none}
+}
