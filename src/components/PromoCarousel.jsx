@@ -13,7 +13,7 @@ export default function PromoCarousel(){
     const [dragging,setDragging]=useState(false);
     const move=step=>setSlide(({active})=>({active:(active+step+3)%3,previous:active,direction:step}));
     const start=e=>{
-        if(reduced||!e.isPrimary||e.button!==0)return;
+        if(reduced||e.pointerType==="touch"||!e.isPrimary||e.button!==0)return;
         suppressClick.current=false;
         gesture.current={id:e.pointerId,x:e.clientX,y:e.clientY};
         setDragging(true);
@@ -30,6 +30,28 @@ export default function PromoCarousel(){
         const dx=e.clientX-g.x,dy=e.clientY-g.y;
         if(e.type==="pointerup"&&Math.abs(dx)>=40&&Math.abs(dx)>Math.abs(dy)*1.2){suppressClick.current=true;move(dx<0?1:-1);}
         gesture.current=null;setDragging(false);
+    };
+    const touch=useRef(null);
+    const touchStart=e=>{
+        if(reduced||e.touches.length!==1){touch.current=null;setDragging(false);return;}
+        const p=e.touches[0];suppressClick.current=false;
+        touch.current={id:p.identifier,x:p.clientX,y:p.clientY,axis:null};
+        setDragging(true);
+    };
+    const touchMove=e=>{
+        const g=touch.current;if(!g)return;
+        const p=Array.from(e.touches).find(p=>p.identifier===g.id);if(!p)return;
+        const dx=p.clientX-g.x,dy=p.clientY-g.y;
+        if(!g.axis&&Math.max(Math.abs(dx),Math.abs(dy))>10)g.axis=Math.abs(dx)>Math.abs(dy)*1.2?"x":"y";
+        if(g.axis==="x")suppressClick.current=true;
+    };
+    const touchEnd=e=>{
+        const g=touch.current;if(!g)return;
+        const p=Array.from(e.changedTouches).find(p=>p.identifier===g.id);if(!p&&e.type!=="touchcancel")return;
+        touch.current=null;setDragging(false);
+        if(e.type==="touchcancel"||!p)return;
+        const dx=p.clientX-g.x,dy=p.clientY-g.y;
+        if(g.axis!=="y"&&Math.abs(dx)>=35&&Math.abs(dx)>Math.abs(dy)*1.2){suppressClick.current=true;move(dx<0?1:-1);}
     };
     const [reduced,setReduced]=useState(()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     useEffect(()=>{
@@ -51,7 +73,7 @@ export default function PromoCarousel(){
         onFocusCapture={()=>setFocus(true)}
         onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocus(false)}}
         onKeyDown={e=>{if(!reduced&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){e.preventDefault();move(e.key==="ArrowRight"?1:-1);}}}>
-        <div className={"promo-carousel__stage"+(direction===-1?" is-reverse":"")} onPointerDown={start} onPointerMove={track} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
+        <div className={"promo-carousel__stage"+(direction===-1?" is-reverse":"")} onTouchStart={touchStart} onTouchMove={touchMove} onTouchEnd={touchEnd} onTouchCancel={touchEnd} onPointerDown={start} onPointerMove={track} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
             onPointerLeave={e=>{if(gesture.current&&!e.currentTarget.hasPointerCapture(e.pointerId))end(e)}}
             onDragStart={e=>e.preventDefault()} onClickCapture={e=>{if(suppressClick.current&&e.detail!==0){e.preventDefault();e.stopPropagation();suppressClick.current=false;}}}>
             <div className={slideClass(0)} inert={!reduced&&active!==0} aria-hidden={!reduced&&active!==0?true:undefined}><StarlinkOffer/></div>
