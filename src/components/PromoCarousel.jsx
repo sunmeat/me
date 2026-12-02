@@ -11,7 +11,12 @@ export default function PromoCarousel(){
     const [{active,previous,direction},setSlide]=useState({active:0,previous:null}),[focus,setFocus]=useState(false);
     const gesture=useRef(null), suppressClick=useRef(false);
     const [dragging,setDragging]=useState(false);
-    const move=step=>setSlide(({active})=>({active:(active+step+3)%3,previous:active,direction:step}));
+    const [performance,setPerformance]=useState(false);
+    const [reveal,setReveal]=useState(false);
+    const revealTimer=useRef(null);
+    useEffect(()=>()=>clearTimeout(revealTimer.current),[]);
+    const ring=()=>{setPerformance(true);setReveal(false);clearTimeout(revealTimer.current);revealTimer.current=setTimeout(()=>setReveal(true),1800);};
+    const move=step=>{setPerformance(false);setReveal(false);clearTimeout(revealTimer.current);setSlide(({active})=>({active:(active+step+3)%3,previous:active,direction:step}));};
     const start=e=>{
         if(reduced||e.pointerType==="touch"||!e.isPrimary||e.button!==0)return;
         suppressClick.current=false;
@@ -61,19 +66,19 @@ export default function PromoCarousel(){
         return()=>q.removeEventListener("change",change);
     },[]);
     useEffect(()=>{
-        if(reduced||focus||dragging)return;
+        if(reduced||focus||dragging||performance)return;
         const timer=setInterval(()=>{
             if(document.hidden)return;
             setSlide(({active})=>({active:nextPromoSlide(active),previous:active,direction:1}));
         },5000);
         return()=>clearInterval(timer);
-    },[focus,reduced,dragging]);
+    },[focus,reduced,dragging,performance]);
     const slideClass=i=>"promo-carousel__slide "+(active===i?(previous!==null?"is-entering":"is-current"):(previous===i?"is-leaving":"is-waiting"));
     return <section className="promo-carousel" aria-label={t.featured}
         onFocusCapture={()=>setFocus(true)}
         onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocus(false)}}
         onKeyDown={e=>{if(!reduced&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){e.preventDefault();move(e.key==="ArrowRight"?1:-1);}}}>
-        <div className={"promo-carousel__stage"+(direction===-1?" is-reverse":"")} onTouchStart={touchStart} onTouchMove={touchMove} onTouchEnd={touchEnd} onTouchCancel={touchEnd} onPointerDown={start} onPointerMove={track} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
+        <div className={"promo-carousel__stage"+(direction===-1?" is-reverse":"")+(performance?" is-performing":"")+(reveal?" is-revealed":"")} onTouchStart={touchStart} onTouchMove={touchMove} onTouchEnd={touchEnd} onTouchCancel={touchEnd} onPointerDown={start} onPointerMove={track} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
             onPointerLeave={e=>{if(gesture.current&&!e.currentTarget.hasPointerCapture(e.pointerId))end(e)}}
             onDragStart={e=>e.preventDefault()} onClickCapture={e=>{if(suppressClick.current&&e.detail!==0){e.preventDefault();e.stopPropagation();suppressClick.current=false;}}}>
             <div className={slideClass(0)} inert={!reduced&&active!==0} aria-hidden={!reduced&&active!==0?true:undefined}><StarlinkOffer/></div>
@@ -98,6 +103,10 @@ export default function PromoCarousel(){
                     </span>
                 </a>
             </div>
+        </div>
+        <div className="promo-carousel__performance" aria-label="Carousel performance controls">
+            <button type="button" className="promo-carousel__bell" onClick={ring} aria-label="Begin the performance"><span aria-hidden="true">◉</span> {performance?(reveal?"THE DOOR IS OPEN":"SOMEONE IS COMING"):"RING THE BELL"}</button>
+            <div className="promo-carousel__chapters" aria-label="Choose a scene">{["I · STARLINK","II · KNOTTY PINE","III · .NET"].map((label,i)=><button key={label} type="button" aria-current={active===i?"step":undefined} onClick={()=>{setPerformance(false);setReveal(false);clearTimeout(revealTimer.current);setSlide(({active:old})=>({active:i,previous:old===i?null:old,direction:i>=old?1:-1}));}}>{label}</button>)}</div>
         </div>
     </section>
 }
