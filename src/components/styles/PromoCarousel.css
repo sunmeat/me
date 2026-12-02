@@ -98,3 +98,23 @@
 @keyframes performance-door{0%{clip-path:inset(0 0 0 0);opacity:0}12%{opacity:.92}55%{clip-path:inset(0 0 0 0);opacity:1}100%{clip-path:inset(0 0 0 100%);opacity:0}}
 @media(max-width:760px){.promo-carousel__performance{flex-direction:column;align-items:stretch;gap:8px}.promo-carousel__bell{width:100%}.promo-carousel__chapters{justify-content:space-between}.promo-carousel__chapters button{font-size:.58rem;padding-inline:4px}}
 @media(prefers-reduced-motion:reduce){.promo-carousel__stage.is-performing::before{display:none}}
+
+/* Neuromancer: systems, recurrence, and agency are spatial, not slogans. */
+.magnum-index{display:inline-block;color:#d3b7a1;font:600 .62rem/1.5 var(--font-mono,monospace);letter-spacing:.22em;text-shadow:0 2px 9px #000;position:relative;z-index:3}
+.magnum-index--system{position:absolute;bottom:24px;left:28px;color:#bdc5ff;z-index:4}
+.magnum-architecture{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;perspective:650px}
+.magnum-architecture i{position:absolute;display:block;width:30%;height:160%;top:-30%;border:1px solid #d4a88835;background:linear-gradient(90deg,#140d12a8,#aa765a18 12%,transparent 24%,#130d13c4 96%);box-shadow:inset 0 0 55px #0009,12px 0 28px #0008;transform:rotateY(-28deg) skewY(-5deg)}
+.magnum-architecture i:nth-child(1){left:18%;opacity:.5}
+.magnum-architecture i:nth-child(2){left:38%;opacity:.45;transform:rotateY(24deg) skewY(5deg)}
+.magnum-architecture i:nth-child(3){left:58%;opacity:.38}
+.magnum-architecture i:nth-child(4){left:78%;opacity:.3;transform:rotateY(24deg) skewY(5deg)}
+.magnum-architecture i:nth-child(5){left:98%;opacity:.2}
+.promo-game:hover .magnum-architecture i{animation:magnum-recurrence 6s ease-in-out infinite alternate}
+@keyframes magnum-recurrence{to{translate:-16px 0;opacity:.18}}
+.magnum-system{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden;perspective:800px}
+.magnum-system__core{position:absolute;left:48%;top:52%;width:25%;aspect-ratio:1;transform:translate(-50%,-50%) rotate(45deg);border:2px solid #a6a9ff80;box-shadow:0 0 75px #7b6cfc55,inset 0 0 75px #6559e655;background:radial-gradient(circle,#6c67d344,#090c1d 72%);opacity:.75}
+.magnum-system i{position:absolute;width:38%;height:2px;left:48%;top:52%;transform-origin:0 50%;transform:rotate(calc(var(--n)*45deg)) rotateX(64deg);background:linear-gradient(90deg,#d3d7ffad,#7677ff35 40%,transparent);box-shadow:0 0 12px #a2a3ff44}
+.promo-nuget:hover .magnum-system__core{animation:magnum-core 8s ease-in-out infinite alternate}
+@keyframes magnum-core{to{transform:translate(-50%,-50%) rotate(52deg) scale(1.07);box-shadow:0 0 100px #7b6cfc75,inset 0 0 80px #6559e675}}
+@media(max-width:760px){.magnum-index{font-size:.5rem}.magnum-index--system{left:16px;bottom:12px}.magnum-architecture{opacity:.55}.magnum-system{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.promo-game:hover .magnum-architecture i,.promo-nuget:hover .magnum-system__core{animation:none}}
