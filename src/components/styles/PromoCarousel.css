@@ -84,21 +84,6 @@
  .promo-game img,.promo-nuget__art{transition:none}
 }
 
-/* Performance is an event, not a decorative autoplay loop. */
-.promo-carousel__performance{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 2px;color:#b9bfce;font-family:var(--font-mono,monospace);direction:ltr}
-.promo-carousel__bell{border:1px solid #a9b6ce66;background:#0b101b;color:#e5e9f0;min-height:44px;padding:10px 16px;letter-spacing:.13em;font-size:.7rem;cursor:pointer;transition:background .2s,border-color .2s}
-.promo-carousel__bell:hover,.promo-carousel__bell:focus-visible{background:#1a2335;border-color:#c6d6ed}
-.promo-carousel__bell span{color:#c2a18a;margin-right:8px}
-.promo-carousel__chapters{display:flex;flex-wrap:wrap;gap:6px}
-.promo-carousel__chapters button{border:0;border-bottom:1px solid transparent;background:transparent;color:#9ba8bd;padding:10px 9px;min-height:44px;font:inherit;font-size:.68rem;letter-spacing:.06em;cursor:pointer}
-.promo-carousel__chapters button[aria-current=step]{color:#f2e6d8;border-bottom-color:#e4c9ac}
-.promo-carousel__chapters button:focus-visible{outline:2px solid #e4c9ac;outline-offset:2px}
-.promo-carousel__stage.is-performing::before{content:"";position:absolute;inset:0;z-index:6;pointer-events:none;background:#020306;opacity:1;animation:performance-door 1.8s cubic-bezier(.6,0,.2,1) both}
-.promo-carousel__stage.is-revealed::before{opacity:0;animation:none}
-@keyframes performance-door{0%{clip-path:inset(0 0 0 0);opacity:0}12%{opacity:.92}55%{clip-path:inset(0 0 0 0);opacity:1}100%{clip-path:inset(0 0 0 100%);opacity:0}}
-@media(max-width:760px){.promo-carousel__performance{flex-direction:column;align-items:stretch;gap:8px}.promo-carousel__bell{width:100%}.promo-carousel__chapters{justify-content:space-between}.promo-carousel__chapters button{font-size:.58rem;padding-inline:4px}}
-@media(prefers-reduced-motion:reduce){.promo-carousel__stage.is-performing::before{display:none}}
-
 /* Neuromancer: systems, recurrence, and agency are spatial, not slogans. */
 .magnum-index{display:inline-block;color:#d3b7a1;font:600 .62rem/1.5 var(--font-mono,monospace);letter-spacing:.22em;text-shadow:0 2px 9px #000;position:relative;z-index:3}
 .magnum-index--system{position:absolute;bottom:24px;left:28px;color:#bdc5ff;z-index:4}
@@ -118,3 +103,34 @@
 @keyframes magnum-core{to{transform:translate(-50%,-50%) rotate(52deg) scale(1.07);box-shadow:0 0 100px #7b6cfc75,inset 0 0 80px #6559e675}}
 @media(max-width:760px){.magnum-index{font-size:.5rem}.magnum-index--system{left:16px;bottom:12px}.magnum-architecture{opacity:.55}.magnum-system{opacity:.35}}
 @media(prefers-reduced-motion:reduce){.promo-game:hover .magnum-architecture i,.promo-nuget:hover .magnum-system__core{animation:none}}
+
+/* FINAL CUT — controlled camera language, not interface ornament. */
+.promo-carousel__stage{contain:paint;background:#03050b}
+.promo-carousel__slide{backface-visibility:hidden;will-change:transform}
+.promo-carousel__slide.is-entering .promo-game img,.promo-carousel__slide.is-entering .promo-nuget__art{animation:magnum-camera-in 1.3s cubic-bezier(.12,.65,.2,1) both}
+@keyframes magnum-camera-in{from{transform:scale(1.09);filter:brightness(.52) contrast(1.1)}to{transform:scale(1);filter:brightness(1) contrast(1)}}
+.promo-carousel__slide.is-entering .promo-game__copy{animation:magnum-arrive .9s .18s both}
+@keyframes magnum-arrive{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.promo-carousel__slide.is-entering .magnum-system__core{animation:magnum-arrive 1.2s .12s both}
+.promo-game__shade{background:linear-gradient(0deg,#09070ef7 0%,#100d15a6 36%,transparent 78%),linear-gradient(90deg,#120a13a8,transparent 68%)}
+.promo-game__copy{min-height:100%;justify-content:end;padding-bottom:clamp(22px,4vw,46px)}
+.promo-game__copy strong{max-width:16ch;text-wrap:balance}
+.promo-game__cta{transition:background .25s ease,transform .25s ease}
+.promo-game:hover .promo-game__cta{transform:translateX(5px);background:#f5e0c6}
+.promo-carousel .starlink-offer__content{isolation:isolate}
+.promo-carousel .starlink-offer__content::after{z-index:-1}
+.promo-carousel .starlink-offer__space{z-index:1}
+.promo-carousel .starlink-offer__main,.promo-carousel .starlink-offer__footer,.promo-carousel .starlink-offer__eyebrow{z-index:4}
+.promo-carousel .starlink-offer__scan{opacity:.22}
+.promo-carousel .starlink-offer__button{border-radius:3px}
+.promo-carousel .starlink-offer__button:focus-visible,.promo-game:focus-visible,.promo-nuget:focus-visible{outline:3px solid #e9d4b6;outline-offset:-5px}
+@media(max-width:760px){
+ .promo-carousel__slide.is-entering .promo-game img,.promo-carousel__slide.is-entering .promo-nuget__art{animation:none}
+ .promo-game__copy{min-height:290px;justify-content:end}
+ .promo-carousel .starlink-offer__scan{display:none}
+ .promo-carousel .starlink-offer__content::after{opacity:.45}
+}
+@media(prefers-reduced-motion:reduce){
+ .promo-carousel__slide{will-change:auto}
+ .promo-carousel__slide.is-entering .promo-game img,.promo-carousel__slide.is-entering .promo-nuget__art,.promo-carousel__slide.is-entering .promo-game__copy,.promo-carousel__slide.is-entering .magnum-system__core{animation:none}
+}
