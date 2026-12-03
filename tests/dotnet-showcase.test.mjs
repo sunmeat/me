@@ -247,3 +247,23 @@ test("wheel zoom normalizes lines and limits jumps from page-size deltas",async(
  assert.equal(wheelZoomAmount(1,2,400),.32);
  assert.equal(wheelZoomAmount(-1,2,400),-.32);
 });
+
+test("one orbital rig moves moons and fragments across real scene depth",async()=>{
+ const {createOrbitalRig}=await import("../src/dotnet-planet-renderer.js");
+ const {Object3D,Vector3}=await import("three");
+ const {world,orbiters}=createOrbitalRig();
+ const moon=new Object3D(), fragment=new Object3D();
+ moon.position.set(0,0,3.4);
+ fragment.position.set(.1,0,3.4);
+ orbiters.add(moon,fragment);
+ const before=moon.getWorldPosition(new Vector3());
+ world.rotateY(Math.PI);
+ const behind=moon.getWorldPosition(new Vector3());
+ const cloud=fragment.getWorldPosition(new Vector3());
+ assert.ok(before.z>3 && behind.z< -3);
+ assert.ok(Math.abs(behind.distanceTo(cloud)-.1)<1e-9);
+ assert.equal(moon.position.z,3.4);
+ world.rotateX(Math.PI/2);
+ const tilted=moon.getWorldPosition(new Vector3());
+ assert.ok(Math.abs(tilted.y)>3 && Math.abs(tilted.z)<1e-9);
+});

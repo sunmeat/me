@@ -38,6 +38,11 @@ ${worldLight}
 ${noise}
 uniform sampler2D surfaceMap, reliefMap, weatherMap, atlasMap;
 uniform float cloudOffset, labelStrength, surfaceDetail;
+float terrainHeight(vec3 p){
+ float warp=noise3(p*27.+vec3(4.,9.,17.));
+ return (1.-abs(2.*noise3(p*91.+vec3(warp*.82))-1.))*.66+
+  (1.-abs(2.*noise3(p*174.-vec3(12.))-1.))*.34;
+}
 void main(){
  vec3 n=normalize(vNormal),eye=viewDir();
  vec3 rel=texture2D(reliefMap,vUv).rgb;
@@ -54,13 +59,20 @@ void main(){
  float footprint=length(fwidth(local));
  float detail=surfaceDetail*(1.-smoothstep(.009,.030,footprint));
  if(detail>.02){
-  // A seam-free microrelief layer, attenuated before it aliases at wider views.
-  float fine=1.-smoothstep(.002,.009,footprint);
-  float ridges=1.-abs(2.*noise3(local*74.)-1.);
-  float grain=noise3(local*182.+vec3(7.));
-  float amplitude=detail*(1.-ocean*.86);
-  pigment*=1.+amplitude*((ridges-.61)*.21+(grain-.5)*.30*fine);
-  slope+=vec2(noise3(local*97.+vec3(21.)),noise3(local*97.-vec3(16.)))*.16*amplitude-.08*amplitude;
+  // Sphere-space detail remains seamless at the date line and the poles.
+  float fine=1.-smoothstep(.002,.010,footprint);
+  float ridges=terrainHeight(local);
+  float grain=noise3(local*236.+vec3(7.));
+  float amplitude=detail*(1.-ocean*.96);
+  float coastalWater=smoothstep(.19,.59,ocean)*(1.-smoothstep(.59,.92,ocean));
+  pigment*=1.+amplitude*((ridges-.64)*.23+(grain-.5)*.19*fine);
+  pigment+=coastalWater*detail*vec3(.006,.025,.021)*(.4+ridges*.6);
+  vec3 east=normalize(vec3(local.z+.00001,0.,-local.x));
+  vec3 north=normalize(cross(local,east)+vec3(0.,.00001,0.));
+  float stepSize=max(.0023,footprint*.65);
+  vec2 neighboring=vec2(terrainHeight(local+east*stepSize),terrainHeight(local+north*stepSize));
+  float poleFade=smoothstep(.001,.04,abs(1.-abs(local.y)));
+  slope-=(neighboring-ridges)*(.77*amplitude*poleFade);
  }
  vec3 roughNormal=normalize(n+right*slope.x*.72+up*slope.y*.72);
  vec4 letters=texture2D(atlasMap,vUv);
@@ -215,7 +227,21 @@ void main() {
   glow=exp(-fiber*25.)*smoothstep(.42,.69,field)*.9;
  }
  vec3 n=normalize(vNormal);
- if (shattered>.5) n=normalize(cross(dFdx(vWorld),dFdy(vWorld)));
+ vec3 dx=dFdx(vWorld),dy=dFdy(vWorld);
+ if(shattered>.5){
+  n=normalize(cross(dx,dy));
+ }else{
+  float lod=1.-smoothstep(.015,.06,length(fwidth(p)));
+  float raw=noise3(p*25.+vec3(float(kind)*7.));
+  float pits=smoothstep(.15,.34,raw);
+  float rimRock=smoothstep(.26,.46,raw)*(1.-smoothstep(.46,.58,raw));
+  float relief=pits*.58+rimRock*.28+grit*.14;
+  float dhx=dFdx(relief),dhy=dFdy(relief);
+  vec3 grad=cross(dy,n)*dhx+cross(n,dx)*dhy;
+  float det=max(1e-8,abs(dot(dx,cross(dy,n))));
+  n=normalize(n-clamp(grad/det,vec3(-9.),vec3(9.))*.047*lod);
+  pigment*=mix(1.,.73+.32*pits+.17*rimRock,lod*.78);
+ }
  float lit=max(dot(n,sun),0.);
  vec3 eye=viewDir();
  float rim=pow(1.-clamp(dot(n,eye),0.,1.),3.);
