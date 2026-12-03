@@ -128,6 +128,17 @@ export function reconstructionWeight(age) {
  return t*t*(3-2*t);
 }
 
+// Project pointer coordinates onto an arcball, with a smooth extension outside its rim.
+export function trackballPoint(x,y,out) {
+ const squared=x*x+y*y;
+ const z=squared<=.5?Math.sqrt(1-squared):.5/Math.sqrt(squared);
+ const length=Math.hypot(x,y,z);
+ out.x=x/length;
+ out.y=y/length;
+ out.z=z/length;
+ return out;
+}
+
 export function movedPastThreshold(startX, startY, x, y, pointerType) {
  const threshold = pointerType === "touch" ? 9 : 5;
  return (x-startX)**2 + (y-startY)**2 >= threshold**2;
