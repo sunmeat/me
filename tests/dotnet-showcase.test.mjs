@@ -110,36 +110,33 @@ test("Nexus is localized and follows Pulse on the homepage and catalog",async()=
  for(const language of SUPPORTED_LANGUAGES){const t=showcaseCopy(language);assert.equal(t.roadmapItems.length,3);assert.ok(t.roadmapItems.every(p=>p[0]&&p[1]));assert.ok(t.development&&t.pause&&t.play&&t.roadmap);}
  });
 
-test("orbital field has independently moving satellites and bounded perspective",async()=>{
- const {sampleOrbitalField,ORBIT_COUNT,ORBIT_NODE_WIDTH}=await import("../src/dotnet-orbital-field.js");
- const initial=sampleOrbitalField(0);
- assert.equal(initial.length,ORBIT_COUNT);
- for(let t=0;t<180;t+=.25){
-  const points=sampleOrbitalField(t,ORBIT_COUNT,1,-1);
-  for(const p of points){
-   assert.ok([p.x,p.y,p.depth,p.scale,p.tilt,p.opacity].every(Number.isFinite));
-   assert.ok(p.scale>=.65&&p.scale<=1.14);
-   assert.ok(p.x>=.065&&p.x<=.935&&p.y>=.065&&p.y<=.935);
-  }
-  for(let i=0;i<points.length;i++)for(let j=i+1;j<points.length;j++){
-   const a=points[i],b=points[j];
-   const gap=Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y));
-   assert.ok(gap+1e-8>=(a.scale+b.scale)*ORBIT_NODE_WIDTH*.5);
-  }
+test("planet scene models fourteen true 3D moons, tilted orbits and occultation",async()=>{
+ const {sampleMoons,ORBIT_PLANES,orbitPoint,projectPoint,isOcculted,sphereMesh,REGIONS,OCEANS}=await import("../src/dotnet-planet-model.js");
+ assert.equal(ORBIT_PLANES.length,3);
+ assert.equal(sampleMoons(0).length,14);
+ assert.notDeepEqual(sampleMoons(0),sampleMoons(10));
+ for(const group of ORBIT_PLANES){
+  for(let i=0;i<32;i++)assert.ok(Math.abs(Math.hypot(...orbitPoint(group,i*Math.PI/16))-group.radius)<1e-9);
  }
- assert.notDeepEqual(initial,sampleOrbitalField(10));
- assert.notEqual(sampleOrbitalField(10)[0].scale,sampleOrbitalField(10)[1].scale);
+ for(let t=0;t<120;t+=.25)for(const m of sampleMoons(t)){
+  const p=projectPoint(m.position,.12,-.1);
+  assert.ok([p.x,p.y,p.z,p.k].every(Number.isFinite));assert.ok(p.k>0);
+ }
+ assert.equal(isOcculted([0,0,-3]),true);assert.equal(isOcculted([0,0,3]),false);
+ const mesh=sphereMesh();assert.ok(mesh.vertices instanceof Float32Array);assert.ok(mesh.indices instanceof Uint16Array);assert.equal(mesh.indices.length,48*32*6);
+ for(const name of ["ASP.NET","Sunmeatia","WinForms","WPF"])assert.ok(REGIONS.some(r=>r.name===name));
+ for(const name of ["CLR Ocean","NuGet Sea","Roslyn Ocean","Kestrel Gulf"])assert.ok(OCEANS.some(r=>r.name===name));
 });
-test("orbital field uses active beams, reduced motion and no pause button",async()=>{
+test("hero uses a lazy WebGL renderer, depth buffer, bounded resolution and fallback",async()=>{
  const {readFileSync}=await import("node:fs");
  const page=readFileSync("src/components/DotnetShowcase.jsx","utf8");
+ const renderer=readFileSync("src/dotnet-planet-renderer.js","utf8");
  const orbit=readFileSync("src/components/styles/DotnetOrbit.css","utf8");
- assert.match(page,/ORBIT_PARTICLES=Array\.from\(\{length:56\}/);
- assert.match(page,/requestAnimationFrame/);
- assert.match(page,/cancelAnimationFrame/);
- assert.match(page,/IntersectionObserver/);
- assert.match(page,/dn-orbit-beam--active/);
- assert.doesNotMatch(page,/dn-orbit-control|motionPaused|dn-orbit-rotor/);
- assert.match(orbit,/prefers-reduced-motion:reduce/);
- assert.doesNotMatch(orbit,/\.dn-edition|\.dn-product-grid|dn-orbit-rotor/);
+ assert.match(page,/import\("\.\.\/dotnet-planet-renderer\.js"\)/);
+ assert.match(page,/requestAnimationFrame/);assert.match(page,/IntersectionObserver/);
+ assert.match(page,/webglcontextlost/);assert.match(page,/prefers-reduced-motion/);
+ assert.match(renderer,/getContext\("webgl"/);assert.match(renderer,/gl\.DEPTH_TEST/);
+ assert.match(renderer,/gl\.drawElements\(gl\.TRIANGLES/);assert.match(renderer,/Math\.min\(960/);
+ assert.match(orbit,/dn-planet-fallback/);assert.doesNotMatch(page,/dn-orbit-control|motionPaused|sampleOrbitalField/);
+ assert.doesNotMatch(orbit,/\.dn-edition|\.dn-product-grid/);
 });
