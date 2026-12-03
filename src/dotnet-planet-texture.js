@@ -64,10 +64,10 @@ export function createPlanetTexture(){
  }
  c.textAlign="center";c.textBaseline="middle";
  for(const ocean of OCEANS){
-  c.font="italic 17px Georgia, serif";c.lineWidth=2.5;c.strokeStyle="#0a234f";c.strokeText(ocean.name,ocean.x,ocean.y);c.fillStyle="#b3e8fc";c.fillText(ocean.name,ocean.x,ocean.y);
+  c.font="italic 19px Georgia, serif";c.lineWidth=2.5;c.strokeStyle="#0a234f";c.strokeText(ocean.name,ocean.x,ocean.y);c.fillStyle="#b3e8fc";c.fillText(ocean.name,ocean.x,ocean.y);
  }
  for(const region of REGIONS){
-  c.font="bold 25px system-ui, sans-serif";c.lineWidth=3;c.strokeStyle="#102742";c.strokeText(region.name,...region.label);c.fillStyle="#f0f9ff";c.fillText(region.name,...region.label);
+  c.font="bold 28px system-ui, sans-serif";c.lineWidth=3;c.strokeStyle="#102742";c.strokeText(region.name,...region.label);c.fillStyle="#f0f9ff";c.fillText(region.name,...region.label);
  }
  return canvas;
 }

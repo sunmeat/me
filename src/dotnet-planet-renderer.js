@@ -10,8 +10,8 @@ vec3 viewRotate(vec3 p){
 }
 vec4 cameraProject(vec3 p){
  vec3 q=viewRotate(p);
- float z=q.z-10.0;
- return vec4(q.x*2.52,q.y*2.52,-1.020202*z-.4040404,-z);
+ float z=q.z-${CAMERA_Z.toFixed(1)};
+ return vec4(q.x*${FOCAL.toFixed(2)},q.y*${FOCAL.toFixed(2)},-1.020202*z-.4040404,-z);
 }
 `;
 const sphereVertex=`

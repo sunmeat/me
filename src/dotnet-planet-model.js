@@ -1,7 +1,7 @@
 // Shared physical scene coordinates (camera at z=10).
 export const CAMERA_Z=10;
 export const FOCAL=2.52;
-export const PLANET_RADIUS=1.64;
+export const PLANET_RADIUS=1.88;
 export const ORBIT_PLANES=[
  {radius:2.68,inclination:.48,angle:-.40,period:71,count:5,phase:.1,direction:1},
  {radius:3.01,inclination:.68,angle:1.03,period:91,count:5,phase:.2,direction:-1},
