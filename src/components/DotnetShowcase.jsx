@@ -79,6 +79,7 @@ function EcosystemOrbit({t}){
    <button className="dn-moon-view" type="button" hidden aria-pressed="true">
     <span aria-hidden="true">←</span> <span/>
    </button>
+   <div className="dn-geography" aria-hidden="true"/>
    <div className="dn-moon-labels">
     {ecosystemPackages.map((p,i)=>{
      const a=i*2*Math.PI/ecosystemPackages.length-Math.PI/2;

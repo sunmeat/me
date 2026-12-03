@@ -1,4 +1,4 @@
-import {CanvasTexture, RepeatWrapping, SRGBColorSpace, Texture} from "three";
+import {RepeatWrapping, SRGBColorSpace, Texture} from "three";
 
 // Coordinates use the same top-left origin as the baked atlas.
 export const ATLAS = [
@@ -41,62 +41,18 @@ function imageFor(url) {
  return imageCache.get(url);
 }
 
-function createLabels() {
- const canvas = document.createElement("canvas");
- canvas.width = 4096; canvas.height = 2048;
- const ctx = canvas.getContext("2d");
- ctx.textBaseline = "middle";
- ctx.textAlign = "center";
- const styles = [
-  ["600 44px Georgia, serif","#f3ecd2","#172126",8],
-  ["500 26px system-ui, sans-serif","#e9dfbf","#182825",6],
-  ["italic 35px Georgia, serif","#a4d8e4","#0a263e",7],
- ];
- for (const tier of [2,1,0]) {
-  for (const [name,u,v,kind] of ATLAS) {
-   if (tier !== kind) continue;
-   const [font,color,outline,stroke] = styles[tier];
-   ctx.font = font;
-   ctx.fillStyle = color;
-   ctx.strokeStyle = outline;
-   ctx.lineWidth = stroke;
-   ctx.lineJoin = "round";
-   const x = u*canvas.width, y = v*canvas.height;
-   const width = canvas.width*(tier===0?.085:tier===1?.083:.092);
-   for (const shift of [-canvas.width,0,canvas.width]) {
-    ctx.strokeText(name,x+shift,y,width);
-    ctx.fillText(name,x+shift,y,width);
-   }
-  }
- }
- return canvas;
-}
-
 export async function loadAtlas(renderer, mobile) {
  const cloudSize = mobile || renderer.capabilities.maxTextureSize < 4096 ? "2k" : "4k";
  const urls = ["surface-2k", "relief-2k", "clouds-"+cloudSize, "nebula"]
   .map(name=>"/dotnet-universe/"+name+".webp");
  const images = await Promise.all(urls.map(imageFor));
- const labels = createLabels();
- if (cloudSize === "2k") {
-  const small = document.createElement("canvas");
-  small.width = 2048; small.height = 1024;
-  small.getContext("2d").drawImage(labels,0,0,small.width,small.height);
-  labels.width = 0;
-  return atlasTextures(renderer,images,small);
- }
- return atlasTextures(renderer,images,labels);
-}
-
-function atlasTextures(renderer,images,labels) {
- const textures = [...images.map(image => new Texture(image)),new CanvasTexture(labels)];
+ const textures=images.map(image=>new Texture(image));
  textures.forEach(texture => {
   texture.wrapS = RepeatWrapping;
   texture.anisotropy = Math.min(texture===textures[3]?4:12,renderer.capabilities.getMaxAnisotropy());
   texture.needsUpdate = true;
  });
  textures[0].colorSpace = SRGBColorSpace;
- textures[4].colorSpace = SRGBColorSpace;
  return textures;
 }
 
