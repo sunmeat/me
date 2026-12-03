@@ -1,0 +1,202 @@
+import {advancePointerGesture, createPointerGesture, isPointerActivation} from "./dotnet-planet-model.js";
+
+const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+
+export function mountPlanetScene(root,canvas,anchors,products) {
+ const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+ const coarse=matchMedia("(pointer: coarse)");
+ const mobile=coarse.matches||innerWidth<=700;
+ const styles=anchors.map(()=>({}));
+ const mouse={x:0,y:0};
+ let scene=null, intersection=null, frame=0, last=null, generation=0;
+ let visible=false,disposed=false,loading=false,contextLost=false,failed=false;
+ let gesture=null,hovered=null,focused=null;
+ const cleanup=[];
+ const on=(target,name,callback)=>{
+  target.addEventListener(name,callback);
+  cleanup.push(()=>target.removeEventListener(name,callback));
+ };
+ const live=()=>visible&&!document.hidden&&!!scene;
+ function paint(seconds){
+  if(!scene)return;
+  const selected=focused??hovered;
+  const positions=scene.draw(seconds,{grabbed:gesture?.target,selected,mouse,reduced:reduced.matches});
+  const sorted=positions.map((p,i)=>({p,i})).sort((a,b)=>b.p.z-a.p.z);
+  const occupied=[];
+  for(const {p,i} of sorted){
+   const anchor=anchors[i];
+   if(!anchor)continue;
+   const overlapped=occupied.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<(p.w+q.w)*.43);
+   const hidden=!p.visible||overlapped;
+   if(!hidden)occupied.push(p);
+   const old=styles[i];
+   if(old.hidden!==hidden){anchor.dataset.occluded=String(hidden);old.hidden=hidden;}
+   if(old.intact!==p.intact){anchor.dataset.intact=String(p.intact);old.intact=p.intact;}
+   if(hidden&&focused!==i)continue;
+   for(const [key,value] of [["left",p.x],["top",p.y],["width",p.w]]){
+    const rounded=Math.round(value*10)/10;
+    if(old[key]===rounded)continue;
+    old[key]=rounded;anchor.style[key]=rounded+"%";
+   }
+   const layer=Math.round(30+p.z*4);
+   if(old.layer!==layer){old.layer=layer;anchor.style.zIndex=String(layer);}
+  }
+ }
+ function tick(now){
+  frame=0;
+  if(!live()||reduced.matches){last=null;return;}
+  const seconds=last===null?0:(now-last)/1000;
+  last=now;
+  paint(seconds);
+  frame=requestAnimationFrame(tick);
+ }
+ function suspend(){
+  if(frame)cancelAnimationFrame(frame);
+  frame=0;last=null;
+ }
+ function sync(){
+  suspend();
+  if (!live()) return;
+  if(reduced.matches)paint(0);
+  else frame=requestAnimationFrame(tick);
+ }
+ function resize(){
+  if(!scene)return;
+  scene.resize();
+  if(live()&&reduced.matches)paint(0);
+ }
+ function resetLinks(){
+  styles.forEach((_,i)=>{
+   const anchor=anchors[i];
+   if(!anchor)return;
+   for(const prop of ["left","top","width","z-index"])anchor.style.removeProperty(prop);
+   anchor.dataset.occluded="false";
+   anchor.dataset.intact="true";
+   styles[i]={};
+  });
+ }
+ function drop(){
+  generation++;
+  suspend();
+  scene?.dispose();scene=null;loading=false;
+  root.dataset.webgl="false";
+  resetLinks();
+ }
+ async function init(){
+  if(loading||scene||disposed||failed||contextLost||!visible||document.hidden)return;
+  const current=++generation;
+  loading=true;
+  try{
+   const {createPlanetRenderer}=await import("./dotnet-planet-renderer.js");
+   if(current!==generation||disposed)return;
+   const created=await createPlanetRenderer(canvas,products,mobile);
+   if(current!==generation||disposed){created.dispose();return;}
+   scene=created;scene.resize();
+   if(live())paint(0);
+   root.dataset.webgl="true";
+   sync();
+  }catch {
+   if(current===generation){failed=true;drop();}
+  }finally{
+   if(current===generation)loading=false;
+  }
+ }
+ function visibility(){
+  init();
+  sync();
+ }
+ function clearGesture(){
+  if(gesture&&canvas.hasPointerCapture(gesture.id))canvas.releasePointerCapture(gesture.id);
+  gesture=null;
+  delete root.dataset.dragging;
+ }
+ const mediaChange=()=>{clearGesture();sync();};
+ on(reduced,"change",mediaChange);
+ on(document,"visibilitychange",()=>{
+  if(document.hidden){clearGesture();hovered=null;}
+  visibility();
+ });
+ on(canvas,"webglcontextlost",event=>{
+  event.preventDefault();contextLost=true;clearGesture();drop();
+ });
+ on(canvas,"webglcontextrestored",()=>{contextLost=false;failed=false;visibility();});
+ on(canvas,"pointerdown",event=>{
+  if(!scene||gesture||!event.isPrimary||event.button!==0)return;
+  const target=scene.pick(event.clientX,event.clientY);
+  if(target===null)return;
+  canvas.setPointerCapture(event.pointerId);
+  gesture=createPointerGesture(event.pointerId,event.clientX,event.clientY,event.pointerType,target);
+  gesture.at=event.timeStamp;
+  focused=null;
+ });
+ on(canvas,"pointermove",event=>{
+  if(!scene)return;
+  const {clientX:x,clientY:y}=event;
+  const r=canvas.getBoundingClientRect();
+  if(event.pointerType==="mouse"){
+   mouse.x=(x-r.left)*2/r.width-1;mouse.y=1-(y-r.top)*2/r.height;
+  }
+  if(gesture?.id===event.pointerId){
+   const delta=advancePointerGesture(gesture,x,y);
+   if(!delta)return;
+   root.dataset.dragging="true";
+   scene.drag(gesture.target,...delta,Math.max(.016,(event.timeStamp-gesture.at)/1000),reduced.matches);
+   gesture.at=event.timeStamp;
+  }else if(event.pointerType==="mouse"){
+   hovered=scene.pick(x,y);
+   canvas.dataset.hit=hovered===null?"space":hovered<0?"planet":"moon";
+  }
+  if(reduced.matches)paint(0);
+ });
+ function endPointer(event,cancelled){
+  if(!scene||gesture?.id!==event.pointerId)return;
+  const {clientX:x,clientY:y}=event;
+  advancePointerGesture(gesture,x,y);
+  const hit=cancelled?null:scene.pick(x,y);
+  const index=gesture.target;
+  const activate=index>=0&&isPointerActivation(gesture,cancelled,hit);
+  clearGesture();
+  if(activate)anchors[index]?.click();
+  if(reduced.matches)paint(0);
+ }
+ on(canvas,"pointerup",event=>endPointer(event,false));
+ on(canvas,"pointercancel",event=>endPointer(event,true));
+ on(canvas,"lostpointercapture",event=>{if(gesture?.id===event.pointerId)clearGesture();});
+ on(canvas,"pointerleave",()=>{
+  if(gesture)return;
+  mouse.x=0;mouse.y=0;hovered=null;
+  if(live()&&reduced.matches)paint(0);
+ });
+ const rotateWithKey=(event,index)=>{
+  const delta=arrows[event.key];
+  if(!scene||!delta||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+  event.preventDefault();
+  scene.drag(index,delta[0]*(index<0?19:12),delta[1]*(index<0?19:12),.18,true);
+  if(reduced.matches)paint(0);
+ };
+ on(canvas,"keydown",event=>rotateWithKey(event,-1));
+ anchors.forEach((anchor,i)=>{
+  if(!anchor)return;
+  on(anchor,"focus",()=>{focused=i;if(live()&&reduced.matches)paint(0);});
+  on(anchor,"blur",()=>{focused=null;if(live()&&reduced.matches)paint(0);});
+  on(anchor,"keydown",event=>rotateWithKey(event,i));
+ });
+ const size=typeof ResizeObserver==="function"?new ResizeObserver(resize):null;
+ size?.observe(root);
+ if(!size)on(window,"resize",resize);
+ if(typeof IntersectionObserver==="function"){
+  intersection=new IntersectionObserver(([entry])=>{
+   visible=entry.isIntersecting;
+   if(!visible){clearGesture();hovered=null;}
+   visibility();
+  });
+  intersection.observe(root);
+ }else{visible=true;visibility();}
+ return ()=>{
+  disposed=true;
+  clearGesture();
+  intersection?.disconnect();size?.disconnect();
+  for(const remove of cleanup)remove();
+  drop();
+ };
+}

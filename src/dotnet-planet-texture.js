@@ -1,73 +1,100 @@
-import {REGIONS,OCEANS} from "./dotnet-planet-model.js";
+import {CanvasTexture, RepeatWrapping, SRGBColorSpace, Texture} from "three";
 
-function randomGenerator(seed){
- return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+// Coordinates use the same top-left origin as the baked atlas.
+export const ATLAS = [
+ ["Sunmeatia",.45,.32,0], ["ASP.NET Core",.558,.399,0], ["Blazor",.621,.586,0],
+ [".NET MAUI",.432,.662,0], ["WPF",.238,.613,0], ["WinForms",.14,.355,0],
+ ["Aspire",.87,.322,0], ["NativeAOT",.896,.684,0], ["F#",.021,.592,0],
+ ["Orleans",.676,.293,0], ["ML.NET",.287,.233,0], ["Semantic Kernel",.757,.714,0],
+ ["EF Core Valley",.445,.372,1], ["LINQ Highlands",.515,.368,1],
+ ["Roslyn Mountains",.445,.277,1], ["Kestrel City",.577,.437,1],
+ ["SignalR Peninsula",.492,.414,1], ["Minimal APIs Coast",.566,.358,1],
+ ["gRPC Archipelago",.694,.353,1], ["OpenTelemetry Ridge",.87,.274,1],
+ ["Razor Bay",.619,.539,1], ["YARP Passage",.79,.331,1],
+ ["SIMD Peaks",.917,.638,1], ["Span Valley",.906,.721,1],
+ ["Generic Math Plateau",.852,.686,1], ["Source Generator City",.91,.669,1],
+ ["Native Interop Harbor",.858,.731,1], ["Dependency Injection District",.56,.473,1],
+ ["Avalonia Island",.269,.65,1], ["Uno Peninsula",.454,.699,1],
+ ["Dapper Province",.411,.614,1], ["Polly Coast",.182,.392,1],
+ ["FluentValidation Valley",.13,.319,1], ["BenchmarkDotNet Observatory",.288,.194,1],
+ ["Microsoft.Extensions.AI Territory",.76,.674,1], ["MCP Harbor",.753,.758,1],
+ ["CLR Ocean",.337,.53,2], ["NuGet Sea",.522,.56,2], ["Roslyn Ocean",.36,.80,2],
+ ["Runtime Ocean",.08,.21,2], ["Kestrel Gulf",.597,.47,2], ["BCL Sea",.201,.471,2],
+ ["CoreCLR Ocean",.741,.48,2], ["GC Trench",.97,.48,2], ["JIT Sea",.854,.515,2],
+ ["Async Passage",.696,.675,2], ["ThreadPool Strait",.23,.30,2],
+ ["Reflection Bay",.286,.564,2], ["WebAssembly Sea",.551,.706,2],
+ ["Assembly Ocean",.11,.745,2], ["Task Parallel Current",.633,.187,2],
+];
+
+const imageCache = new Map();
+function imageFor(url) {
+ if (!imageCache.has(url)) {
+  const pending = new Promise((resolve,reject) => {
+   const image = new Image();
+   image.onload = () => resolve(image);
+   image.onerror = () => reject(new Error("Could not load " + url));
+   image.src = url;
+  });
+  imageCache.set(url,pending);
+  pending.catch(() => imageCache.delete(url));
+ }
+ return imageCache.get(url);
 }
-// A fictional equirectangular map, generated locally once. No external
-// satellite imagery, network request or runtime image decoding.
-export function createPlanetTexture(){
- const canvas=document.createElement("canvas");canvas.width=2048;canvas.height=1024;
- const c=canvas.getContext("2d");if(!c)throw Error("Planet texture canvas unavailable");
- c.scale(canvas.width/1000,canvas.height/500);
- const random=randomGenerator(11015);
- const ocean=c.createLinearGradient(0,0,0,500);
- ocean.addColorStop(0,"#10294a");ocean.addColorStop(.25,"#16577a");
- ocean.addColorStop(.5,"#0a2e59");ocean.addColorStop(.78,"#154c77");ocean.addColorStop(1,"#142c50");
- c.fillStyle=ocean;c.fillRect(0,0,1000,500);
- for(let i=0;i<1900;i++){
-  const x=random()*1000,y=random()*500;
-  c.strokeStyle=i%3===0?"#6ed6e61b":"#071a3a29";c.lineWidth=.35+random()*.7;
-  c.beginPath();c.moveTo(x,y);c.bezierCurveTo(x+8,y-2,x+13,y+3,x+22+random()*22,y+random()*4);c.stroke();
- }
- const pathFor=points=>{
-  const path=new Path2D();
-  // Organic coast with three irregular intermediate points per edge.
-  points.forEach(([x,y],i)=>{
-   const [nx,ny]=points[(i+1)%points.length];
-   if(i===0)path.moveTo(x,y);
-   for(let j=1;j<=3;j++){
-    const f=j/4;path.lineTo(x+(nx-x)*f+(random()-.5)*7,y+(ny-y)*f+(random()-.5)*7);
+
+function createLabels() {
+ const canvas = document.createElement("canvas");
+ canvas.width = 4096; canvas.height = 2048;
+ const ctx = canvas.getContext("2d");
+ ctx.textBaseline = "middle";
+ ctx.textAlign = "center";
+ const styles = [
+  ["600 44px Georgia, serif","#f3ecd2","#172126",8],
+  ["500 26px system-ui, sans-serif","#e9dfbf","#182825",6],
+  ["italic 35px Georgia, serif","#a4d8e4","#0a263e",7],
+ ];
+ for (const tier of [2,1,0]) {
+  for (const [name,u,v,kind] of ATLAS) {
+   if (tier !== kind) continue;
+   const [font,color,outline,stroke] = styles[tier];
+   ctx.font = font;
+   ctx.fillStyle = color;
+   ctx.strokeStyle = outline;
+   ctx.lineWidth = stroke;
+   ctx.lineJoin = "round";
+   const x = u*canvas.width, y = v*canvas.height;
+   const width = canvas.width*(tier===0?.085:tier===1?.083:.092);
+   for (const shift of [-canvas.width,0,canvas.width]) {
+    ctx.strokeText(name,x+shift,y,width);
+    ctx.fillText(name,x+shift,y,width);
    }
-   path.lineTo(nx,ny);
-  });path.closePath();return path;
- };
- for(const region of REGIONS){
-  const path=pathFor(region.points);
-  c.save();c.shadowColor="#53cbdc";c.shadowBlur=10;c.strokeStyle="#60bed3";c.lineWidth=2.2;c.stroke(path);c.restore();
-  const land=c.createLinearGradient(region.label[0]-60,region.label[1]-60,region.label[0]+50,region.label[1]+60);
-  land.addColorStop(0,"#b8c5a9");land.addColorStop(.23,region.color);land.addColorStop(.7,region.color);land.addColorStop(1,"#193746");
-  c.fillStyle=land;c.fill(path);
-  c.save();c.clip(path);
-  for(let i=0;i<1350;i++){
-   const x=region.label[0]-95+random()*190,y=region.label[1]-100+random()*200;
-   const light=random()>.5;
-   c.fillStyle=light?"#d7e4c325":"#10272938";
-   c.beginPath();c.ellipse(x,y,.4+random()*3.2,.35+random()*1.7,random()*Math.PI,0,Math.PI*2);c.fill();
   }
-  for(let i=0;i<55;i++){
-   const x=region.label[0]+(random()-.5)*140,y=region.label[1]+(random()-.5)*145;
-   const h=4+random()*12,w=3+random()*7;
-   c.beginPath();c.moveTo(x-w,y+h*.5);c.lineTo(x,y-h);c.lineTo(x+w,y+h*.5);c.closePath();c.fillStyle="#152d4c80";c.fill();
-   c.beginPath();c.moveTo(x-3,y-h+5);c.lineTo(x,y-h);c.lineTo(x+3,y-h+5);c.fillStyle="#d9f1efaf";c.fill();
-  }
-  for(let i=0;i<95;i++){
-   const x=region.label[0]+(random()-.5)*160,y=region.label[1]+(random()-.5)*160;
-   c.fillStyle=i%4===0?"#fff0b0cc":"#f5c87a77";c.fillRect(x,y,1+random(),1+random());
-  }
-  c.restore();c.strokeStyle="#a8e3db80";c.lineWidth=.7;c.stroke(path);
- }
- // Small islands, not generic rectangular labels.
- for(let i=0;i<75;i++){
-  const x=random()*1000,y=70+random()*360;
-  if(REGIONS.some(r=>Math.hypot(x-r.label[0],y-r.label[1])<98))continue;
-  c.fillStyle="#5b8a8e";c.beginPath();c.ellipse(x,y,1+random()*4,1+random()*2,random()*Math.PI,0,Math.PI*2);c.fill();
- }
- c.textAlign="center";c.textBaseline="middle";
- for(const ocean of OCEANS){
-  c.font="italic 19px Georgia, serif";c.lineWidth=2.5;c.strokeStyle="#0a234f";c.strokeText(ocean.name,ocean.x,ocean.y);c.fillStyle="#b3e8fc";c.fillText(ocean.name,ocean.x,ocean.y);
- }
- for(const region of REGIONS){
-  c.font="bold 28px system-ui, sans-serif";c.lineWidth=3;c.strokeStyle="#102742";c.strokeText(region.name,...region.label);c.fillStyle="#f0f9ff";c.fillText(region.name,...region.label);
  }
  return canvas;
+}
+
+export async function loadAtlas(renderer, mobile) {
+ const size = mobile || renderer.capabilities.maxTextureSize < 4096 ? "2k" : "4k";
+ const urls = ["surface","relief","clouds"].map(name => "/dotnet-universe/"+name+"-"+size+".webp");
+ const images = await Promise.all([...urls,"/dotnet-universe/nebula.webp"].map(imageFor));
+ const labels = createLabels();
+ if (size === "2k") {
+  const small = document.createElement("canvas");
+  small.width = 2048; small.height = 1024;
+  small.getContext("2d").drawImage(labels,0,0,small.width,small.height);
+  labels.width = 0;
+  return atlasTextures(renderer,images,small);
+ }
+ return atlasTextures(renderer,images,labels);
+}
+
+function atlasTextures(renderer,images,labels) {
+ const textures = [...images.map(image => new Texture(image)),new CanvasTexture(labels)];
+ textures.forEach(texture => {
+  texture.wrapS = RepeatWrapping;
+  texture.anisotropy = Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  texture.needsUpdate = true;
+ });
+ textures[0].colorSpace = SRGBColorSpace;
+ textures[4].colorSpace = SRGBColorSpace;
+ return textures;
 }

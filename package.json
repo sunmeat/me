@@ -18,7 +18,8 @@
     "@vercel/analytics": "^2.0.1",
     "firebase": "^12.19.0",
     "react": "^19.2.7",
-    "react-dom": "^19.2.7"
+    "react-dom": "^19.2.7",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@types/react": "^19.2.17",
