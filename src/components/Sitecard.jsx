@@ -7,6 +7,7 @@ import {guardDescription} from "../guard-copy.js";
 import {diffDescription} from "../diff-copy.js";
 import {morphDescription} from "../morph-copy.js";
 import {forgeDescription} from "../forge-copy.js";
+import {alexflowCopy} from "../alexflow-copy.js";
 
 // Explicit card translations keep technical names intact even in experimental locales.
 const PRISM_COPY = {
@@ -29,6 +30,8 @@ const catalogCardNames = {"sunmeat-nexus":"Nexus","sunmeat-lens":"Lens","sunmeat
 
 function SiteCard({site,downloads}) {
     const {language} = useLanguage();
+    const isAlexFlow = site.id === "alexflow";
+    const flowCopy = isAlexFlow ? alexflowCopy(language) : null;
     const isPrism = site.id === "sunmeat-prism";
     const isPulse = site.id === "sunmeat-pulse";
     const isGuard = site.id === "sunmeat-guard";
@@ -42,23 +45,23 @@ function SiteCard({site,downloads}) {
     const status = isLibrary ? "live" : site.status;
 
     return (
-        <a className="site-card" translate={isLibrary ? "no" : undefined} href={site.url} target="_blank" rel="noopener noreferrer">
+        <a className="site-card" translate={isLibrary || isAlexFlow ? "no" : undefined} href={site.url} target="_blank" rel="noopener noreferrer">
             <div className="site-card__top">
                 <div className="site-card__icon">{site.mono}</div>
                 <div className="site-card__heading">
-                    <h3>{site.name}</h3>
-                    <span className="site-card__domain">{isLibrary ? formatNugetDownloads(downloads?.[site.name.toLowerCase()],language) : site.domain}</span>
+                    <h3>{isAlexFlow ? "AlexFlow" : site.name}</h3>
+                    <span className="site-card__domain">{isLibrary ? formatNugetDownloads(downloads?.[site.name.toLowerCase()],language) : isAlexFlow ? "alexflow.vercel.app" : site.domain}</span>
                 </div>
             </div>
-            <p className="site-card__desc">{prismCopy ? prismCopy[1] : site.desc}</p>
+            <p className="site-card__desc">{flowCopy ? flowCopy[1] : prismCopy ? prismCopy[1] : site.desc}</p>
             <div className="site-card__foot">
-                <span className="tag tag--soft">{prismCopy ? prismCopy[0] : site.tag}</span>
+                <span className="tag tag--soft">{flowCopy ? flowCopy[0] : prismCopy ? prismCopy[0] : site.tag}</span>
                 <span className={`site-card__status site-card__status--${status}`}>
                     <span className="site-card__status-dot" />
-                    {prismCopy ? prismCopy[2] : status === "live" ? "Live" : status === "wip" ? "In development" : "Forever alive"}
+                    {flowCopy ? flowCopy[2] : prismCopy ? prismCopy[2] : status === "live" ? "Live" : status === "wip" ? "In development" : "Forever alive"}
                 </span>
                 <span className="site-card__link">
-                    {prismCopy ? prismCopy[3] : "Visit"} <Icon name="external" size={13} />
+                    {flowCopy ? flowCopy[3] : prismCopy ? prismCopy[3] : "Visit"} <Icon name="external" size={13} />
                 </span>
             </div>
         </a>

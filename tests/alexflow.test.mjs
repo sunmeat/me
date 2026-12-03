@@ -1,0 +1,27 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {SITES} from "../src/data.js";
+import {SUPPORTED_LANGUAGES} from "../src/language-routing.js";
+import {ALEXFLOW_COPY, alexflowCopy} from "../src/alexflow-copy.js";
+
+test("AlexFlow is the fourth project, immediately after Solenya", () => {
+    assert.equal(SITES[2].id, "u-viktorii");
+    const site = SITES[3];
+    assert.equal(site.id, "alexflow");
+    assert.equal(site.name, "AlexFlow");
+    assert.equal(site.url, "https://alexflow.vercel.app/");
+    assert.equal(site.domain, "alexflow.vercel.app");
+    assert.equal(site.status, "live");
+    assert.equal(SITES.filter(item => item.id === site.id).length, 1);
+    assert.deepEqual([site.tag, site.desc], alexflowCopy("en").slice(0, 2));
+});
+
+test("AlexFlow has complete explicit card copy for every supported language", () => {
+    assert.deepEqual(Object.keys(ALEXFLOW_COPY).sort(), [...SUPPORTED_LANGUAGES].sort());
+    for (const language of SUPPORTED_LANGUAGES) {
+        const copy = alexflowCopy(language);
+        assert.equal(copy.length, 4);
+        assert.ok(copy.every(value => typeof value === "string" && value.trim()));
+        if (language !== "en") assert.notEqual(copy[1], alexflowCopy("en")[1]);
+    }
+});
