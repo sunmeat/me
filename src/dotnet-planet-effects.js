@@ -1,5 +1,5 @@
 import * as T from "three";
-import {COLLISION_COOLDOWN, IMPACT_END, MoonState, RECOVERY_TIME, moonStateAt, randomGenerator, reconstructionWeight} from "./dotnet-planet-model.js";
+import {COLLISION_COOLDOWN, IMPACT_END, PLANET_RADIUS, MoonState, RECOVERY_TIME, moonStateAt, randomGenerator, reconstructionWeight} from "./dotnet-planet-model.js";
 import {moonFragment} from "./dotnet-planet-shaders.js";
 
 const additive = {transparent:true, depthWrite:false, blending:T.AdditiveBlending};
@@ -244,7 +244,7 @@ export function createDebris(scene, resources, moons, mobile, sphere, bloom) {
  const {geometry,centers}=wedgeGeometry(resources,mobile);
  const random=randomGenerator(38721);
  const dummy=new T.Object3D(), scratch=new T.Vector3(), settled=new T.Vector3();
- const spin=new T.Quaternion(), departure=new T.Vector3(), axis=new T.Vector3();
+ const spin=new T.Quaternion(), direction=new T.Vector3(), axis=new T.Vector3();
  const shock=makePoints(resources,mobile?84:190,random,0);
  shock.points.frustumCulled=false;
  scene.add(shock.points);
@@ -258,10 +258,10 @@ export function createDebris(scene, resources, moons, mobile, sphere, bloom) {
   side:T.DoubleSide,forceSinglePass:true,uniforms:flashUniforms}));
  const wave=new T.Mesh(sphere,waveMaterial);
  wave.visible=false;scene.add(wave);
- const origin=new T.Vector3();
+ const origin=new T.Vector3(), normal=new T.Vector3(), drift=new T.Vector3(), center=new T.Vector3();
  const flashGlow=bloom(flashUniforms.tint.value,0);
  flashGlow.visible=false;
- let started=-Infinity, activePair=null;
+ let started=-Infinity, activePair=null, activeImpact=null;
  for(const moon of moons){
   const material=resources(new T.ShaderMaterial({vertexShader:wedgeVertex,fragmentShader:moonFragment,side:T.DoubleSide,
    uniforms:{...moon.mesh.material.uniforms,shattered:{value:1}}}));
@@ -274,96 +274,149 @@ export function createDebris(scene, resources, moons, mobile, sphere, bloom) {
     .add(new T.Vector3(random()-.5,random()-.5,random()-.5).multiplyScalar(.41)),
    axis:new T.Vector3(random()-.5,random()-.5,random()-.5).normalize(),
    spin:(random()-.5)*3.2,
+   position:new T.Vector3(), flight:new T.Vector3(), absorbed:false,
   }));
-  moon.debris={mesh,fragments,origin:new T.Vector3(),pose:new T.Quaternion(),outward:new T.Vector3(),started:-Infinity};
+  moon.debris={mesh,fragments,origin:new T.Vector3(),pose:new T.Quaternion(),outgoing:new T.Vector3(),elapsed:0};
  }
- function impact(a,b,time){
-  started=time;
-  activePair=[a,b];
-  origin.addVectors(a.mesh.position,b.mesh.position).multiplyScalar(.5);
-  flashUniforms.tint.value.copy(a.color).lerp(b.color,.5).lerp(new T.Color(0xffe5c2),.28);
+
+ function impact(event){
+  const {a,b,at,contact,severity}=event;
+  started=at;activeImpact=event;activePair=[a,b];
+  origin.copy(contact);normal.copy(event.normal);drift.copy(event.drift);center.copy(event.center);
+  flashUniforms.tint.value.copy(a.color).lerp(b.color,.5).lerp(new T.Color(0xffdfb1),.52);
+  const larger=a.radius>=b.radius?a:b;
   for(const moon of activePair){
    moon.state=MoonState.IMPACT;
    const debris=moon.debris;
-   debris.started=time;
-   debris.origin.copy(moon.mesh.position);
+   debris.origin.copy(moon===a?event.positionA:event.positionB);
+   debris.outgoing.copy(moon===a?event.outgoingA:event.outgoingB);
    debris.pose.copy(moon.mesh.quaternion);
-   debris.outward.copy(moon.mesh.position).sub(origin).normalize().multiplyScalar(.2);
+   debris.elapsed=0;
+   debris.larger=moon===larger;
+   moon.vx+=(moon===a?-1:1)*(.35+severity)*Math.sqrt(1-normal.z**2);
+   if(event.kind!=="fragment")continue;
+   for(const fragment of debris.fragments){
+    fragment.position.copy(fragment.center).multiplyScalar(moon.radius).applyQuaternion(debris.pose).add(debris.origin);
+    direction.copy(fragment.position).sub(origin);
+    const nearContact=Math.max(0,1-direction.length()/(2*moon.radius));
+    direction.normalize();
+    fragment.flight.copy(debris.outgoing)
+     .addScaledVector(direction,(.10+nearContact*.56)*(.6+severity))
+     .addScaledVector(scratch.copy(fragment.velocity).applyQuaternion(debris.pose),.35);
+    fragment.absorbed=false;
+   }
   }
  }
+
+ function settle(moon,time){
+  moon.state=MoonState.ORBITING;
+  moon.impactHeat=0;
+  moon.cooldown=time+COLLISION_COOLDOWN;
+  moon.mesh.visible=true;
+  moon.mesh.scale.setScalar(moon.radius);
+  moon.debris.mesh.visible=false;
+ }
+
+ const smooth=t=>T.MathUtils.smoothstep(t,0,1);
+ function updateIntact(moon,age){
+  const debris=moon.debris, merged=activeImpact.kind==="merge";
+  const recover=smooth((age-(merged?2.2:.65))/(merged?1.9:2.9));
+  if(merged){
+   const gather=smooth(age/.45);
+   scratch.copy(debris.origin).lerp(center,gather).addScaledVector(drift,age);
+   const blend=gather*(1-recover);
+   const combined=Math.cbrt(activePair[0].radius**3+activePair[1].radius**3);
+   moon.mesh.scale.setScalar(T.MathUtils.lerp(moon.radius,debris.larger?combined:0,blend));
+   moon.mesh.visible=moon.mesh.scale.x>moon.radius*.12;
+  }else{
+   scratch.copy(debris.origin).addScaledVector(debris.outgoing,age);
+  }
+  moon.mesh.position.lerp(scratch,1-recover);
+ }
+
+ function updateFragments(moon,age){
+  const debris=moon.debris;
+  moon.state=moonStateAt(age);
+  moon.mesh.visible=moon.state===MoonState.IMPACT;
+  debris.mesh.visible=!moon.mesh.visible;
+  if(moon.mesh.visible){
+   moon.mesh.position.copy(debris.origin).addScaledVector(debris.outgoing,age);
+   return;
+  }
+  const elapsed=age-IMPACT_END, assembly=reconstructionWeight(age);
+  const dt=Math.max(0,elapsed-debris.elapsed);
+  const steps=Math.max(1,Math.ceil(dt/.045)), step=dt/steps;
+  debris.elapsed=elapsed;
+  for(let i=0;i<debris.fragments.length;i++){
+   const fragment=debris.fragments[i], radius=moon.radius;
+   for(let n=0;n<steps&&!fragment.absorbed;n++){
+    const distance=fragment.position.length();
+    if(distance<PLANET_RADIUS){fragment.absorbed=true;break;}
+    fragment.flight.addScaledVector(fragment.position,-.44*step/distance**3);
+    fragment.position.addScaledVector(fragment.flight,step);
+   }
+   axis.copy(fragment.axis).applyQuaternion(debris.pose);
+   spin.setFromAxisAngle(axis,fragment.spin*elapsed);
+   dummy.quaternion.copy(spin).multiply(debris.pose).slerp(moon.mesh.quaternion,assembly);
+   settled.copy(fragment.center).multiplyScalar(radius).applyQuaternion(moon.mesh.quaternion).add(moon.mesh.position);
+   dummy.position.copy(fragment.position).lerp(settled,assembly);
+   dummy.scale.setScalar(radius*(fragment.absorbed?assembly:1));
+   dummy.updateMatrix();
+   debris.mesh.setMatrixAt(i,dummy.matrix);
+  }
+  debris.mesh.instanceMatrix.needsUpdate=true;
+ }
+
  function update(time,reduced,quality,pixelRatio){
-  const age=time-started;
-  const flash=age<1.9?Math.exp(-age*2.9):0;
-  wave.visible=flash>.008 && !reduced;
-  flashGlow.visible=wave.visible&&age<.85;
+  const age=time-started, strength=activeImpact?.severity??0;
+  const flash=age<.9?Math.exp(-age*6):0;
+  wave.visible=flash>.008&&!reduced;
+  flashGlow.visible=wave.visible&&age<.46;
   if(flashGlow.visible){
    flashGlow.position.copy(origin);
-   flashGlow.position.z+=.19;
-   flashGlow.scale.setScalar(.43+age*.97);
-   flashGlow.material.uniforms.opacity.value=Math.exp(-age*7.2)*1.7;
+   flashGlow.scale.setScalar(.24+age*.48+strength*.16);
+   flashGlow.material.uniforms.opacity.value=flash*(.30+strength*1.10);
   }
   if(wave.visible){
    wave.position.copy(origin);
-   wave.scale.setScalar(.21+age*1.64);
-   flashUniforms.strength.value=flash*1.58;
+   wave.scale.setScalar(.105+age*(.38+strength*.65));
+   flashUniforms.strength.value=flash*(.35+strength*.94);
   }
-  shock.points.visible=age<5 && !reduced;
+  const shattered=activeImpact?.kind==="fragment";
+  shock.points.visible=age<(shattered?4.3:1.8)&&!reduced;
   if(shock.points.visible){
-   const count=Math.floor(sparks.length*quality);
+   const count=Math.floor(sparks.length*quality*(shattered?1:.42));
    shock.geometry.setDrawRange(0,count);
    shock.material.uniforms.pixelRatio.value=pixelRatio;
-   const fade=Math.exp(-age*.95);
+   const fade=Math.exp(-age*(shattered?1.4:2.8))*(.38+strength*.62);
    const color=flashUniforms.tint.value;
    for(let i=0;i<count;i++){
     const {vector,speed}=sparks[i];
-    scratch.copy(vector).multiplyScalar(age*speed).add(origin).toArray(shock.data.position,i*3);
+    // Ejecta spreads mainly across the contact plane and carries the pair's orbital drift.
+    scratch.copy(vector).addScaledVector(normal,-vector.dot(normal)*.72)
+     .multiplyScalar(age*speed*(.21+strength*.48)).add(origin).addScaledVector(drift,age);
+    scratch.toArray(shock.data.position,i*3);
     shock.data.tint[i*3]=(color.r+.15)*fade;
     shock.data.tint[i*3+1]=(color.g+.15)*fade;
     shock.data.tint[i*3+2]=(color.b+.15)*fade;
    }
    for(const name of ["position","tint"])shock.geometry.getAttribute(name).needsUpdate=true;
   }
-  if (activePair) {
-   for(const moon of activePair){
-    const debris=moon.debris, elapsed=time-debris.started;
-    moon.state=moonStateAt(elapsed);
-    const complete=moon.state===MoonState.ORBITING;
-    const intact=complete||moon.state===MoonState.IMPACT;
-    moon.mesh.visible=intact;
-    debris.mesh.visible=!intact;
-    if(complete){ moon.cooldown=time+COLLISION_COOLDOWN; continue; }
-    if(intact){
-     debris.origin.copy(moon.mesh.position);
-     debris.pose.copy(moon.mesh.quaternion);
-     continue;
-    }
-    const drift=elapsed-IMPACT_END;
-    const assembly=reconstructionWeight(elapsed);
-    const coasting=Math.max(0,elapsed-4);
-    const travel=drift-.52*(coasting-1+Math.exp(-coasting));
-    for(let i=0;i<debris.fragments.length;i++){
-     const fragment=debris.fragments[i], radius=moon.radius;
-     axis.copy(fragment.axis).applyQuaternion(debris.pose);
-     spin.setFromAxisAngle(axis,fragment.spin*travel);
-     dummy.quaternion.copy(spin).multiply(debris.pose).slerp(moon.mesh.quaternion,assembly);
-     settled.copy(fragment.center).multiplyScalar(radius).applyQuaternion(moon.mesh.quaternion).add(moon.mesh.position);
-     departure.copy(fragment.velocity).applyQuaternion(debris.pose).add(debris.outward);
-     dummy.position.copy(fragment.center).multiplyScalar(radius).applyQuaternion(debris.pose)
-      .add(debris.origin).addScaledVector(departure,travel).lerp(settled,assembly);
-     dummy.scale.setScalar(radius);
-     dummy.updateMatrix();
-     debris.mesh.setMatrixAt(i,dummy.matrix);
-    }
-    debris.mesh.instanceMatrix.needsUpdate=true;
+  if(activePair){
+   if(age>=(shattered?RECOVERY_TIME:4.1)){
+    for(const moon of activePair)settle(moon,time);
+    activePair=null;
+   }else for(const moon of activePair){
+    moon.impactHeat=(.2+strength*1.5)*Math.exp(-age*3.8);
+    if(shattered)updateFragments(moon,age);
+    else updateIntact(moon,age);
    }
-   if(activePair.every(moon=>moon.state===MoonState.ORBITING))activePair=null;
   }
-  return !reduced&&age<.48?Math.sin(age*40.)*Math.exp(-age*11.)*.038:0;
+  return !reduced&&age<.34?Math.sin(age*40)*Math.exp(-age*15)*strength*.019:0;
  }
- function finish(time) {
-  if(!activePair)return;
-  started=time-RECOVERY_TIME;
-  for(const moon of activePair)moon.debris.started=started;
+ function finish(time){
+  if(activePair)for(const moon of activePair)settle(moon,time);
+  activePair=null;activeImpact=null;started=-Infinity;
   update(time,true,1,1);
  }
  return {impact,update,finish};

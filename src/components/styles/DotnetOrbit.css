@@ -33,7 +33,7 @@
  left:50%;
  top:50%;
  transform:translate(-50%,-50%);
- width:47%;
+ width:49%;
  aspect-ratio:1;
  border-radius:50%;
  display:grid;
@@ -54,7 +54,7 @@
  position:absolute;
  left:var(--fallback-x);
  top:var(--fallback-y);
- width:11%;
+ width:8.5%;
  aspect-ratio:1;
  display:grid;
  place-items:center;

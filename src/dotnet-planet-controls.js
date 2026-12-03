@@ -60,7 +60,8 @@ export function mountPlanetScene(root,canvas,anchors,products) {
  }
  function tick(now){
   frame=0;
-  if(!live()||reduced.matches){last=null;return;}
+  if(!live()){last=null;return;}
+  if(reduced.matches){last=null;paint(0);return;}
   const seconds=last===null?0:(now-last)/1000;
   last=now;
   paint(seconds);

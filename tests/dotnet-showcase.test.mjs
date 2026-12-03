@@ -118,6 +118,7 @@ test("fourteen independent tilted orbits obey their periods and clear the globe"
  assert.equal(new Set(ORBITS.map(o=>o.period)).size,14);
  assert.deepEqual(new Set(ORBITS.map(o=>o.direction)),new Set([-1,1]));
  for(const orbit of ORBITS){
+  assert.ok(orbit.radius<PLANET_RADIUS*.12);
   const first=orbitPosition(orbit,0,{});
   const completed=orbitPosition(orbit,orbit.period,{});
   assert.ok(Math.hypot(first.x-completed.x,first.y-completed.y,first.z-completed.z)<1e-8);
@@ -129,32 +130,46 @@ test("fourteen independent tilted orbits obey their periods and clear the globe"
  }
 });
 
-test("natural close approaches use spheres and skip grabbed, recovering, and cooling moons",async()=>{
- const {ORBITS, findCollision, MoonState, orbitPosition, spheresIntersect}=await import("../src/dotnet-planet-model.js");
- const moon=(x,y,z)=>({mesh:{position:{x,y,z}},radius:.4,state:MoonState.ORBITING,cooldown:0});
- const a=moon(0,0,0), b=moon(.6,0,0), rear=moon(0,0,3);
- assert.equal(spheresIntersect(a.mesh.position,rear.mesh.position,.8),false);
- assert.equal(spheresIntersect(a.mesh.position,{x:.8,y:0,z:0},.8),false);
- assert.deepEqual(findCollision([a,b,rear],0),[a,b]);
- assert.equal(findCollision([a,b],0,b),null);
- b.state=MoonState.FRAGMENTED;
- assert.equal(findCollision([a,b],1),null);
- b.state=MoonState.ORBITING;
- b.cooldown=22;
- assert.equal(findCollision([a,b],21.99),null);
- assert.deepEqual(findCollision([a,b],22),[a,b]);
- let encounter=null;
- for(let t=8;t<45&&!encounter;t+=1/60){
-  encounter=findCollision(ORBITS.map(orbit=>({
-   mesh:{position:orbitPosition(orbit,t,{})},radius:orbit.radius,state:MoonState.ORBITING,cooldown:0,
-  })),t);
- }
- assert.ok(encounter);
+test("swept contacts detect a pass between frames and ignore separating spheres",async()=>{
+ const {firstContact}=await import("../src/dotnet-planet-model.js");
+ const point=(x,y=0,z=0)=>({x,y,z});
+ assert.equal(firstContact(point(-2),point(2),point(0),point(0),.5),.375);
+ assert.equal(firstContact(point(-2,0,2),point(2,0,2),point(0),point(0),.5),null);
+ assert.equal(firstContact(point(.2),point(2),point(0),point(0),.5),null);
+});
+
+test("natural contacts skip grabbed, recovering and cooling moons",async()=>{
+ const {ORBITS,findOrbitalImpact,MoonState}=await import("../src/dotnet-planet-model.js");
+ const moons=ORBITS.map((orbit,id)=>({id,radius:orbit.radius,state:MoonState.ORBITING,cooldown:0}));
+ const hit=findOrbitalImpact(moons,18,21);
+ assert.ok(hit && hit.at>18 && hit.at<21);
+ assert.equal(hit.kind,"fragment");
+ const pair=[hit.a,hit.b];
+ assert.equal(findOrbitalImpact(pair,18,21,hit.b),null);
+ hit.b.state=MoonState.FRAGMENTED;
+ assert.equal(findOrbitalImpact(pair,18,21),null);
+ hit.b.state=MoonState.ORBITING;
+ hit.b.cooldown=22;
+ assert.equal(findOrbitalImpact(pair,18,21),null);
+});
+
+test("impact response distinguishes angle and energy and preserves normal momentum",async()=>{
+ const {impactResponse}=await import("../src/dotnet-planet-model.js");
+ const p={x:0,y:0,z:0}, b={x:.4,y:0,z:0};
+ const response=(x,y=0)=>impactResponse(p,b,.2,.2,{x,y,z:0},p);
+ assert.equal(response(.20).kind,"merge");
+ assert.equal(response(.42).kind,"bounce");
+ assert.equal(response(.75).kind,"fragment");
+ assert.equal(response(.10,.80).kind,"graze");
+ const uneven=impactResponse(p,b,.3,.1,{x:.42,y:0,z:0},p);
+ assert.ok(Math.abs(uneven.outgoingA.x*.3**3+uneven.outgoingB.x*.1**3-.42*.3**3)<1e-12);
+ assert.ok(uneven.outgoingB.x>uneven.outgoingA.x);
+ assert.equal(response(.75).contact.x,.2);
 });
 
 test("a physical reconstruction completes after fifteen seconds, then starts cooldown",async()=>{
  const {MoonState, moonStateAt, reconstructionWeight, COLLISION_COOLDOWN}=await import("../src/dotnet-planet-model.js");
- assert.deepEqual([0,.49,.5,4,10.999,11,13,14.999,15].map(moonStateAt),[
+ assert.deepEqual([0,.13,.14,4,10.999,11,13,14.999,15].map(moonStateAt),[
   MoonState.IMPACT,MoonState.IMPACT,MoonState.FRAGMENTED,MoonState.FRAGMENTED,MoonState.FRAGMENTED,
   MoonState.REASSEMBLING,MoonState.REASSEMBLING,MoonState.REASSEMBLING,MoonState.ORBITING,
  ]);

@@ -1,7 +1,7 @@
 // Distances are in scene units. Time is in seconds of visible simulation.
-export const PLANET_RADIUS = 1.78;
+export const PLANET_RADIUS = 2.24;
 export const CAMERA_Z = 10.6;
-export const IMPACT_END = 0.5;
+export const IMPACT_END = 0.14;
 export const REASSEMBLY_START = 11;
 export const RECOVERY_TIME = 15;
 export const COLLISION_COOLDOWN = 22;
@@ -20,7 +20,7 @@ export const ORBITS = [
  [3.85,.14,1.03,-.97,73,.71,1], [3.16,.08,.99,-.89,61,.49,1],
  [3.54,.14,.88,.79,57,.04,-1], [3.89,.1,1.2,1.7,78,.36,-1],
 ].map(([axis, eccentricity, tilt, node, period, phase, direction], i) => ({
- axis, eccentricity, tilt, node, period, phase, direction, radius: [.32,.27,.33,.29,.31,.26,.28,.33,.28,.29,.31,.27,.26,.29][i],
+ axis, eccentricity, tilt, node, period, phase, direction, radius: .73 * [.32,.27,.33,.29,.31,.26,.28,.33,.28,.29,.31,.27,.26,.29][i],
 }));
 
 // Solve Kepler's equation so close passes are faster than distant ones.
@@ -40,23 +40,78 @@ export function orbitPosition(orbit, time, out) {
  return out;
 }
 
-export function spheresIntersect(a, b, radius) {
- return (a.x-b.x)**2 + (a.y-b.y)**2 + (a.z-b.z)**2 < radius**2;
-}
-
 export function collisionEligible(moon, time, manipulated) {
  return moon.state === MoonState.ORBITING && time >= moon.cooldown && moon !== manipulated;
 }
 
-export function findCollision(moons, time, manipulated) {
- for (let i = 0; i < moons.length; i++) {
-  const a = moons[i];
-  if (!collisionEligible(a,time,manipulated)) continue;
-  for (let j = i+1; j < moons.length; j++) {
-   const b = moons[j];
-   if (collisionEligible(b,time,manipulated) &&
-       spheresIntersect(a.mesh.position,b.mesh.position,a.radius+b.radius)) return [a,b];
+const difference = (a,b) => ({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
+const dot = (a,b) => a.x*b.x+a.y*b.y+a.z*b.z;
+const scaled = (v,k) => ({x:v.x*k,y:v.y*k,z:v.z*k});
+const velocityAt = (orbit,time) =>
+ scaled(difference(orbitPosition(orbit,time+.01,{}),orbitPosition(orbit,time-.01,{})),50);
+
+// Earliest inward crossing over this time step, including a pass between rendered frames.
+export function firstContact(startA,endA,startB,endB,radius) {
+ const d=difference(startB,startA);
+ const v=difference(difference(endB,endA),d);
+ const approach=dot(d,v), c=dot(d,d)-radius**2;
+ if(approach>=0)return null;
+ if(c<=0)return 0;
+ const speedSquared=dot(v,v), discriminant=approach**2-speedSquared*c;
+ if(discriminant<=0)return null;
+ const hit=c/(-approach+Math.sqrt(discriminant));
+ return hit<=1?hit:null;
+}
+
+export function impactResponse(a,b,radiusA,radiusB,velocityA,velocityB) {
+ const separation=difference(b,a);
+ const distance=Math.hypot(separation.x,separation.y,separation.z);
+ const normal=distance>0?scaled(separation,1/distance):{x:1,y:0,z:0};
+ const relative=difference(velocityA,velocityB), speed=Math.hypot(relative.x,relative.y,relative.z);
+ const normalSpeed=Math.max(0,dot(relative,normal));
+ const alignment=speed>0?normalSpeed/speed:0;
+ // Equal density is a scene approximation. Resolve the normal impulse by inverse mass.
+ const massA=radiusA**3, massB=radiusB**3, combined=massA+massB;
+ const weightA=massA/combined, weightB=massB/combined;
+ const energy=.5*weightA*weightB*normalSpeed**2;
+ const kind=alignment<.48?"graze":energy<.016?"merge":energy<.026?"bounce":"fragment";
+ const restitution=kind==="graze"?.62:kind==="bounce"?.38:.14;
+ const impulse=(1+restitution)*normalSpeed;
+ return {
+  kind, normal, severity:Math.min(1,energy/.068),
+  contact:{x:a.x+normal.x*radiusA,y:a.y+normal.y*radiusA,z:a.z+normal.z*radiusA},
+  center:{x:a.x*weightA+b.x*weightB,y:a.y*weightA+b.y*weightB,z:a.z*weightA+b.z*weightB},
+  drift:{x:velocityA.x*weightA+velocityB.x*weightB,
+         y:velocityA.y*weightA+velocityB.y*weightB,z:velocityA.z*weightA+velocityB.z*weightB},
+  outgoingA:difference(velocityA,scaled(normal,weightB*impulse)),
+  outgoingB:difference(velocityB,scaled(normal,-weightA*impulse)),
+ };
+}
+
+export function findOrbitalImpact(moons,from,to,manipulated) {
+ if(to<=from)return null;
+ const samples=moons.filter(moon=>collisionEligible(moon,from,manipulated))
+  .map(moon=>({moon,orbit:ORBITS[moon.id],a:orbitPosition(ORBITS[moon.id],from,{}),b:{}}));
+ for(let t=from;t<to;){
+  const end=Math.min(t+.10,to);
+  for(const sample of samples)orbitPosition(sample.orbit,end,sample.b);
+  let earliest=Infinity, pair=null;
+  for(let i=0;i<samples.length;i++){
+   const a=samples[i];
+   for(let j=i+1;j<samples.length;j++){
+    const b=samples[j];
+    const hit=firstContact(a.a,a.b,b.a,b.b,a.moon.radius+b.moon.radius);
+    if(hit!==null&&hit<earliest){earliest=hit;pair=[a,b];}
+   }
   }
+  if(pair){
+   const [a,b]=pair, at=t+(end-t)*earliest;
+   const positionA=orbitPosition(a.orbit,at,{}), positionB=orbitPosition(b.orbit,at,{});
+   return {a:a.moon,b:b.moon,at,positionA,positionB,
+    ...impactResponse(positionA,positionB,a.moon.radius,b.moon.radius,velocityAt(a.orbit,at),velocityAt(b.orbit,at))};
+  }
+  for(const sample of samples)[sample.a,sample.b]=[sample.b,sample.a];
+  t=end;
  }
  return null;
 }
