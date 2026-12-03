@@ -164,8 +164,13 @@ export function createSpace(scene, resources, mobile, nebulaMap) {
    for(let i=0;i<tailCount;i++){
     const k=j*tailCount+i, fraction=i/(tailCount-1), t=trail-j*.64-fraction*(shower?.66:2.05);
     const streak=(1-fraction)**2.65*Math.min(1,Math.max(0,t)*5);
-    comets.data.position.set([7.1-t*2.63+j*1.2,4.1-t*.94+j*.42+fraction*fraction*.19,-5-t*.25-j*.58],k*3);
-    comets.data.tint.set([.53*streak,.73*streak,streak],k*3);
+    const offset=k*3;
+    comets.data.position[offset]=7.1-t*2.63+j*1.2;
+    comets.data.position[offset+1]=4.1-t*.94+j*.42+fraction*fraction*.19;
+    comets.data.position[offset+2]=-5-t*.25-j*.58;
+    comets.data.tint[offset]=.53*streak;
+    comets.data.tint[offset+1]=.73*streak;
+    comets.data.tint[offset+2]=streak;
     comets.data.size[k]=(shower?.9:1.6)*(1-.66*fraction);
    }
   }
@@ -312,7 +317,9 @@ export function createDebris(scene, resources, moons, mobile, sphere, bloom) {
    for(let i=0;i<count;i++){
     const {vector,speed}=sparks[i];
     scratch.copy(vector).multiplyScalar(age*speed).add(origin).toArray(shock.data.position,i*3);
-    shock.data.tint.set([(color.r+.15)*fade,(color.g+.15)*fade,(color.b+.15)*fade],i*3);
+    shock.data.tint[i*3]=(color.r+.15)*fade;
+    shock.data.tint[i*3+1]=(color.g+.15)*fade;
+    shock.data.tint[i*3+2]=(color.b+.15)*fade;
    }
    for(const name of ["position","tint"])shock.geometry.getAttribute(name).needsUpdate=true;
   }

@@ -91,6 +91,7 @@
  pointer-events:none;
 }
 .dn-moon-link[data-occluded="true"] {opacity:0}
+.dn-moon-link[data-crowded="true"]:not(:focus-visible) .dn-moon-name {visibility:hidden}
 .dn-moon-link:is(:hover,:focus-visible) {
  z-index:100!important;
  opacity:1;
