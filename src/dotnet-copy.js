@@ -12,7 +12,8 @@ export const packages = [
  ["Pulse","pulse","1.0.0","∿","#ca415b"],
  ["Signal","signal","1.0.0","↗","#c49a39"],
  ["Vault","vault","1.0.0","▣","#26a7a0"],
- ["Nexus","nexus","1.0.0","↔","#398fdb"]
+ ["Nexus","nexus","1.0.0","↔","#398fdb"],
+ ["Portal","portal","1.0.0","▱","#38bdf8"]
 ];
 const copy = {
  en: [
@@ -197,13 +198,147 @@ const nexusCopy = {
  "qya": "HTTP maquetti|Minë .NET API: GET, POST, PUT, PATCH ar DELETE. JSON, authentication, timeouts, retries, file transfers, WebSocket, SSE ar GraphQL."
 };
 
+export const ecosystemExtra = {
+ "en": [
+  "File systems and storage|Stream files across local, temporary and memory stores. Preview synchronization, verify backups with SHA-256 and restore data.",
+  "Document generation|Planned modular generation, processing and conversion of documents through one API.",
+  "Messaging and CQRS|Planned type-safe in-process mediator, command and query dispatch, and event bus.",
+  "AI integration|Planned unified API for cloud and local AI models, with capability-aware routing.",
+  "In development",
+  "Roadmap",
+  "Pause animation",
+  "Play animation"
+ ],
+ "uk": [
+  "Файлові системи та сховища|Передавайте файли між локальними, тимчасовими сховищами й пам’яттю. Переглядайте план синхронізації, перевіряйте резервні копії за SHA-256 і відновлюйте дані.",
+  "Генерація документів|Запланована модульна генерація, обробка та конвертація документів через єдиний API.",
+  "Повідомлення та CQRS|Заплановані типобезпечний медіатор, диспетчеризація команд і запитів та шина подій у межах процесу.",
+  "Інтеграція ШІ|Запланований єдиний API для хмарних і локальних моделей ШІ з маршрутизацією за можливостями.",
+  "У розробці",
+  "Майбутні проєкти",
+  "Призупинити анімацію",
+  "Відтворити анімацію"
+ ],
+ "fr": [
+  "Systèmes de fichiers et stockage|Transférez des fichiers entre espaces locaux, temporaires et mémoire. Prévisualisez la synchronisation, vérifiez les sauvegardes par SHA-256 et restaurez les données.",
+  "Génération de documents|Génération, traitement et conversion modulaires de documents prévus via une API unifiée.",
+  "Messagerie et CQRS|Médiateur typé, commandes, requêtes et bus d’événements internes prévus.",
+  "Intégration IA|API unifiée prévue pour les modèles IA locaux et cloud, avec routage selon les capacités.",
+  "En développement",
+  "Feuille de route",
+  "Suspendre l’animation",
+  "Relancer l’animation"
+ ],
+ "de": [
+  "Dateisysteme und Speicher|Übertragen Sie Dateien zwischen lokalen, temporären und Arbeitsspeichern. Planen Sie Synchronisierungen, prüfen Sie Backups per SHA-256 und stellen Sie Daten wieder her.",
+  "Dokumentenerstellung|Geplante modulare Erstellung, Verarbeitung und Konvertierung von Dokumenten über eine API.",
+  "Messaging und CQRS|Geplanter typisierter In-Process-Mediator, Befehls- und Abfrageverarbeitung sowie Event-Bus.",
+  "KI-Integration|Geplante einheitliche API für lokale und Cloud-KI-Modelle mit fähigkeitsbasiertem Routing.",
+  "In Entwicklung",
+  "Roadmap",
+  "Animation anhalten",
+  "Animation starten"
+ ],
+ "es": [
+  "Sistemas de archivos y almacenamiento|Transfiere archivos entre almacenes locales, temporales y en memoria. Previsualiza la sincronización, verifica copias con SHA-256 y restaura datos.",
+  "Generación de documentos|Generación, procesamiento y conversión modular de documentos previstos mediante una API.",
+  "Mensajería y CQRS|Mediador tipado, despacho de comandos y consultas, y bus de eventos internos previstos.",
+  "Integración de IA|API unificada prevista para modelos locales y en la nube, con enrutamiento por capacidades.",
+  "En desarrollo",
+  "Hoja de ruta",
+  "Pausar animación",
+  "Reproducir animación"
+ ],
+ "pt-BR": [
+  "Sistemas de arquivos e armazenamento|Transfira arquivos entre armazenamentos locais, temporários e em memória. Confira a sincronização, verifique backups com SHA-256 e restaure dados.",
+  "Geração de documentos|Geração, processamento e conversão modular de documentos planejados por uma API.",
+  "Mensageria e CQRS|Mediador tipado, despacho de comandos e consultas e barramento de eventos internos planejados.",
+  "Integração de IA|API unificada planejada para modelos locais e na nuvem, com roteamento por capacidades.",
+  "Em desenvolvimento",
+  "Roadmap",
+  "Pausar animação",
+  "Reproduzir animação"
+ ],
+ "zh": [
+  "文件系统与存储|在本地、临时及内存存储之间传输文件。预览同步计划，通过 SHA-256 验证备份并恢复数据。",
+  "文档生成|计划通过统一 API 实现模块化文档生成、处理与转换。",
+  "消息传递与 CQRS|计划提供类型安全的进程内中介器、命令与查询调度及事件总线。",
+  "AI 集成|计划提供面向云端和本地 AI 模型的统一 API，按能力路由。",
+  "开发中",
+  "路线图",
+  "暂停动画",
+  "播放动画"
+ ],
+ "ja": [
+  "ファイルシステムとストレージ|ローカル、一時、メモリ内のストレージ間でファイルを転送。同期計画の確認、SHA-256 によるバックアップ検証、復元に対応。",
+  "文書生成|統一 API によるモジュール式の文書生成、処理、変換を計画しています。",
+  "メッセージングと CQRS|型安全なプロセス内メディエーター、コマンド・クエリ処理、イベントバスを計画しています。",
+  "AI 統合|クラウドとローカルの AI モデルに対応する統一 API と能力ベースのルーティングを計画しています。",
+  "開発中",
+  "ロードマップ",
+  "アニメーションを停止",
+  "アニメーションを再生"
+ ],
+ "ko-KP": [
+  "파일체계와 저장소|국부, 임시 및 메모리 저장소 사이에서 파일을 전송합니다. 동기화계획을 미리 보고 SHA-256으로 보관본을 검증하며 자료를 복구합니다.",
+  "문서 생성|하나의 API를 통한 모듈식 문서 생성, 처리 및 변환을 계획하고 있습니다.",
+  "메쎄지전송과 CQRS|형식안전한 프로쎄스 내부 중개기, 명령과 질의의 전달 및 사건버스를 계획하고 있습니다.",
+  "AI 통합|클라우드 및 국부 AI 모델의 통합 API와 능력에 따른 경로설정을 계획하고 있습니다.",
+  "개발중",
+  "개발계획",
+  "동화상 정지",
+  "동화상 재생"
+ ],
+ "ar": [
+  "أنظمة الملفات والتخزين|انقل الملفات بين التخزين المحلي والمؤقت وفي الذاكرة. عاين المزامنة وتحقق من النسخ الاحتياطية باستخدام SHA-256 واستعد البيانات.",
+  "إنشاء المستندات|إنشاء المستندات ومعالجتها وتحويلها بشكل معياري عبر API موحدة، قيد التخطيط.",
+  "المراسلة وCQRS|وسيط داخل العملية آمن الأنواع، وتوزيع الأوامر والاستعلامات وناقل أحداث، قيد التخطيط.",
+  "تكامل الذكاء الاصطناعي|واجهة موحدة مخططة للنماذج السحابية والمحلية مع توجيه حسب القدرات.",
+  "قيد التطوير",
+  "خارطة الطريق",
+  "إيقاف الحركة مؤقتًا",
+  "تشغيل الحركة"
+ ],
+ "sa": [
+  "सञ्चिकातन्त्रं सञ्चयश्च|स्थानीय-अस्थायी-स्मृतिसञ्चयेषु सञ्चिकाः प्रेषयतु। समन्वयं पूर्वं पश्यतु, SHA-256 द्वारा प्रतिलिपिं परीक्षतु, दत्तांशान् पुनः प्राप्नोतु।",
+  "दस्तावेजनिर्माणम्|एकेन API द्वारा दस्तावेजनिर्माणं परिवर्तनं च नियोजितम्।",
+  "सन्देशाः CQRS च|प्रक्रियान्तर्गतः mediator, आदेशाः प्रश्नाः event bus च नियोजिताः।",
+  "AI समन्वयः|स्थानीय-cloud AI प्रतिमानानाम् एकम् API तथा क्षमतानुसारमार्गः नियोजितः।",
+  "विकासाधीनम्",
+  "विकासयोजना",
+  "चलचित्रं स्थगयतु",
+  "चलचित्रं चालयतु"
+ ],
+ "hv": [
+  "Storage|Local, temporary and memory storage; synchronization previews, SHA-256 backup verification and restore.",
+  "Documents|Planned document generation, processing and conversion.",
+  "Messaging · CQRS|Planned typed in-process mediator and event bus.",
+  "AI|Planned unified model API and capability-aware routing.",
+  "In development",
+  "Roadmap",
+  "Pause animation",
+  "Play animation"
+ ],
+ "qya": [
+  "Storage|Local, temporary and memory storage; synchronization previews, SHA-256 backup verification and restore.",
+  "Documents|Planned document generation, processing and conversion.",
+  "Messaging · CQRS|Planned typed in-process mediator and event bus.",
+  "AI|Planned unified model API and capability-aware routing.",
+  "In development",
+  "Roadmap",
+  "Pause animation",
+  "Play animation"
+ ]
+};
+
 export function dotnetCopy(language) {
  const entries = copy[language] || copy.en;
  const [title,tagline,intro,explore,install,source,home,summary] = entries[0].split("|");
  const extra = {
   Signal: signalCopy[language] || signalCopy.en,
   Vault: vaultCopy[language] || vaultCopy.en,
-  Nexus: nexusCopy[language] || nexusCopy.en
+  Nexus: nexusCopy[language] || nexusCopy.en,
+  Portal: (ecosystemExtra[language] || ecosystemExtra.en)[0]
  };
  if (language === "hv") extra.Lens = "Gīmigon|.NET vēzos gīmigon, public API ūndegon se UML dārys tegon.";
  if (language === "qya") extra.Lens = "Carmangolë|Á cenda .NET cantannar ar latya API. Á carë UML cantannar ar tengwar.";
