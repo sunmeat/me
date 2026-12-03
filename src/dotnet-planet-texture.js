@@ -98,3 +98,18 @@ function atlasTextures(renderer,images,labels) {
  textures[4].colorSpace = SRGBColorSpace;
  return textures;
 }
+
+export async function promoteSurfaceAtlas(renderer,surface,relief,isActive) {
+ // Keep startup and cloud bandwidth unchanged. Only improve the maps used in close-up.
+ if(surface.image.width>=4096||renderer.capabilities.maxTextureSize<4096)return false;
+ if((navigator.deviceMemory??4)<4)return false;
+ const maps=await Promise.all(["surface","relief"].map(name=>imageFor("/dotnet-universe/"+name+"-4k.webp")));
+ if(!isActive())return false;
+ [surface,relief].forEach((texture,index)=>{
+  // Reuse the sampler and release its prior GPU allocation before uploading.
+  texture.dispose();
+  texture.image=maps[index];
+  texture.needsUpdate=true;
+ });
+ return true;
+}
