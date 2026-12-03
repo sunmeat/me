@@ -184,9 +184,9 @@ attribute vec3 aa,ab,ac,acentre;
 varying vec3 vWorld,vNormal,vLocal;
 varying vec2 vUv;
 void main(){
- vec3 p=position.x<.5?aa:position.x<1.5?ab:position.x<2.5?ac:acentre*.42;
+ vec3 p=position.x<.5?aa:position.x<1.5?ab:position.x<2.5?ac:acentre*position.z;
  vLocal=p;
- vUv=vec2(0.);
+ vUv=vec2(position.y,0.);
  vec4 world=modelMatrix*instanceMatrix*vec4(p-acentre,1.);
  vWorld=world.xyz; vNormal=vec3(0.,0.,1.);
  gl_Position=projectionMatrix*viewMatrix*world;
@@ -197,9 +197,9 @@ function wedgeGeometry(resources, mobile) {
  const geometry=resources(new T.InstancedBufferGeometry());
  // Each triangle of a staggered geodesic patch becomes the outer face of a wedge.
  geometry.setAttribute("position",new T.Float32BufferAttribute([
-  0,0,0,1,0,0,2,0,0, 0,0,0,3,0,0,1,0,0, 1,0,0,3,0,0,2,0,0, 2,0,0,3,0,0,0,0,0,
+  0,0,0,1,0,0,2,0,0, 0,1,0,3,1,.33,1,1,0, 1,1,0,3,1,.33,2,1,0, 2,1,0,3,1,.33,0,1,0,
  ],3));
- const random=randomGenerator(24891), columns=mobile?7:10, bands=mobile?3:4;
+ const random=randomGenerator(24891), columns=mobile?8:13, bands=mobile?4:6;
  const rows=Array.from({length:bands+1},(_,row)=>Array.from({length:columns},(_,col)=>{
   const polar=(row+(row===0||row===bands?0:(random()-.5)*.40))*Math.PI/bands;
   const longitude=(col+row*.31+(random()-.5)*.43)*Math.PI*2/columns;
@@ -253,6 +253,13 @@ export function createDebris(scene, resources, moons, mobile, sphere, bloom) {
   shock.data.size[i]=.48+random()*1.47;
   return {vector, speed:.2+random()*2.45};
  });
+ const trailsGeometry=resources(new T.BufferGeometry());
+ const trailPositions=new Float32Array(sparks.length*6), trailColors=new Float32Array(sparks.length*6);
+ for(const [name,array] of [["position",trailPositions],["color",trailColors]]){
+  trailsGeometry.setAttribute(name,new T.BufferAttribute(array,3).setUsage(T.DynamicDrawUsage));
+ }
+ const trails=new T.LineSegments(trailsGeometry,resources(new T.LineBasicMaterial({...additive,vertexColors:true,opacity:.82})));
+ trails.frustumCulled=false;trails.visible=false;scene.add(trails);
  const flashUniforms={tint:{value:new T.Color()},strength:{value:0}};
  const waveMaterial=resources(new T.ShaderMaterial({...additive,vertexShader:flareVertex,fragmentShader:flareFragment,
   side:T.DoubleSide,forceSinglePass:true,uniforms:flashUniforms}));
@@ -273,7 +280,7 @@ export function createDebris(scene, resources, moons, mobile, sphere, bloom) {
    velocity:center.clone().normalize().multiplyScalar(.10+random()*.54)
     .add(new T.Vector3(random()-.5,random()-.5,random()-.5).multiplyScalar(.41)),
    axis:new T.Vector3(random()-.5,random()-.5,random()-.5).normalize(),
-   spin:(random()-.5)*3.2,
+   spin:(random()-.5)*5.8,
    position:new T.Vector3(), flight:new T.Vector3(), absorbed:false,
   }));
   moon.debris={mesh,fragments,origin:new T.Vector3(),pose:new T.Quaternion(),outgoing:new T.Vector3(),elapsed:0};
@@ -369,45 +376,56 @@ export function createDebris(scene, resources, moons, mobile, sphere, bloom) {
 
  function update(time,reduced,quality,pixelRatio){
   const age=time-started, strength=activeImpact?.severity??0;
-  const flash=age<.9?Math.exp(-age*6):0;
+  const flash=age>=0&&age<1.15?Math.exp(-age*5.4):0;
   wave.visible=flash>.008&&!reduced;
   flashGlow.visible=wave.visible&&age<.46;
   if(flashGlow.visible){
    flashGlow.position.copy(origin);
-   flashGlow.scale.setScalar(.24+age*.48+strength*.16);
-   flashGlow.material.uniforms.opacity.value=flash*(.30+strength*1.10);
+   flashGlow.scale.setScalar(.29+age*.85+strength*.28);
+   flashGlow.material.uniforms.opacity.value=flash*(.38+strength*1.22);
   }
   if(wave.visible){
    wave.position.copy(origin);
-   wave.scale.setScalar(.105+age*(.38+strength*.65));
+   wave.scale.setScalar(.13+age*(.65+strength*1.35));
    flashUniforms.strength.value=flash*(.35+strength*.94);
   }
   const shattered=activeImpact?.kind==="fragment";
-  shock.points.visible=age<(shattered?4.3:1.8)&&!reduced;
+  shock.points.visible=age>=0&&age<(shattered?4.3:1.8)&&!reduced;
+  trails.visible=shock.points.visible&&shattered&&age<1.65;
   if(shock.points.visible){
    const count=Math.floor(sparks.length*quality*(shattered?1:.42));
    shock.geometry.setDrawRange(0,count);
+   if(trails.visible)trailsGeometry.setDrawRange(0,count*2);
    shock.material.uniforms.pixelRatio.value=pixelRatio;
    const fade=Math.exp(-age*(shattered?1.4:2.8))*(.38+strength*.62);
    const color=flashUniforms.tint.value;
    for(let i=0;i<count;i++){
     const {vector,speed}=sparks[i];
     // Ejecta spreads mainly across the contact plane and carries the pair's orbital drift.
-    scratch.copy(vector).addScaledVector(normal,-vector.dot(normal)*.72)
-     .multiplyScalar(age*speed*(.21+strength*.48)).add(origin).addScaledVector(drift,age);
+    direction.copy(vector).addScaledVector(normal,-vector.dot(normal)*.77)
+     .multiplyScalar(speed*(.24+strength*.63)).add(drift);
+    scratch.copy(origin).addScaledVector(direction,age);
     scratch.toArray(shock.data.position,i*3);
-    shock.data.tint[i*3]=(color.r+.15)*fade;
-    shock.data.tint[i*3+1]=(color.g+.15)*fade;
-    shock.data.tint[i*3+2]=(color.b+.15)*fade;
+    const cool=Math.min(1,age*.54), heat=fade*(.54+speed*.27);
+    const r=(color.r+.33)*heat, g=(color.g*(1.-cool*.55)+.1)*heat, b=color.b*(1.-cool*.86)*heat;
+    shock.data.tint[i*3]=r;shock.data.tint[i*3+1]=g;shock.data.tint[i*3+2]=b;
+    if(trails.visible){
+     const offset=i*6;
+     scratch.toArray(trailPositions,offset);
+     scratch.addScaledVector(direction,-Math.min(age,.09+speed*.052)).toArray(trailPositions,offset+3);
+     trailColors[offset]=r;trailColors[offset+1]=g;trailColors[offset+2]=b;
+     trailColors[offset+3]=r*.04;trailColors[offset+4]=g*.04;trailColors[offset+5]=b*.04;
+    }
    }
    for(const name of ["position","tint"])shock.geometry.getAttribute(name).needsUpdate=true;
+   if(trails.visible)for(const name of ["position","color"])trailsGeometry.getAttribute(name).needsUpdate=true;
   }
   if(activePair){
    if(age>=(shattered?RECOVERY_TIME:4.1)){
     for(const moon of activePair)settle(moon,time);
     activePair=null;
    }else for(const moon of activePair){
-    moon.impactHeat=(.2+strength*1.5)*Math.exp(-age*3.8);
+    moon.impactHeat=(.14+strength*1.15)*Math.exp(-age*(shattered?.88:3.8));
     if(shattered)updateFragments(moon,age);
     else updateIntact(moon,age);
    }
