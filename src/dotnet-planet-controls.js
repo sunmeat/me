@@ -136,7 +136,9 @@ export function mountPlanetScene(root,canvas,anchors,products) {
   try{
    const {createPlanetRenderer}=await import("./dotnet-planet-renderer.js");
    if(current!==generation||disposed)return;
-   const created=await createPlanetRenderer(canvas,products,mobile);
+   const created=await createPlanetRenderer(canvas,products,mobile,()=>{
+    if(live()&&reduced.matches)paint(0);
+   });
    if(current!==generation||disposed){created.dispose();return;}
    scene=created;scene.resize();sizeLabels();
    if(live())paint(0);

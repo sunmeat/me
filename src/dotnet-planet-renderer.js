@@ -36,13 +36,13 @@ void main(){
 }
 `;
 
-export async function createPlanetRenderer(canvas, products, mobile) {
+export async function createPlanetRenderer(canvas, products, mobile, invalidate) {
  const pool=createResourcePool(), own=pool.own;
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:"high-performance"});
  try {
   const textures=await loadAtlas(renderer,mobile);
   textures.forEach(own);
-  return createScene(renderer,canvas,products,mobile,textures,pool);
+  return createScene(renderer,canvas,products,mobile,textures,pool,invalidate);
  } catch(error) {
   pool.dispose();
   renderer.dispose();
@@ -50,7 +50,7 @@ export async function createPlanetRenderer(canvas, products, mobile) {
  }
 }
 
-function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weatherMap,nebulaMap,atlasMap],pool) {
+function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weatherMap,nebulaMap,atlasMap],pool,invalidate) {
  const {own}=pool;
  renderer.setClearColor(0x000000,0);
  renderer.outputColorSpace=T.SRGBColorSpace;
@@ -367,7 +367,8 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   const close=T.MathUtils.smoothstep(CAMERA_Z-camera.position.length(),.6,5.5);
   if(!detailRequested&&close>.38){
    detailRequested=true;
-   promoteSurfaceAtlas(renderer,surfaceMap,reliefMap,()=>!disposed).catch(()=>{});
+   promoteSurfaceAtlas(renderer,surfaceMap,reliefMap,()=>!disposed)
+    .then(promoted=>{if(promoted)invalidate?.();}).catch(()=>{});
   }
   planet.geometry=close>.34&&quality>.53?detailedTerrain:terrain;
   planet.material.uniforms.surfaceDetail.value=T.MathUtils.lerp(.16,quality,close);
