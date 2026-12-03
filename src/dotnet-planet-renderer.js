@@ -36,7 +36,11 @@ void main(){
 }
 `;
 const sphereFragment=`
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 uniform sampler2D uMap;
 uniform vec3 uColor;
 uniform float uKind;
@@ -47,8 +51,9 @@ varying vec3 vLocal;
 varying vec3 vViewPos;
 varying vec2 vUV;
 float hash(vec3 p){
- p=fract(p*.3183099+vec3(.1,.17,.23));p*=17.0;
- return fract(p.x*p.y*p.z*(p.x+p.y+p.z));
+ p=fract(p*.1031+vec3(.1,.17,.23));
+ p+=dot(p,p.yzx+19.19);
+ return fract((p.x+p.y)*p.z);
 }
 float noise(vec3 p){
  vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
