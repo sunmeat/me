@@ -167,7 +167,7 @@ export function mountPlanetScene(root,canvas,anchors,products) {
    const delta=advancePointerGesture(gesture,x,y);
    if(!delta)return;
    root.dataset.dragging="true";
-   scene.drag(gesture.target,...delta,Math.max(.016,(event.timeStamp-gesture.at)/1000),reduced.matches);
+   scene.drag(gesture.target,...delta,Math.max(.016,(event.timeStamp-gesture.at)/1000),reduced.matches,x,y);
    gesture.at=event.timeStamp;
   }else if(event.pointerType==="mouse"){
    hovered=scene.pick(x,y);

@@ -177,6 +177,16 @@ test("a physical reconstruction completes after fifteen seconds, then starts coo
  assert.ok(COLLISION_COOLDOWN>15);
 });
 
+test("the globe arcball follows pointer directions in screen space",async()=>{
+ const {trackballPoint}=await import("../src/dotnet-planet-model.js");
+ assert.deepEqual(trackballPoint(0,0,{}),{x:0,y:0,z:1});
+ const right=trackballPoint(.3,0,{}), down=trackballPoint(0,-.3,{});
+ assert.ok(right.x>0&&down.y<0);
+ const outside=trackballPoint(2,1,{});
+ assert.ok(Math.abs(Math.hypot(outside.x,outside.y,outside.z)-1)<1e-12);
+ assert.ok(outside.z>0);
+});
+
 test("pointer input distinguishes activation, captured drags, movement threshold, and cancellation",async()=>{
  const {createPointerGesture,advancePointerGesture,isPointerActivation}=await import("../src/dotnet-planet-model.js");
  const gesture=createPointerGesture(9,100,100,"mouse",3);

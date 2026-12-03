@@ -1,5 +1,5 @@
 import * as T from "three";
-import {CAMERA_Z, PLANET_RADIUS, MoonState, ORBITS, SYSTEM_COLLISION_INTERVAL, findOrbitalImpact, orbitPosition} from "./dotnet-planet-model.js";
+import {CAMERA_Z, PLANET_RADIUS, MoonState, ORBITS, SYSTEM_COLLISION_INTERVAL, findOrbitalImpact, orbitPosition, trackballPoint} from "./dotnet-planet-model.js";
 import {loadAtlas} from "./dotnet-planet-texture.js";
 import {atmosphereFragment, auroraFragment, cloudFragment, moonFragment, planetFragment, sphereVertex} from "./dotnet-planet-shaders.js";
 import {createBloom, createDebris, createSpace} from "./dotnet-planet-effects.js";
@@ -85,7 +85,10 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
  const aurora=mesh(sphere,material(auroraFragment,{time:{value:0}},additive),PLANET_RADIUS*1.023,globe);
  planet.renderOrder=1;clouds.renderOrder=2;aurora.renderOrder=3;atmosphere.renderOrder=4;
  const angular=(id,mesh,yaw=0,pitch=0)=>({id,mesh,yaw,pitch,vx:0,vy:0,ramp:1});
- const earth=angular(-1,world,-1.30,-.17);
+ world.rotation.set(-.17,-1.30,0,"YXZ");
+ const earth={ramp:1};
+ const dragFrom=new T.Vector3(),dragTo=new T.Vector3(),rotationAxis=new T.Vector3();
+ const globeVelocity=new T.Vector3(),rotation=new T.Quaternion();
  const moonGlow=mesh(satellite,material(atmosphereFragment,{strength:{value:1.95}},additive),1,scene);
  moonGlow.visible=false;moonGlow.renderOrder=4;
  const moons=products.map((product,id)=>{
@@ -152,20 +155,55 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   }
   accumulated=0;samples=0;
  }
- function drag(target,dx,dy,seconds,reduced) {
-  const body=target===-1?earth:moons[target];
+ function dragGlobe(dx,dy,seconds,reduced,x,y){
+  const rect=canvas.getBoundingClientRect();
+  if(!rect.height)return;
+  projected.set(0,0,0).project(camera);
+  const centerX=rect.left+(1+projected.x)*rect.width/2;
+  const centerY=rect.top+(1-projected.y)*rect.height/2;
+  const radius=rect.height/2*PLANET_RADIUS/
+   (Math.tan(T.MathUtils.degToRad(camera.fov/2))*Math.sqrt(CAMERA_Z**2-PLANET_RADIUS**2));
+  const startX=x===undefined?0:(x-dx-centerX)/radius;
+  const startY=y===undefined?0:(centerY-y+dy)/radius;
+  trackballPoint(startX,startY,dragFrom);
+  trackballPoint(startX+dx/radius,startY-dy/radius,dragTo);
+  rotation.setFromUnitVectors(dragFrom,dragTo);
+  world.quaternion.premultiply(rotation).normalize();
+  rotationAxis.set(rotation.x,rotation.y,rotation.z);
+  const tilt=rotationAxis.length();
+  globeVelocity.copy(rotationAxis).normalize()
+   .multiplyScalar(reduced?0:Math.min(5,2*Math.atan2(tilt,rotation.w)/seconds));
+  earth.ramp=0;
+ }
+ function drag(target,dx,dy,seconds,reduced,x,y) {
+  if(target===-1){dragGlobe(dx,dy,seconds,reduced,x,y);return;}
+  const body=moons[target];
   if(!body)return;
-  const speed=target===-1?.008:.019;
+  const speed=.019;
   body.yaw+=dx*speed;
   body.pitch+=dy*speed;
   body.vx=reduced?0:T.MathUtils.clamp(dx*speed/seconds,-5,5);
   body.vy=reduced?0:T.MathUtils.clamp(dy*speed/seconds,-5,5);
   body.ramp=0;
  }
+ function advanceGlobe(dt,grabbed,reduced){
+  if(reduced)globeVelocity.set(0,0,0);
+  if(grabbed===-1||dt===0)return;
+  const speed=globeVelocity.length();
+  if(speed>.0001){
+   const damping=Math.exp(-dt*5.5);
+   rotationAxis.copy(globeVelocity).multiplyScalar(1/speed);
+   rotation.setFromAxisAngle(rotationAxis,speed*(1-damping)/5.5);
+   world.quaternion.premultiply(rotation).normalize();
+   globeVelocity.multiplyScalar(damping);
+  }
+  earth.ramp=1-(1-earth.ramp)*Math.exp(-dt*.69);
+  worldSpin+=dt*.079*earth.ramp;
+ }
  function advance(body,dt,grabbed,reduced) {
   if(reduced){body.vx=0;body.vy=0;}
   if(body.id!==grabbed){
-   body.yaw+=(body.vx+(body.id<0?0:.22+body.id*.009)*body.ramp)*dt;
+   body.yaw+=(body.vx+(.22+body.id*.009)*body.ramp)*dt;
    body.pitch+=body.vy*dt;
    const damping=Math.exp(-dt*5.5);
    body.vx*=damping;body.vy*=damping;
@@ -204,8 +242,7 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   seenFirstFrame=true;
   const previousTime=time;
   time+=dt;
-  if(!reduced&&grabbed!==-1)worldSpin+=dt*.079*earth.ramp;
-  advance(earth,dt,grabbed,reduced);
+  advanceGlobe(dt,grabbed,reduced);
   globe.rotation.y=worldSpin;
   clouds.rotation.y=time*.013;
   planet.material.uniforms.cloudOffset.value=-clouds.rotation.y/(Math.PI*2);
