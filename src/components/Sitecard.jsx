@@ -24,7 +24,7 @@ const PRISM_COPY = {
     "qya": [".NET Parma","Minë nat. Ilya canta. Latyaine C# tengwi-parma: minë API Prism Binary, JSON, XML, YAML, TOML ar CBOR-n. Hírima NuGet-essë, .NET 8, 9, 10 ar 11-n.","Coirë","Á cenë"],
 };
 
-const catalogCardNames = {"sunmeat-lens":"Lens","sunmeat-signal":"Signal","sunmeat-vault":"Vault"};
+const catalogCardNames = {"sunmeat-nexus":"Nexus","sunmeat-lens":"Lens","sunmeat-signal":"Signal","sunmeat-vault":"Vault"};
 
 function SiteCard({site}) {
     const {language} = useLanguage();

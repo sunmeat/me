@@ -16,6 +16,9 @@ export default function ProductArt({name}){
  case "Pulse":
   art=<>{panel(24,18,312,144,13)}{[42,67,92,117,142].map(y=><path key={y} d={"M39 "+y+"H321"} stroke="currentColor" strokeOpacity=".12"/>)}<path d="M40 93H81L92 83 102 101 116 92H136L148 60 162 126 176 43 188 94H221L233 77 244 104 258 92H320" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/><circle cx="176" cy="43" r="4" fill="#fff"/><circle cx="176" cy="43" r="10" fill="currentColor" fillOpacity=".14"/>{text(77,38,"INFO",10)}{text(277,38,"TRACE",10)}</>;
   break;
+ case "Nexus":
+  art=<>{panel(18,64,83,52)}{text(59,85,"C# client",10)}{text(59,100,".NET",9)}<path d="M101 90H141" stroke={line} strokeWidth="2"/><circle cx="180" cy="90" r="39" fill={fill} stroke="currentColor" strokeWidth="1.7"/><circle cx="180" cy="90" r="28" fill="currentColor" fillOpacity=".09" stroke="currentColor" strokeOpacity=".35"/>{text(180,94,"NEXUS",11)}{["HTTP","WS","SSE","GraphQL"].map((v,i)=>{const y=24+i*44;return <g key={v}><path d={"M219 90C245 90 236 "+y+" 269 "+y} stroke={line} strokeWidth="1.6"/>{panel(269,y-12,73,24,6)}{text(305,y+4,v,9)}</g>})}</>;
+  break;
  case "Morph":
   art=<>{panel(24,31,102,117)}{panel(234,31,102,117)}{[0,1,2].map(i=><g key={i}><rect x="37" y={48+i*29} width={76-i*7} height="14" rx="4" fill="currentColor" fillOpacity=".13" stroke="currentColor" strokeOpacity=".36"/><rect x="247" y={48+i*29} width={76-(2-i)*7} height="14" rx="4" fill="currentColor" fillOpacity=".13" stroke="currentColor" strokeOpacity=".36"/><path d={"M126 "+(55+i*29)+"C181 "+(55+i*29)+" 180 "+(113-i*29)+" 234 "+(113-i*29)} fill="none" stroke={line} strokeWidth="1.8"/></g>)}<circle cx="180" cy="89" r="26" fill={fill} stroke="currentColor"/><path d="M164 84H195l-7-7M196 95H165l7 7" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></>;
   break;

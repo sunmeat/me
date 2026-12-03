@@ -33,7 +33,7 @@ function ProductCard({product,t}){
     <div className="dn-stage-halo" aria-hidden="true"/>
     <div className="dn-stage-art" dir="ltr" aria-hidden="true"><ProductArt name={product.name}/></div>
     <div className="dn-stage-emblem"><Logo product={product}/></div>
-    <span className="dn-edition-version" dir="ltr">v{product.version}</span>
+    <span className="dn-edition-version" dir="ltr">{product.published?"v"+product.version:"GitHub"}</span>
    </div>
    <div className="dn-edition-content">
     <h3 dir="ltr"><span>Sunmeat.</span>{product.name}</h3>
@@ -44,8 +44,8 @@ function ProductCard({product,t}){
        <summary><span className="dn-edition-code-icon" aria-hidden="true">{"</>"}</span><span>C#</span><span className="dn-edition-chevron" aria-hidden="true"/></summary>
        <div className="dn-edition-code-body" dir="ltr"><code>{product.sample}</code><span>{product.features}</span></div>
       </details>
-      <div className="dn-edition-install"><CopyCommand command={"dotnet add package "+id} t={t}/></div>
-      <div className="dn-edition-links"><a className="dn-edition-nuget" href={url} target="_blank" rel="noopener noreferrer"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="5" y="5" width="16" height="16" rx="4"/><circle cx="12" cy="14" r="3"/><circle cx="17" cy="8.5" r="1"/><circle cx="3" cy="3" r="1.5"/></svg>NuGet <span aria-hidden="true">↗</span></a>{product.name!=="Diff"&&<a className="dn-edition-source" href={"https://github.com/sunmeat/"+product.repo} target="_blank" rel="noopener noreferrer" aria-label={t.source} title={t.source}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H7a2 2 0 0 1 0-4h12M5 4v14M9 8h6m-6 4h5"/></svg><span>{t.source}</span></a>}</div>
+      {product.published&&<div className="dn-edition-install"><CopyCommand command={"dotnet add package "+id} t={t}/></div>}
+      <div className="dn-edition-links">{product.published&&<a className="dn-edition-nuget" href={url} target="_blank" rel="noopener noreferrer"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="5" y="5" width="16" height="16" rx="4"/><circle cx="12" cy="14" r="3"/><circle cx="17" cy="8.5" r="1"/><circle cx="3" cy="3" r="1.5"/></svg>NuGet <span aria-hidden="true">↗</span></a>}{product.name!=="Diff"&&<a className="dn-edition-source" href={"https://github.com/sunmeat/"+product.repo} target="_blank" rel="noopener noreferrer" aria-label={t.source} title={t.source}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H7a2 2 0 0 1 0-4h12M5 4v14M9 8h6m-6 4h5"/></svg><span>{t.source}</span></a>}</div>
     </div>
    </div>
  </article>;
@@ -68,7 +68,7 @@ export default function DotnetShowcase(){
        {featuredPackages.map((p,i)=><a className="dn-satellite" key={p.name} href={"#product-"+p.name.toLowerCase()} style={{"--angle":(i*360/featuredPackages.length-90)+"deg","--reverse":(90-i*360/featuredPackages.length)+"deg","--accent":p.color}}><Logo product={p}/><span>{p.name}</span></a>)}
      </div>
    </section>
-   <div className="dn-shell"><div className="dn-metrics" dir="ltr"><div><strong>{featuredPackages.length.toString().padStart(2,"0")}</strong><span>{t.libraryLabel}</span></div><div><strong>{t.items.length}</strong><span>NuGet</span></div><div><strong>8—11</strong><span>.NET</span></div><div><strong>MIT</strong><span>{t.open}</span></div></div>
+   <div className="dn-shell"><div className="dn-metrics" dir="ltr"><div><strong>{featuredPackages.length.toString().padStart(2,"0")}</strong><span>{t.libraryLabel}</span></div><div><strong>{t.items.length-featuredPackages.filter(p=>!p.published).length}</strong><span>NuGet</span></div><div><strong>8—11</strong><span>.NET</span></div><div><strong>MIT</strong><span>{t.open}</span></div></div>
    <section id="packages" className="dn-catalog" aria-label={t.explore}>
      <div className="dn-section-heading"><div><h2>{t.explore}<span>.</span></h2></div><a className="dn-back" href="https://www.nuget.org/profiles/sunmeat" target="_blank" rel="noopener noreferrer">NuGet ↗</a></div>
      <div className="dn-product-grid" lang={t.technicalEnglish?"en":language}>{catalogProducts.map(product=><ProductCard key={product.name} product={product} t={t}/>)}</div>
