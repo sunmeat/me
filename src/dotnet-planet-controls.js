@@ -11,6 +11,8 @@ export function mountPlanetScene(root,canvas,anchors,products) {
  const occupied=[],labels=[];
  let labelMetrics=[];
  const mouse={x:0,y:0};
+ const geography=root.querySelector(".dn-geography");
+ let mapLabels=[];
  const viewButton=root.querySelector(".dn-moon-view");
  const viewName=viewButton.lastElementChild;
  let scroll=0, view=null;
@@ -38,6 +40,12 @@ export function mountPlanetScene(root,canvas,anchors,products) {
   const selected=focused??hovered;
   const positions=scene.draw(seconds,{grabbed:gesture?.target,selected,mouse,scroll,reduced:reduced.matches});
   setView(scene.moonView());
+  scene.geography.forEach((entry,i)=>{
+   const label=mapLabels[i];
+   if(!label)return;
+   if(label.hidden===entry.visible)label.hidden=!entry.visible;
+   if(entry.visible)label.style.transform="translate("+entry.x.toFixed(1)+"px,"+entry.y.toFixed(1)+"px) translate(-50%,-50%)";
+  });
   order.sort((a,b)=>positions[b].z-positions[a].z);
   occupied.length=0;labels.length=0;
   for(const i of order){
@@ -103,8 +111,14 @@ export function mountPlanetScene(root,canvas,anchors,products) {
   const bounds=root.getBoundingClientRect();
   scroll=(innerHeight*.5-bounds.top-bounds.height*.5)/Math.max(1,innerHeight);
  }
+ function alignCanvas(){
+  const left=root.getBoundingClientRect().left;
+  canvas.style.setProperty("--dn-stage-left",-left+"px");
+  canvas.style.setProperty("--dn-stage-width",document.documentElement.clientWidth+"px");
+ }
  function resize(){
   measureScroll();
+  alignCanvas();
   if(!scene)return;
   sizeLabels();
   scene.resize();
@@ -128,6 +142,7 @@ export function mountPlanetScene(root,canvas,anchors,products) {
   root.dataset.webgl="false";
   setView(null);
   resetLinks();
+  geography.replaceChildren();mapLabels=[];
  }
  async function init(){
   if(loading||scene||disposed||failed||contextLost||!visible||document.hidden)return;
@@ -140,7 +155,16 @@ export function mountPlanetScene(root,canvas,anchors,products) {
     if(live()&&reduced.matches)paint(0);
    });
    if(current!==generation||disposed){created.dispose();return;}
-   scene=created;scene.resize();sizeLabels();
+   scene=created;
+   mapLabels=scene.geography.map(({name,kind})=>{
+    const label=document.createElement("span");
+    label.textContent=name;
+    label.dataset.kind=kind;
+    label.hidden=true;
+    return label;
+   });
+   geography.replaceChildren(...mapLabels);
+   alignCanvas();scene.resize();sizeLabels();
    if(live())paint(0);
    root.dataset.webgl="true";
    sync();
@@ -302,13 +326,13 @@ export function mountPlanetScene(root,canvas,anchors,products) {
  const size=typeof ResizeObserver==="function"?new ResizeObserver(resize):null;
  size?.observe(root);
  document.fonts?.ready.then(()=>{if(!disposed&&scene){sizeLabels();if(live()&&reduced.matches)paint(0);}});
- if(!size)on(window,"resize",resize);
+ on(window,"resize",resize);
  if(typeof IntersectionObserver==="function"){
   intersection=new IntersectionObserver(([entry])=>{
    visible=entry.isIntersecting;
    if(!visible){clearPointers();hovered=null;}
    visibility();
-  });
+  },{rootMargin:"160px 0px"});
   intersection.observe(root);
  }else{visible=true;visibility();}
  return ()=>{

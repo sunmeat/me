@@ -163,7 +163,7 @@ def atlas():
     height = clamp((elevation-.075)*clamp(mass*15) - valley*.19)
     height = gaussian_filter(height, .8, mode=("nearest","wrap"))
     # A lossless 12-bit height in R and G keeps the displaced mesh free of terraces.
-    water = np.maximum((~land)*(1-ice),np.maximum(river,lake))
+    water = np.maximum(~land,np.maximum(river,lake))
     for size, w, h in [("4k",WIDTH,HEIGHT),("2k",WIDTH//2,HEIGHT//2)]:
         resized_height = height if size == "4k" else zoom_height(height, w, h)
         height_map = np.minimum(65520, np.uint32(resized_height*65535+8)) & 0xfff0
