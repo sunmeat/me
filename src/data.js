@@ -343,6 +343,16 @@ export const SITES = [
         desc: "Authenticated encryption, password hashing and local secret storage for .NET.",
     },
     {
+        id: "sunmeat-portal",
+        name: "Sunmeat.Portal",
+        url: "https://www.nuget.org/packages/Sunmeat.Portal/",
+        domain: "nuget.org/packages/Sunmeat.Portal",
+        mono: "📁",
+        tag: ".NET Library",
+        status: "live",
+        desc: "Stream files across local, temporary and memory stores. Preview synchronization, verify backups with SHA-256 and restore data.",
+    },
+    {
         id: "tykho-poruch",
         name: "Тихо поруч",
         url: "https://tyho.vercel.app/",
