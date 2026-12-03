@@ -11,6 +11,17 @@ export function mountPlanetScene(root,canvas,anchors,products) {
  const occupied=[],labels=[];
  let labelMetrics=[];
  const mouse={x:0,y:0};
+ const viewButton=root.querySelector(".dn-moon-view");
+ const viewName=viewButton.lastElementChild;
+ let scroll=0, view=null;
+ const setView=id=>{
+  if(view===id)return;
+  const restoreFocus=document.activeElement===viewButton&&id===null;
+  view=id;
+  viewButton.hidden=id===null;
+  if(id!==null)viewName.textContent="Sunmeat."+products[id].name;
+  if(restoreFocus)canvas.focus({preventScroll:true});
+ };
  let scene=null, intersection=null, frame=0, last=null, generation=0;
  let visible=false,disposed=false,loading=false,contextLost=false,failed=false;
  let gesture=null,hovered=null,focused=null;
@@ -25,7 +36,8 @@ export function mountPlanetScene(root,canvas,anchors,products) {
  function paint(seconds){
   if(!scene)return;
   const selected=focused??hovered;
-  const positions=scene.draw(seconds,{grabbed:gesture?.target,selected,mouse,reduced:reduced.matches});
+  const positions=scene.draw(seconds,{grabbed:gesture?.target,selected,mouse,scroll,reduced:reduced.matches});
+  setView(scene.moonView());
   order.sort((a,b)=>positions[b].z-positions[a].z);
   occupied.length=0;labels.length=0;
   for(const i of order){
@@ -87,7 +99,12 @@ export function mountPlanetScene(root,canvas,anchors,products) {
    return rect?{w:(rect.width+3)*100/width,h:rect.height*100/width,x:0,y:0}:null;
   });
  }
+ function measureScroll(){
+  const bounds=root.getBoundingClientRect();
+  scroll=(innerHeight*.5-bounds.top-bounds.height*.5)/Math.max(1,innerHeight);
+ }
  function resize(){
+  measureScroll();
   if(!scene)return;
   sizeLabels();
   scene.resize();
@@ -109,6 +126,7 @@ export function mountPlanetScene(root,canvas,anchors,products) {
   suspend();
   scene?.dispose();scene=null;loading=false;
   root.dataset.webgl="false";
+  setView(null);
   resetLinks();
  }
  async function init(){
@@ -146,8 +164,13 @@ export function mountPlanetScene(root,canvas,anchors,products) {
   clearGesture();
   for(const id of ids)if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);
  }
- function changeZoom(amount,reset=false){
-  if(!Number.isFinite(amount)||!scene?.zoom(amount,reset))return false;
+ function toggleView(id){
+  if(!scene)return;
+  setView(scene.toggleMoonView(id));
+  if(reduced.matches&&live())paint(0);
+ }
+ function changeZoom(amount,reset=false,point){
+  if(!Number.isFinite(amount)||!scene?.zoom(amount,reset,point))return false;
   if(reduced.matches&&live())paint(0);
   return true;
  }
@@ -181,11 +204,19 @@ export function mountPlanetScene(root,canvas,anchors,products) {
   if(!scene)return;
   const {clientX:x,clientY:y}=event;
   if(touches.has(event.pointerId)){
+   const [,previousY]=touches.get(event.pointerId);
    const before=touchDistance();
    touches.set(event.pointerId,[x,y]);
    if(pinching){
     const after=touchDistance();
-    if(before>4&&after>4)changeZoom(Math.log(before/after));
+    if(before>4&&after>4){
+     const [a,b]=touches.values();
+     changeZoom(Math.log(before/after),false,{x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,at:event.timeStamp});
+    }
+    return;
+   }
+   if(!gesture){
+    window.scrollBy({top:previousY-y,behavior:"instant"});
     return;
    }
   }
@@ -217,7 +248,7 @@ export function mountPlanetScene(root,canvas,anchors,products) {
   const index=gesture.target;
   const activate=index>=0&&isPointerActivation(gesture,cancelled,hit);
   clearGesture();
-  if(activate)anchors[index]?.click();
+  if(activate)toggleView(index);
   if(reduced.matches)paint(0);
  }
  on(canvas,"pointerup",event=>endPointer(event,false));
@@ -225,11 +256,14 @@ export function mountPlanetScene(root,canvas,anchors,products) {
  on(canvas,"lostpointercapture",event=>endPointer(event,true));
  on(canvas,"wheel",event=>{
   if(!scene||gesture||pinching||!event.cancelable||Math.abs(event.deltaX)>Math.abs(event.deltaY))return;
-  if(document.activeElement!==canvas&&scene.pick(event.clientX,event.clientY)!==-1)return;
-  if(changeZoom(wheelZoomAmount(event.deltaY,event.deltaMode,canvas.clientHeight)))event.preventDefault();
+  if(document.activeElement!==canvas&&view===null&&scene.pick(event.clientX,event.clientY)===null)return;
+  if(changeZoom(wheelZoomAmount(event.deltaY,event.deltaMode,canvas.clientHeight),false,
+   {x:event.clientX,y:event.clientY,at:event.timeStamp}))event.preventDefault();
  },{passive:false});
- root.querySelectorAll("[data-orbit-zoom]").forEach(button=>{
-  on(button,"click",()=>changeZoom(Number(button.dataset.orbitZoom),button.dataset.orbitZoom==="0"));
+ on(viewButton,"click",()=>toggleView(view));
+ on(window,"scroll",measureScroll,{passive:true});
+ on(root,"keydown",event=>{
+  if(event.key==="Escape"&&view!==null){event.preventDefault();toggleView(view);}
  });
  on(canvas,"pointerleave",()=>{
   if(gesture)return;
@@ -254,7 +288,14 @@ export function mountPlanetScene(root,canvas,anchors,products) {
   if(!anchor)return;
   on(anchor,"focus",()=>{focused=i;if(live()&&reduced.matches)paint(0);});
   on(anchor,"blur",()=>{focused=null;if(live()&&reduced.matches)paint(0);});
-  on(anchor,"keydown",event=>rotateWithKey(event,i));
+  on(anchor,"keydown",event=>{
+   if(event.key===" "&&scene){
+    event.preventDefault();
+    if(!event.repeat)toggleView(i);
+    return;
+   }
+   rotateWithKey(event,i);
+  });
  });
  const size=typeof ResizeObserver==="function"?new ResizeObserver(resize):null;
  size?.observe(root);

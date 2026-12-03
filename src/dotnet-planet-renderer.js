@@ -1,7 +1,7 @@
 import * as T from "three";
-import {CAMERA_Z, PLANET_RADIUS, MoonState, ORBITS, SYSTEM_COLLISION_INTERVAL, findOrbitalImpact, orbitPosition, trackballPoint, zoomDistance} from "./dotnet-planet-model.js";
+import {CAMERA_Z, PLANET_RADIUS, MoonState, ORBITS, findOrbitalImpact, orbitPosition, trackballPoint, zoomDistance} from "./dotnet-planet-model.js";
 import {loadAtlas,promoteSurfaceAtlas} from "./dotnet-planet-texture.js";
-import {atmosphereFragment, auroraFragment, cloudFragment, moonFragment, planetFragment, sphereVertex} from "./dotnet-planet-shaders.js";
+import {atmosphereFragment, auroraFragment, cloudFragment, moonFragment, planetFragment, shellVertex, sphereVertex, terrainVertex} from "./dotnet-planet-shaders.js";
 import {createBloom, createDebris, createSpace} from "./dotnet-planet-effects.js";
 
 export function createResourcePool() {
@@ -19,6 +19,7 @@ export function createOrbitalRig(){
  return {world,orbiters};
 }
 
+const stormCenters=[[.48,.29],[.16,.59],[.93,.32],[.58,.67],[.73,.63]];
 const beamVertex=`
 varying float fraction;
 attribute float progress;
@@ -56,9 +57,19 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
  renderer.toneMapping=T.ACESFilmicToneMapping;
  renderer.toneMappingExposure=1.17;
  const scene=new T.Scene();
- const camera=new T.PerspectiveCamera(49,1,.2,90);
+ const overviewFov=49;
+ const camera=new T.PerspectiveCamera(overviewFov,1,.045,112);
  camera.position.z=CAMERA_Z;
- let targetDistance=CAMERA_Z;
+ let targetDistance=CAMERA_Z, overviewDistance=CAMERA_Z, viewFov=74, targetViewFov=74;
+ let tracked=null, travel=1, departureRadius=CAMERA_Z, departureFov=overviewFov;
+ const departure=new T.Quaternion(), arrival=new T.Quaternion();
+ const overviewAim=new T.Quaternion(), overviewOrientation=new T.Quaternion();
+ let lastZoomPoint=null;
+ const polar=new T.Vector3();
+ const cameraAim=new T.Matrix4(), systemCenter=new T.Vector3();
+ const screenRight=new T.Vector3(), worldUp=new T.Vector3(), towardCamera=new T.Vector3();
+ const orbitalUp=new T.Vector3();
+ const toScreen=new T.Quaternion(), worldRotation=new T.Quaternion();
  camera.updateMatrixWorld();
  const sun=new T.Vector3(-.68,.50,.54).normalize();
  const ambient=new T.HemisphereLight(0x9bb5dd,0x271d38,.9);
@@ -66,6 +77,8 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
  sunlight.position.copy(sun);
  scene.add(ambient,sunlight);
  const sphere=own(new T.SphereGeometry(1,mobile?80:128,mobile?56:80));
+ const terrain=own(new T.SphereGeometry(1,mobile?120:160,mobile?80:96));
+ const detailedTerrain=own(new T.SphereGeometry(1,mobile?164:256,mobile?104:160));
  const satellite=own(new T.SphereGeometry(1,mobile?34:56,mobile?24:36));
  const distant=own(new T.SphereGeometry(1,20,14));
  const additive={transparent:true,depthWrite:false,blending:T.AdditiveBlending};
@@ -83,15 +96,15 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
  const axis=new T.Group();
  axis.rotation.z=-.24;
  scene.add(world);world.add(axis);axis.add(globe);
- const planet=mesh(sphere,material(planetFragment,{
+ const planet=mesh(terrain,material(planetFragment,{
   surfaceMap:{value:surfaceMap},reliefMap:{value:reliefMap},weatherMap:{value:weatherMap},atlasMap:{value:atlasMap},
-  cloudOffset:{value:0},labelStrength:{value:1},surfaceDetail:{value:0},
- }),PLANET_RADIUS,globe);
+  cloudOffset:{value:0},labelStrength:{value:.8},surfaceDetail:{value:0},
+ },{vertexShader:terrainVertex}),PLANET_RADIUS,globe);
  const clouds=mesh(sphere,material(cloudFragment,{
-  weatherMap:{value:weatherMap},time:{value:0},density:{value:1},lightning:{value:0},storm:{value:new T.Vector2(.52,.7)},surfaceDetail:{value:0},
- },{transparent:true,depthWrite:false}),PLANET_RADIUS*1.013,globe);
- const atmosphere=mesh(sphere,material(atmosphereFragment,{strength:{value:1.74}},additive),PLANET_RADIUS*1.044,axis);
- const aurora=mesh(sphere,material(auroraFragment,{time:{value:0}},additive),PLANET_RADIUS*1.023,globe);
+  weatherMap:{value:weatherMap},density:{value:1},lightning:{value:0},storm:{value:new T.Vector2(.52,.7)},surfaceDetail:{value:0},cloudSteps:{value:7},
+ },{vertexShader:shellVertex,transparent:true,depthWrite:false}),PLANET_RADIUS*1.047,globe);
+ const atmosphere=mesh(sphere,material(atmosphereFragment,{strength:{value:1.35}},additive),PLANET_RADIUS*1.063,axis);
+ const aurora=mesh(sphere,material(auroraFragment,{time:{value:0}},{...additive,vertexShader:shellVertex}),PLANET_RADIUS*1.113,axis);
  planet.renderOrder=1;clouds.renderOrder=2;aurora.renderOrder=3;atmosphere.renderOrder=4;
  const angular=(id,mesh,yaw=0,pitch=0)=>({id,mesh,yaw,pitch,vx:0,vy:0,ramp:1});
  world.rotation.set(-.17,-1.30,0,"YXZ");
@@ -111,8 +124,8 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   object.userData.bodyId=id;
   return {...angular(id,object,id*.68,(id%4-1.5)*.17),color,radius,state:MoonState.ORBITING,cooldown:0};
  });
- planet.userData.bodyId=-1;
- const bodies=[planet,...moons.map(moon=>moon.mesh)];
+ const bodies=moons.map(moon=>moon.mesh);
+ const globeBounds=new T.Sphere(systemCenter,PLANET_RADIUS*1.012), globeHit=new T.Vector3();
  const beamGeo=own(new T.BufferGeometry());
  const beamPosition=new T.BufferAttribute(new Float32Array(51),3).setUsage(T.DynamicDrawUsage);
  beamGeo.setAttribute("position",beamPosition);
@@ -135,7 +148,7 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
  const rayDirection=new T.Vector3(), moonCenter=new T.Vector3();
  const layout=moons.map(()=>({x:0,y:0,w:0,z:0,visible:false,intact:true}));
  const motion=new T.Vector2();
- let time=0,worldSpin=0,lastImpact=-14,quality=1,pixelRatio=1;
+ let time=0,worldSpin=0,quality=1,pixelRatio=1;
  let accumulated=0,samples=0,qualityWindow=0,seenFirstFrame=false,reducedLast=false,disposed=false;
  let framebufferSide=0, detailRequested=false;
  function resize() {
@@ -173,17 +186,19 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   const centerX=rect.left+(1+projected.x)*rect.width/2;
   const centerY=rect.top+(1-projected.y)*rect.height/2;
   const radius=rect.height/2*PLANET_RADIUS/
-   (Math.tan(T.MathUtils.degToRad(camera.fov/2))*Math.sqrt(camera.position.z**2-PLANET_RADIUS**2));
+   (Math.tan(T.MathUtils.degToRad(camera.fov/2))*Math.sqrt(camera.position.lengthSq()-PLANET_RADIUS**2));
   const startX=x===undefined?0:(x-dx-centerX)/radius;
   const startY=y===undefined?0:(centerY-y+dy)/radius;
   trackballPoint(startX,startY,dragFrom);
   trackballPoint(startX+dx/radius,startY-dy/radius,dragTo);
   rotation.setFromUnitVectors(dragFrom,dragTo);
-  world.quaternion.premultiply(rotation).normalize();
-  rotationAxis.set(rotation.x,rotation.y,rotation.z);
+  toScreen.copy(camera.quaternion).invert();
+  worldRotation.copy(camera.quaternion).multiply(rotation).multiply(toScreen);
+  world.quaternion.premultiply(worldRotation).normalize();
+  rotationAxis.set(worldRotation.x,worldRotation.y,worldRotation.z);
   const tilt=rotationAxis.length();
   globeVelocity.copy(rotationAxis).normalize()
-   .multiplyScalar(reduced?0:Math.min(5,2*Math.atan2(tilt,rotation.w)/seconds));
+   .multiplyScalar(reduced?0:Math.min(5,2*Math.atan2(tilt,worldRotation.w)/seconds));
   earth.ramp=0;
  }
  function drag(target,dx,dy,seconds,reduced,x,y) {
@@ -222,14 +237,19 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   }
   body.mesh.rotation.set(body.pitch,body.yaw,0,"YXZ");
  }
+ function pointRay(clientX,clientY,rect){
+  cursor.set((clientX-rect.left)*2/rect.width-1,1-(clientY-rect.top)*2/rect.height);
+  raycaster.setFromCamera(cursor,camera);
+ }
  function pick(clientX,clientY) {
   const rect=canvas.getBoundingClientRect();
   if(!rect.width||!rect.height)return null;
-  cursor.set((clientX-rect.left)*2/rect.width-1,1-(clientY-rect.top)*2/rect.height);
-  raycaster.setFromCamera(cursor,camera);
+  pointRay(clientX,clientY,rect);
   intersect.length=0;
   raycaster.intersectObjects(bodies,false,intersect);
   const hit=intersect.find(({object})=>object.visible);
+  if(raycaster.ray.intersectSphere(globeBounds,globeHit)
+   &&(!hit||globeHit.distanceToSquared(camera.position)<hit.distance**2))return -1;
   if(hit)return hit.object.userData.bodyId;
   if(!mobile)return null;
   // Give small moons a little touch slop without overriding an actual globe hit.
@@ -247,36 +267,85 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   const t=-camera.position.dot(rayDirection)/rayDirection.lengthSq();
   return t>0&&t<1&&direction.copy(camera.position).addScaledVector(rayDirection,t).lengthSq()<PLANET_RADIUS**2;
  }
- function zoom(amount,reset=false){
+ function aimZoom(point){
+  const rect=canvas.getBoundingClientRect();
+  if(!rect.width||!rect.height)return;
+  const x=point?.x??rect.left+rect.width*.61;
+  const y=point?.y??rect.top+rect.height*.47;
+  const at=point?.at??performance.now();
+  const last=lastZoomPoint;
+  lastZoomPoint={x,y,at};
+  if(last&&at-last.at<380&&Math.hypot(x-last.x,y-last.y)<14)return;
+  pointRay(x,y,rect);
+  if(!raycaster.ray.intersectSphere(globeBounds,globeHit))return;
+  worldUp.set(0,1,0).applyQuaternion(camera.quaternion);
+  cameraAim.lookAt(globeHit,systemCenter,worldUp);
+  overviewAim.setFromRotationMatrix(cameraAim);
+ }
+ function zoom(amount,reset=false,point){
+  if(tracked!==null){
+   const next=reset?74:T.MathUtils.clamp(targetViewFov*Math.exp(amount),28,84);
+   if(next===targetViewFov)return false;
+   targetViewFov=next;
+   return true;
+  }
   const next=reset?CAMERA_Z:zoomDistance(targetDistance,amount);
-  if(Math.abs(next-targetDistance)<.0001)return false;
+  if(next===targetDistance)return false;
+  if(reset)lastZoomPoint=null;
+  if(next<targetDistance)aimZoom(point);
   targetDistance=next;
   return true;
  }
- function draw(seconds,{grabbed,selected,mouse,reduced}) {
+ function toggleMoonView(id){
+  if(id!==tracked&&!moons[id]?.mesh.visible)return tracked;
+  tracked=id===tracked?null:id;
+  if(tracked!==null){
+   viewFov=targetViewFov=74;
+   const {tilt,node}=ORBITS[tracked];
+   orbitalUp.set(Math.sin(node)*Math.sin(tilt),-Math.cos(node)*Math.sin(tilt),Math.cos(tilt));
+   worldUp.copy(orbitalUp).applyQuaternion(orbiters.quaternion).applyQuaternion(world.quaternion);
+   if(worldUp.dot(screenRight.set(0,1,0).applyQuaternion(camera.quaternion))<0)orbitalUp.negate();
+  }else{targetDistance=CAMERA_Z;lastZoomPoint=null;}
+  departure.copy(camera.quaternion);
+  departureRadius=camera.position.length();
+  departureFov=camera.fov;
+  travel=0;
+  return tracked;
+ }
+ function positionCamera(dt,reduced){
+  travel=reduced?1:Math.min(1,travel+dt/1.55);
+  const t=travel*travel*(3-2*travel);
+  const moon=moons[tracked];
+  let radius=overviewDistance, fov=overviewFov;
+  const zoom=T.MathUtils.smoothstep(CAMERA_Z-overviewDistance,0,4.2);
+  arrival.identity().slerp(overviewAim,zoom);
+  overviewOrientation.slerp(arrival,reduced?1:1-Math.exp(-dt*6.8));
+  arrival.copy(overviewOrientation);
+  if(moon){
+   polar.copy(moon.mesh.position).applyQuaternion(orbiters.quaternion).applyQuaternion(world.quaternion);
+   radius=Math.max(2.64,polar.length()-moon.radius-.025);
+   viewFov=reduced?targetViewFov:T.MathUtils.lerp(viewFov,targetViewFov,1-Math.exp(-dt*13));
+   fov=viewFov;
+   polar.normalize();
+   worldUp.copy(orbitalUp).applyQuaternion(orbiters.quaternion).applyQuaternion(world.quaternion);
+   cameraAim.lookAt(polar,systemCenter,worldUp);
+   arrival.setFromRotationMatrix(cameraAim);
+  }
+  camera.quaternion.copy(departure).slerp(arrival,t);
+  camera.position.set(0,0,T.MathUtils.lerp(departureRadius,radius,t)).applyQuaternion(camera.quaternion);
+  const nextFov=T.MathUtils.lerp(departureFov,fov,t);
+  if(nextFov!==camera.fov){camera.fov=nextFov;camera.updateProjectionMatrix();}
+  camera.updateMatrixWorld();
+ }
+ function draw(seconds,{grabbed,selected,mouse,scroll,reduced}) {
   const dt=reduced?0:Math.min(seconds,1);
   if(seenFirstFrame&&!reduced)adapt(seconds);
   seenFirstFrame=true;
   const previousTime=time;
   time+=dt;
-  camera.position.z=reduced?targetDistance:T.MathUtils.lerp(camera.position.z,targetDistance,1-Math.exp(-dt*13));
-  const close=T.MathUtils.smoothstep(CAMERA_Z-camera.position.z,.6,4.8);
-  if(!detailRequested&&close>.38&&quality>=.68){
-   detailRequested=true;
-   promoteSurfaceAtlas(renderer,surfaceMap,reliefMap,()=>!disposed).catch(()=>{});
-  }
-  planet.material.uniforms.surfaceDetail.value=T.MathUtils.lerp(.16,quality,close);
+  overviewDistance=reduced?targetDistance:T.MathUtils.lerp(overviewDistance,targetDistance,1-Math.exp(-dt*13));
   advanceGlobe(dt,grabbed,reduced);
   globe.rotation.y=worldSpin;
-  clouds.rotation.y=time*.013;
-  planet.material.uniforms.cloudOffset.value=-clouds.rotation.y/(Math.PI*2);
-  const weather=clouds.material.uniforms;
-  weather.surfaceDetail.value=planet.material.uniforms.surfaceDetail.value;
-  weather.density.value=.91+Math.sin(time*.091)*.10;
-  const stormAge=(time+11)%58, stormIndex=Math.floor((time+11)/58)%3;
-  weather.storm.value.set([.48,.17,.73][stormIndex],1-[.29,.59,.63][stormIndex]);
-  weather.lightning.value=reduced||stormAge>1.2?0:Math.sin(Math.min(.24,stormAge)*Math.PI/.24)**2*Math.exp(-stormAge*3.15);
-  aurora.material.uniforms.time.value=time;
   for(const moon of moons){
    orbitPosition(ORBITS[moon.id],time,moon.mesh.position);
    const uniforms=moon.mesh.material.uniforms;
@@ -284,27 +353,49 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
    const aim=moon.id===selected||moon.id===grabbed?1:0;
    moon.highlight=reduced?aim:T.MathUtils.lerp(moon.highlight??0,aim,1-Math.exp(-dt*12));
    advance(moon,dt,grabbed,reduced);
-   moonCenter.copy(moon.mesh.position).applyQuaternion(orbiters.quaternion).applyQuaternion(world.quaternion);
-   moon.mesh.geometry=quality<.68||moonCenter.z<-.8?distant:satellite;
   }
   if(reduced&&!reducedLast)debris.finish(time);
   reducedLast=reduced;
-  if(!reduced&&time-lastImpact>SYSTEM_COLLISION_INTERVAL){
-   const impact=findOrbitalImpact(moons,Math.max(previousTime,lastImpact+SYSTEM_COLLISION_INTERVAL),time,moons[grabbed]);
-   if(impact){debris.impact(impact);lastImpact=impact.at;}
+  if(!reduced){
+   // Active events only remove their own bodies from orbital contact detection.
+   let impact;
+   while((impact=findOrbitalImpact(moons,previousTime,time)))debris.impact(impact);
+   debris.update(time,quality,pixelRatio);
   }
-  const impulse=debris.update(time,reduced,quality,pixelRatio);
+  if(tracked!==null&&!moons[tracked].mesh.visible)toggleMoonView(tracked);
+  positionCamera(dt,reduced);
+  const close=T.MathUtils.smoothstep(CAMERA_Z-camera.position.length(),.6,5.5);
+  if(!detailRequested&&close>.38){
+   detailRequested=true;
+   promoteSurfaceAtlas(renderer,surfaceMap,reliefMap,()=>!disposed).catch(()=>{});
+  }
+  planet.geometry=close>.34&&quality>.53?detailedTerrain:terrain;
+  planet.material.uniforms.surfaceDetail.value=T.MathUtils.lerp(.16,quality,close);
+  planet.material.uniforms.labelStrength.value=T.MathUtils.lerp(.78,.06,close);
+  clouds.rotation.y=time*.021;
+  planet.material.uniforms.cloudOffset.value=-clouds.rotation.y/(Math.PI*2);
+  const weather=clouds.material.uniforms;
+  weather.surfaceDetail.value=planet.material.uniforms.surfaceDetail.value;
+  weather.cloudSteps.value=quality>.70?7:quality>.52?6:4;
+  weather.density.value=.98+Math.sin(time*.071)*.08;
+  const phase=Math.max(0,time-3.4), stormAge=phase%7.9, stormIndex=Math.floor(phase/7.9)%5;
+  const [longitude,latitude]=stormCenters[stormIndex];
+  weather.storm.value.set(longitude,1-latitude);
+  // Separate return strokes and lingering illumination in the surrounding cloud.
+  const pulse=(start,width)=>Math.exp(-Math.pow((stormAge-start)/width,2));
+  weather.lightning.value=reduced||time<3.4?0:pulse(.12,.043)*1.23+pulse(.27,.065)*.82+pulse(.49,.125)*.51;
+  aurora.material.uniforms.time.value=time;
   for(const moon of moons){
    moon.mesh.material.uniforms.energy.value=moon.highlight+(moon.impactHeat??0);
+   moonCenter.copy(moon.mesh.position).applyQuaternion(orbiters.quaternion).applyQuaternion(world.quaternion);
+   moon.mesh.geometry=quality<.68||moonCenter.distanceTo(camera.position)>8.5?distant:satellite;
    if(!moon.bloom)continue;
    moon.bloom.visible=moon.mesh.visible;
    moon.bloom.position.copy(moon.mesh.position);
    moon.bloom.scale.setScalar(moon.mesh.scale.x*2.15);
    moon.bloom.material.uniforms.opacity.value=.21+moon.highlight*.22;
   }
-  camera.position.x=impulse;
-  camera.position.y=impulse*.5;
-  camera.updateMatrixWorld();
+
   const focused=moons[grabbed]??moons[selected];
   moonGlow.visible=beam.visible=!!focused?.mesh.visible;
   if(focused?.mesh.visible){
@@ -321,18 +412,19 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
    beamPosition.needsUpdate=true;
   }
   motion.set(mouse.x,mouse.y);
-  space.update(time,motion,reduced,quality);
+  space.update(time,motion,scroll,reduced,quality,camera);
   renderer.render(scene,camera);
+  screenRight.set(1,0,0).applyQuaternion(camera.quaternion);
   for(const moon of moons){
    const center=moonCenter.setFromMatrixPosition(moon.mesh.matrixWorld);
    projected.copy(center).project(camera);
-   projectedEdge.copy(center);projectedEdge.x+=moon.mesh.scale.x;projectedEdge.project(camera);
+   projectedEdge.copy(center).addScaledVector(screenRight,moon.mesh.scale.x).project(camera);
    const p=layout[moon.id];
    p.x=(1+projected.x)*50; p.y=(1-projected.y)*50;
    p.w=Math.abs(projected.x-projectedEdge.x)*100;
-   p.z=center.z;
+   p.z=CAMERA_Z+towardCamera.copy(center).applyMatrix4(camera.matrixWorldInverse).z;
    p.intact=moon.mesh.visible;
-   p.visible=p.intact&&center.z<camera.position.z-.24&&p.x>3&&p.x<97&&p.y>3&&p.y<94&&!isBehindGlobe(center);
+   p.visible=p.intact&&moon.id!==tracked&&projected.z>=-1&&projected.z<=1&&p.x>3&&p.x<97&&p.y>3&&p.y<94&&!isBehindGlobe(center);
   }
   return layout;
  }
@@ -344,5 +436,5 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   pool.dispose();
   renderer.dispose();
  }
- return {draw,pick,drag,zoom,resize,dispose};
+ return {draw,pick,drag,zoom,resize,dispose,toggleMoonView,moonView:()=>tracked};
 }

@@ -26,6 +26,48 @@ void main(){
 }
 `;
 
+
+export const reliefAmplitude = .072;
+const decodeHeight = `
+float heightAt(vec2 uv){return dot(texture2D(reliefMap,uv).rg,vec2(.99610895,.00389105));}
+`;
+
+export const terrainVertex = `
+uniform sampler2D reliefMap;
+${decodeHeight}
+varying vec3 vWorld,vNormal,vLocal;
+varying vec2 vUv;
+void main(){
+ vUv=uv;
+ vLocal=position;
+ vec4 world=modelMatrix*vec4(position*(1.+${reliefAmplitude}*heightAt(uv)),1.);
+ vWorld=world.xyz;
+ vNormal=normalize(mat3(modelMatrix)*normal);
+ gl_Position=projectionMatrix*viewMatrix*world;
+}
+`;
+
+export const shellVertex = sphereVertex.replace("void main(){", `
+varying vec3 localEye;
+void main(){
+ vec3 scale2=vec3(dot(modelMatrix[0].xyz,modelMatrix[0].xyz),
+  dot(modelMatrix[1].xyz,modelMatrix[1].xyz),dot(modelMatrix[2].xyz,modelMatrix[2].xyz));
+ localEye=transpose(mat3(modelMatrix))*(cameraPosition-modelMatrix[3].xyz)/scale2;
+`);
+
+const shellRay = `
+varying vec3 localEye;
+vec2 shellRay(vec3 p,vec3 ray,float bottom){
+ float b=dot(p,ray);
+ float disc=b*b-1.+bottom*bottom;
+ return vec2(disc>0.?-b-sqrt(disc):-2.*b, max(0.,-b));
+}
+vec2 sphereUv(vec3 p){
+ vec3 n=normalize(p);
+ return vec2(fract(atan(n.z,-n.x)/6.2831853+1.),1.-acos(clamp(n.y,-1.,1.))/3.14159265);
+}
+`;
+
 const worldLight = `
 uniform vec3 sun;
 varying vec3 vWorld,vNormal,vLocal;
@@ -43,50 +85,43 @@ float terrainHeight(vec3 p){
  return (1.-abs(2.*noise3(p*91.+vec3(warp*.82))-1.))*.66+
   (1.-abs(2.*noise3(p*174.-vec3(12.))-1.))*.34;
 }
+${decodeHeight}
 void main(){
- vec3 n=normalize(vNormal),eye=viewDir();
+ vec3 n=normalize(vNormal),eye=viewDir(),local=normalize(vLocal);
  vec3 rel=texture2D(reliefMap,vUv).rgb;
- vec3 tangent=normalize(vec3(vLocal.z+.00002,0.,-vLocal.x));
- // Derivatives give a stable tangent basis even when the globe is dragged.
- vec3 q0=dFdx(vWorld), q1=dFdy(vWorld);
- vec2 st0=dFdx(vUv), st1=dFdy(vUv);
- vec3 right=normalize(q0*st1.y-q1*st0.y+.000001*tangent);
- vec3 up=normalize(-q0*st1.x+q1*st0.x+.000001*n);
- vec2 slope=(rel.rg-.5)*2.;
  vec3 pigment=texture2D(surfaceMap,vUv).rgb;
- float ocean=smoothstep(.015,.12,pigment.b-pigment.r);
- vec3 local=normalize(vLocal);
+ float water=rel.b;
  float footprint=length(fwidth(local));
- float detail=surfaceDetail*(1.-smoothstep(.009,.030,footprint));
+ float detail=surfaceDetail*(1.-smoothstep(.009,.035,footprint));
+ float height=heightAt(vUv)*${reliefAmplitude};
+ float waves=0.;
  if(detail>.02){
-  // Sphere-space detail remains seamless at the date line and the poles.
-  float fine=1.-smoothstep(.002,.010,footprint);
-  float ridges=terrainHeight(local);
-  float grain=noise3(local*236.+vec3(7.));
-  float amplitude=detail*(1.-ocean*.96);
-  float coastalWater=smoothstep(.19,.59,ocean)*(1.-smoothstep(.59,.92,ocean));
-  pigment*=1.+amplitude*((ridges-.64)*.23+(grain-.5)*.19*fine);
-  pigment+=coastalWater*detail*vec3(.006,.025,.021)*(.4+ridges*.6);
-  vec3 east=normalize(vec3(local.z+.00001,0.,-local.x));
-  vec3 north=normalize(cross(local,east)+vec3(0.,.00001,0.));
-  float stepSize=max(.0023,footprint*.65);
-  vec2 neighboring=vec2(terrainHeight(local+east*stepSize),terrainHeight(local+north*stepSize));
-  float poleFade=smoothstep(.001,.04,abs(1.-abs(local.y)));
-  slope-=(neighboring-ridges)*(.77*amplitude*poleFade);
+  waves=(noise3(local*216.+vec3(cloudOffset*90.))-.5)*detail;
+  float ridges=terrainHeight(local), fine=noise3(local*322.);
+  float rock=detail*(1.-water)*smoothstep(.01,.06,height);
+  pigment*=1.+rock*((ridges-.64)*.52+(fine-.5)*.20);
+  height+=(ridges-.64)*rock*.0026+waves*water*.00048;
  }
- vec3 roughNormal=normalize(n+right*slope.x*.72+up*slope.y*.72);
- vec4 letters=texture2D(atlasMap,vUv);
- float daylight=smoothstep(-.24,.18,dot(n,sun));
+ // Derivatives of the sampled elevation preserve valleys smaller than a mesh triangle.
+ vec3 base=vWorld/(1.+${reliefAmplitude}*heightAt(vUv));
+ vec3 detailed=base*(1.+height);
+ vec3 surfaceNormal=normalize(cross(dFdx(detailed),dFdy(detailed)));
+ vec3 roughNormal=normalize(mix(n,surfaceNormal,.91));
+ float day=dot(n,sun);
+ float daylight=smoothstep(-.25,.21,day);
  float diffuse=max(dot(roughNormal,sun),0.);
- float shadows=texture2D(weatherMap,vUv+vec2(cloudOffset+.012,-.006)).r;
- float fresnel=.15+.85*pow(1.-clamp(dot(n,eye),0.,1.),4.);
- float spec=pow(max(dot(reflect(-sun,roughNormal),eye),0.),58.)*ocean*(.67+.72*fresnel);
- float rim=pow(1.-max(dot(n,eye),0.),3.4);
- vec3 albedo=mix(pigment,letters.rgb,letters.a*labelStrength*.93);
- vec3 light=albedo*(.07+.25*daylight+1.31*diffuse*(1.-.32*shadows));
- light+=spec*vec3(.57,.74,.91)*daylight*.62;
- light+=vec3(1.,.51,.095)*pow(rel.b,1.5)*(1.-daylight)*1.55;
- light+=vec3(.033,.14,.44)*rim*(.22+.88*daylight);
+ float shadows=texture2D(weatherMap,vUv+vec2(cloudOffset+.009,-.004)).r;
+ float fresnel=.024+.96*pow(1.-clamp(dot(n,eye),0.,1.),5.);
+ float glint=max(dot(reflect(-sun,roughNormal),eye),0.);
+ float spec=(pow(glint,54.)*.44+pow(glint,210.)*.56)*water*(.33+fresnel);
+ float rim=pow(1.-max(dot(n,eye),0.),3.3);
+ vec4 letters=texture2D(atlasMap,vUv);
+ vec3 albedo=mix(pigment,letters.rgb,letters.a*labelStrength);
+ vec3 light=albedo*(.085+.29*daylight+1.37*diffuse*(1.-.46*shadows));
+ light+=spec*vec3(.78,.86,1.)*daylight*(1.-shadows*.73);
+ float towns=smoothstep(.72,.91,noise3(local*240.))*smoothstep(.46,.74,noise3(local*37.));
+ light+=vec3(1.,.45,.09)*towns*(1.-water)*(1.-daylight)*(1.-smoothstep(.018,.08,height))*.68;
+ light+=vec3(.083,.25,.55)*rim*(.17+.58*daylight);
  gl_FragColor=vec4(light,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
@@ -95,33 +130,54 @@ void main(){
 
 export const cloudFragment = `
 ${worldLight}
-${noise}
+${shellRay}
 uniform sampler2D weatherMap;
-uniform float time, density, lightning, surfaceDetail;
+uniform float density,lightning,surfaceDetail;
+uniform int cloudSteps;
 uniform vec2 storm;
+float cloudProfile(vec3 map,float altitude){
+ float top=mix(.36,.97,map.g);
+ float deck=smoothstep(.02,.23,altitude)*(1.-smoothstep(top-.22,top,altitude));
+ float veil=exp(-pow((altitude-.79)*8.,2.))*map.b*.12;
+ return deck*smoothstep(.15,.69,map.r*density)+veil;
+}
 void main(){
- float cover=texture2D(weatherMap,vUv).r;
- float height=0.;
- float cloudLOD=surfaceDetail*(1.-smoothstep(.012,.037,length(fwidth(vLocal))));
- if(cloudLOD>.03){
-  vec3 p=normalize(vLocal);
-  height=(noise3(p*88.)-.5)*cloudLOD;
-  cover=clamp(cover+height*.32*smoothstep(.09,.43,cover),0.,1.);
+ vec3 p=normalize(vLocal), ray=normalize(p-localEye);
+ const float bottom=.974;
+ float travel=shellRay(p,ray,bottom).x;
+ vec3 sunlight=normalize(sun);
+ float incidence=dot(normalize(vNormal),sunlight);
+ float day=smoothstep(-.21,.42,incidence);
+ float forward=pow(max(0.,dot(-viewDir(),sunlight)),9.);
+ vec3 radiance=vec3(0.);
+ float transmission=1.;
+ // Integrate extinction and scattering through the cloud shell, from its visible edge inward.
+ float stepSize=travel/float(cloudSteps);
+ for(int i=0;i<7;i++){
+  if(i>=cloudSteps||transmission<.027)break;
+  vec3 samplePoint=p+ray*(float(i)+.5)*stepSize;
+  float altitude=(length(samplePoint)-bottom)/(1.-bottom);
+  vec2 uv=sphereUv(samplePoint);
+  vec3 cover=texture2D(weatherMap,uv).rgb;
+  float cloud=cloudProfile(cover,altitude);
+  vec2 d=uv-storm;
+  d.x=(fract(d.x+.5)-.5)*1.7;
+  float distance2=dot(d,d);
+  float flash=lightning*exp(-distance2*1520.)*smoothstep(.15,.55,cover.r)
+    *exp(-pow((altitude-.42)*4.1,2.));
+  float forkA=abs(d.x+.003*sin(d.y*570.)+.0014*sin(d.y*1810.));
+  float forkB=abs(d.x-d.y*.46+.002*sin(d.y*743.));
+  float branch=(1.-smoothstep(.00065,.0019,min(forkA,forkB)))*exp(-distance2*5100.);
+  float shadow=(1.-cover.r*.74*(1.-altitude))*(.64+.36*max(0.,incidence));
+  vec3 scattering=mix(vec3(.028,.046,.098),vec3(.87,.93,1.),
+   day*(.58+.42*shadow))*(.31+.69*shadow+.22*forward);
+  scattering+=flash*(vec3(.36,.58,1.4)*1.45+vec3(.74,.84,1.)*branch*2.9);
+  float opacity=1.-exp(-(cloud*mix(63.,87.,surfaceDetail)+flash*4.)*stepSize);
+  radiance+=scattering*(opacity*transmission);
+  transmission*=1.-opacity;
  }
- float d=smoothstep(.055,.81,cover*density);
- vec3 n=normalize(vNormal);
- float lit=smoothstep(-.16,.82,dot(n,sun));
- vec2 delta=vUv-storm;
- delta.x=fract(delta.x+.5)-.5;
- delta.x*=1.55;
- float dist=dot(delta,delta);
- float flash=lightning*exp(-dist*1170.)*smoothstep(.09,.52,cover);
- float branch=abs(delta.x+.006*sin(delta.y*250.)+.002*cos(delta.y*617.));
- float fork=abs(delta.x-delta.y*.47+.004*sin(delta.y*380.));
- float bolt=(1.-smoothstep(.001,.0025,min(branch,fork)))*exp(-dist*4950.);
- vec3 color=mix(vec3(.018,.034,.079),vec3(.72,.81,.94),lit)*( .53+.52*cover+.18*height);
- color+=vec3(.22,.36,.87)*flash*2.2+vec3(.60,.72,1.)*bolt*flash*.68;
- gl_FragColor=vec4(color,clamp(d*.68+flash*.2,0.,.87));
+ float alpha=1.-transmission;
+ gl_FragColor=vec4(radiance/max(alpha,.0001),min(alpha,.96));
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }
@@ -143,20 +199,35 @@ void main(){
 
 export const auroraFragment = `
 ${worldLight}
+${shellRay}
 ${noise}
 uniform float time;
 void main(){
- vec3 p=normalize(vLocal),n=normalize(vNormal);
- float oval=.831+.025*sin(atan(p.z,p.x)*3.+time*.09)+.034*noise3(p*7.);
- float latitude=abs(p.y);
- float curtain=exp(-abs(latitude-oval)*42.);
- float rays=.18+.82*noise3(vec3(p.x*47.,p.z*47.,time*.12));
- float pulse=.54+.46*noise3(p*14.+vec3(0.,time*.13,0.));
- float visible=1.-smoothstep(-.25,.53,dot(n,sun));
- float colorMix=smoothstep(.83,.90,latitude);
- vec3 color=mix(vec3(.07,1.,.57),vec3(.28,.21,1.),colorMix);
- color=mix(color,vec3(.08,.75,1.),.38*pulse);
- gl_FragColor=vec4(color,curtain*rays*pulse*(.18+.7*visible)*smoothstep(.02,.26,dot(n,viewDir())));
+ vec3 p=normalize(vLocal), ray=normalize(p-localEye);
+ const float bottom=.912;
+ float travel=shellRay(p,ray,bottom).x;
+ vec3 pole=normalize(vec3(.135,1.,-.17));
+ float start=dot(p,pole), end=dot(p+ray*travel,pole);
+ if(max(abs(start),abs(end))<.64||(start*end>0.&&min(abs(start),abs(end))>.91))discard;
+ vec3 emission=vec3(0.);
+ float dark=1.-smoothstep(-.25,.48,dot(normalize(vNormal),sun));
+ if(dark<.03)discard;
+ for(int i=0;i<8;i++){
+  vec3 q=p+ray*(float(i)+.5)*(travel/8.);
+  float altitude=(length(q)-bottom)/(1.-bottom);
+  vec3 n=normalize(q);
+  float latitude=abs(dot(n,pole));
+  float lon=atan(n.z+.15*n.y,n.x-.14*n.y);
+  float oval=.798+.032*sin(lon*3.+time*.14)+.015*sin(lon*9.-time*.25)+.021*noise3(n*12.);
+  float curtain=exp(-abs(latitude-oval-altitude*.034)*83.);
+  float rays=.20+.80*noise3(vec3(n.x*81.,n.z*81.,time*.17));
+  float flutter=.35+.65*noise3(n*16.+vec3(time*.17,0.,0.));
+  vec3 color=mix(vec3(.075,1.,.39),vec3(.53,.16,.80),smoothstep(.51,.91,altitude));
+  color=mix(vec3(.14,.49,.98),color,smoothstep(.04,.19,altitude));
+  emission+=color*curtain*rays*flutter*sin(clamp(altitude,0.,1.)*3.14159);
+ }
+ float intensity=length(emission)*dark*min(1.,travel*7.)*.43;
+ gl_FragColor=vec4(emission/max(length(emission),.0001),intensity);
  #include <colorspace_fragment>
 }
 `;
