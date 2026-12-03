@@ -1,202 +1,275 @@
-import {CAMERA_Z,FOCAL,PLANET_RADIUS,ORBIT_PLANES,orbitPoint,sampleMoons,projectPoint,isOcculted,sphereMesh} from "./dotnet-planet-model.js";
-import {createPlanetTexture} from "./dotnet-planet-texture.js";
+import * as T from "three";
+import {CAMERA_Z, PLANET_RADIUS, MoonState, ORBITS, SYSTEM_COLLISION_INTERVAL, findCollision, orbitPosition} from "./dotnet-planet-model.js";
+import {loadAtlas} from "./dotnet-planet-texture.js";
+import {atmosphereFragment, auroraFragment, cloudFragment, moonFragment, planetFragment, sphereVertex} from "./dotnet-planet-shaders.js";
+import {createBloom, createDebris, createSpace} from "./dotnet-planet-effects.js";
 
-const projection=`
-uniform vec2 uView;
-vec3 viewRotate(vec3 p){
- float c=cos(uView.x),s=sin(uView.x),cx=cos(uView.y),sx=sin(uView.y);
- vec3 q=vec3(p.x*c+p.z*s,p.y,p.z*c-p.x*s);
- return vec3(q.x,q.y*cx-q.z*sx,q.y*sx+q.z*cx);
-}
-vec4 cameraProject(vec3 p){
- vec3 q=viewRotate(p);
- float z=q.z-${CAMERA_Z.toFixed(1)};
- return vec4(q.x*${FOCAL.toFixed(2)},q.y*${FOCAL.toFixed(2)},-1.020202*z-.4040404,-z);
-}
-`;
-const sphereVertex=`
-attribute vec3 aPosition;
-attribute vec2 aUV;
-uniform vec3 uCenter;
-uniform float uRadius;
-uniform float uSpin;
-uniform float uTilt;
-varying vec3 vNormal;
-varying vec3 vLocal;
-varying vec3 vViewPos;
-varying vec2 vUV;
-${projection}
-void main(){
- float c=cos(uSpin),s=sin(uSpin),ct=cos(uTilt),st=sin(uTilt);
- vec3 p=vec3(aPosition.x*c+aPosition.z*s,aPosition.y,aPosition.z*c-aPosition.x*s);
- p=vec3(p.x*ct-p.y*st,p.x*st+p.y*ct,p.z);
- vec3 world=uCenter+p*uRadius;
- vNormal=viewRotate(p);vLocal=aPosition;vUV=aUV;vViewPos=viewRotate(world);
- gl_Position=cameraProject(world);
-}
-`;
-const sphereFragment=`
-#ifdef GL_FRAGMENT_PRECISION_HIGH
-precision highp float;
-#else
-precision mediump float;
-#endif
-uniform sampler2D uMap;
-uniform vec3 uColor;
-uniform float uKind;
-uniform float uActive;
-uniform float uTime;
-varying vec3 vNormal;
-varying vec3 vLocal;
-varying vec3 vViewPos;
-varying vec2 vUV;
-float hash(vec3 p){
- p=fract(p*.1031+vec3(.1,.17,.23));
- p+=dot(p,p.yzx+19.19);
- return fract((p.x+p.y)*p.z);
-}
-float noise(vec3 p){
- vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
- return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
- mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);
-}
-void main(){
- vec3 n=normalize(vNormal),eye=normalize(vec3(0,0,10)-vViewPos);
- float front=dot(n,eye),rim=pow(1.0-max(front,0.0),3.0);
- vec3 sun=normalize(vec3(-.62,.78,.85));
- float diffuse=max(dot(n,sun),0.0);
- if(uKind>1.5){
-  if(front<0.0)discard;
-  gl_FragColor=vec4(vec3(.36,.52,1.0)*(.72+.28*diffuse),rim*.53);return;
- }
- float detail=noise(vLocal*22.0)*.6+noise(vLocal*67.0)*.4;
- vec3 color;
- if(uKind<.5){
-  vec3 mapColor=texture2D(uMap,vUV).rgb;
-  float clouds=noise(vLocal*7.0+vec3(uTime*.008,0,0))*.66+noise(vLocal*19.0)*.24+noise(vLocal*42.0)*.10;
-  float wisps=smoothstep(.63,.82,clouds)*.40;
-  color=mix(mapColor*(.92+.18*detail),vec3(.78,.89,1.0),wisps);
-  float spec=pow(max(dot(reflect(-sun,n),eye),0.0),25.0);
-  color=color*(.43+.78*diffuse)+vec3(.18,.37,.64)*spec*.34+vec3(.20,.36,.83)*rim*.62;
- }else{
-  float terrain=noise(vLocal*6.0)*.58+detail*.42;
-  float ridges=pow(abs(sin(terrain*19.0)),5.0);
-  color=mix(uColor*.18, uColor*.88+vec3(.13),terrain);
-  color*=.32+.92*diffuse;
-  color+=uColor*(rim*.56+ridges*.055)+vec3(.20,.22,.30)*rim*.32;
-  color+=uColor*uActive*.25;
- }
- gl_FragColor=vec4(clamp(color,0.0,1.0),1.0);
-}
-`;
-const lineVertex=`
-attribute vec3 aPosition;
-${projection}
-void main(){gl_Position=cameraProject(aPosition);}
-`;
-const lineFragment=`
-precision mediump float;
-uniform vec4 uLineColor;
-void main(){gl_FragColor=uLineColor;}
-`;
-function program(gl,vertex,fragment,resources){
- const compile=(type,source)=>{
-  const shader=gl.createShader(type);resources.shaders.push(shader);
-  gl.shaderSource(shader,source);gl.compileShader(shader);
-  if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader)||"Shader compile failed");
-  return shader;
+export function createResourcePool() {
+ const resources=new Set();
+ return {
+  own(resource){resources.add(resource);return resource;},
+  dispose(){for(const resource of resources)resource.dispose();resources.clear();},
  };
- const p=gl.createProgram();resources.programs.push(p);
- gl.attachShader(p,compile(gl.VERTEX_SHADER,vertex));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(p);
- if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p)||"WebGL program link failed");
- return p;
 }
-function rgb(hex){
- return [parseInt(hex.slice(1,3),16)/255,parseInt(hex.slice(3,5),16)/255,parseInt(hex.slice(5,7),16)/255];
+
+const beamVertex=`
+varying float fraction;
+attribute float progress;
+void main(){fraction=progress;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+`;
+const beamFragment=`
+uniform vec3 tint;
+uniform float time;
+varying float fraction;
+void main(){
+ float wave=.4+.6*pow(.5+.5*sin(fraction*29.-time*8.),6.);
+ gl_FragColor=vec4(tint,wave*sin(fraction*3.14159)*.74);
+ #include <colorspace_fragment>
 }
-export function createPlanetRenderer(canvas,products){
- const gl=canvas.getContext("webgl",{alpha:true,antialias:true,depth:true,stencil:false,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:"low-power"});
- if(!gl)throw Error("WebGL unavailable");
- const resources={buffers:[],textures:[],programs:[],shaders:[]};
- const dispose=()=>{
-  for(const b of resources.buffers)gl.deleteBuffer(b);
-  for(const t of resources.textures)gl.deleteTexture(t);
-  for(const p of resources.programs)gl.deleteProgram(p);
-  for(const s of resources.shaders)gl.deleteShader(s);
+`;
+
+export async function createPlanetRenderer(canvas, products, mobile) {
+ const pool=createResourcePool(), own=pool.own;
+ const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:"high-performance"});
+ try {
+  const textures=await loadAtlas(renderer,mobile);
+  textures.forEach(own);
+  return createScene(renderer,canvas,products,mobile,textures,pool);
+ } catch(error) {
+  pool.dispose();
+  renderer.dispose();
+  throw error;
+ }
+}
+
+function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weatherMap,nebulaMap,atlasMap],pool) {
+ const {own}=pool;
+ renderer.setClearColor(0x000000,0);
+ renderer.outputColorSpace=T.SRGBColorSpace;
+ renderer.toneMapping=T.ACESFilmicToneMapping;
+ renderer.toneMappingExposure=1.17;
+ const scene=new T.Scene();
+ const camera=new T.PerspectiveCamera(49,1,.2,90);
+ camera.position.z=CAMERA_Z;
+ const sun=new T.Vector3(-.68,.50,.54).normalize();
+ const ambient=new T.HemisphereLight(0x9bb5dd,0x271d38,.9);
+ const sunlight=new T.DirectionalLight(0xffedd8,2.1);
+ sunlight.position.copy(sun);
+ scene.add(ambient,sunlight);
+ const sphere=own(new T.SphereGeometry(1,mobile?64:96,mobile?42:64));
+ const satellite=own(new T.SphereGeometry(1,mobile?26:40,mobile?18:28));
+ const distant=own(new T.SphereGeometry(1,20,14));
+ const additive={transparent:true,depthWrite:false,blending:T.AdditiveBlending};
+ const material=(fragmentShader,uniforms,options)=>own(new T.ShaderMaterial({
+  vertexShader:sphereVertex,fragmentShader,uniforms:{sun:{value:sun},...uniforms},...options,
+ }));
+ const mesh=(geometry,shader,radius,group)=>{
+  const object=new T.Mesh(geometry,shader);
+  object.scale.setScalar(radius);
+  group.add(object);
+  return object;
  };
- try{
-  const sphere=program(gl,sphereVertex,sphereFragment,resources);
-  const lines=program(gl,lineVertex,lineFragment,resources);
-  const uniforms=(p,names)=>Object.fromEntries(names.map(n=>[n,gl.getUniformLocation(p,n)]));
-  const su=uniforms(sphere,["uView","uCenter","uRadius","uSpin","uTilt","uMap","uColor","uKind","uActive","uTime"]);
-  const lu=uniforms(lines,["uView","uLineColor"]);
-  const sp=gl.getAttribLocation(sphere,"aPosition"),uv=gl.getAttribLocation(sphere,"aUV"),lp=gl.getAttribLocation(lines,"aPosition");
-  const mesh=sphereMesh();
-  const buffer=(type,data,usage=gl.STATIC_DRAW)=>{
-   const b=gl.createBuffer();resources.buffers.push(b);gl.bindBuffer(type,b);gl.bufferData(type,data,usage);return b;
-  };
-  const vertex=buffer(gl.ARRAY_BUFFER,mesh.vertices),index=buffer(gl.ELEMENT_ARRAY_BUFFER,mesh.indices);
-  const ringBuffers=ORBIT_PLANES.map(plane=>{
-   const vertices=[];
-   for(let i=0;i<=128;i++)vertices.push(...orbitPoint(plane,i/128*Math.PI*2));
-   return buffer(gl.ARRAY_BUFFER,new Float32Array(vertices));
-  });
-  const beam=buffer(gl.ARRAY_BUFFER,new Float32Array(6),gl.DYNAMIC_DRAW);
-  const texture=gl.createTexture();resources.textures.push(texture);
-  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,createPlanetTexture());
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-  gl.generateMipmap(gl.TEXTURE_2D);
-  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(0,0,0,0);
-  gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-  const colors=products.map(p=>rgb(p.color));
-  function drawSphere(center,radius,spin,tilt,kind,color,active){
-   gl.uniform3fv(su.uCenter,center);gl.uniform1f(su.uRadius,radius);gl.uniform1f(su.uSpin,spin);gl.uniform1f(su.uTilt,tilt);
-   gl.uniform1f(su.uKind,kind);gl.uniform3fv(su.uColor,color);gl.uniform1f(su.uActive,active);
-   gl.drawElements(gl.TRIANGLES,mesh.indices.length,gl.UNSIGNED_SHORT,0);
+ const world=new T.Group();
+ const globe=new T.Group();
+ const axis=new T.Group();
+ axis.rotation.z=-.24;
+ scene.add(world);world.add(axis);axis.add(globe);
+ const planet=mesh(sphere,material(planetFragment,{
+  surfaceMap:{value:surfaceMap},reliefMap:{value:reliefMap},weatherMap:{value:weatherMap},atlasMap:{value:atlasMap},
+  cloudOffset:{value:0},labelStrength:{value:1},
+ }),PLANET_RADIUS,globe);
+ const clouds=mesh(sphere,material(cloudFragment,{
+  weatherMap:{value:weatherMap},time:{value:0},density:{value:1},lightning:{value:0},storm:{value:new T.Vector2(.52,.7)},
+ },{transparent:true,depthWrite:false}),PLANET_RADIUS*1.013,globe);
+ const atmosphere=mesh(sphere,material(atmosphereFragment,{strength:{value:1.74}},additive),PLANET_RADIUS*1.044,axis);
+ const aurora=mesh(sphere,material(auroraFragment,{time:{value:0}},additive),PLANET_RADIUS*1.023,globe);
+ planet.renderOrder=1;clouds.renderOrder=2;aurora.renderOrder=3;atmosphere.renderOrder=4;
+ const angular=(id,mesh,yaw=0,pitch=0)=>({id,mesh,yaw,pitch,vx:0,vy:0,ramp:1});
+ const earth=angular(-1,world,-1.30,-.17);
+ const moonGlow=mesh(satellite,material(atmosphereFragment,{strength:{value:1.95}},additive),1,scene);
+ moonGlow.visible=false;moonGlow.renderOrder=4;
+ const moons=products.map((product,id)=>{
+  const color=new T.Color(product.color);
+  const radius=ORBITS[id].radius;
+  const object=mesh(satellite,material(moonFragment,{
+   kind:{value:id},brand:{value:color},energy:{value:0},time:{value:0},shattered:{value:0},
+  }),radius,scene);
+  object.userData.bodyId=id;
+  return {...angular(id,object,id*.68,(id%4-1.5)*.17),color,radius,state:MoonState.ORBITING,cooldown:0};
+ });
+ planet.userData.bodyId=-1;
+ const bodies=[planet,...moons.map(moon=>moon.mesh)];
+ const beamGeo=own(new T.BufferGeometry());
+ const beamPosition=new T.BufferAttribute(new Float32Array(51),3).setUsage(T.DynamicDrawUsage);
+ beamGeo.setAttribute("position",beamPosition);
+ beamGeo.setAttribute("progress",new T.Float32BufferAttribute(Array.from({length:17},(_,i)=>i/16),1));
+ const beamMaterial=own(new T.ShaderMaterial({...additive,vertexShader:beamVertex,fragmentShader:beamFragment,
+  uniforms:{time:{value:0},tint:{value:new T.Color()}},
+ }));
+ const beam=new T.Line(beamGeo,beamMaterial);
+ beam.visible=false;beam.frustumCulled=false;scene.add(beam);
+ const space=createSpace(scene,own,mobile,nebulaMap);
+ const bloom=createBloom(scene,own);
+ const emission=new Set([1,2,7,10,12,13]);
+ for(const moon of moons){
+  if(!emission.has(moon.id))continue;
+  moon.bloom=bloom(moon.id===7?new T.Color(0xff9758):moon.color,0);
+  moon.bloom.scale.setScalar(moon.radius*2.15);
+ }
+ const debris=createDebris(scene,own,moons,mobile,satellite,bloom);
+ const raycaster=new T.Raycaster(), cursor=new T.Vector2(), intersect=[];
+ const projected=new T.Vector3(), projectedEdge=new T.Vector3(), direction=new T.Vector3();
+ const rayDirection=new T.Vector3();
+ const layout=moons.map(()=>({x:0,y:0,w:0,z:0,visible:false,intact:true}));
+ const motion=new T.Vector2();
+ let time=0,worldSpin=0,lastImpact=-14,quality=1,pixelRatio=1;
+ let accumulated=0,samples=0,qualityWindow=0,seenFirstFrame=false,reducedLast=false,disposed=false;
+ let framebufferSide=0;
+ function resize() {
+  const preferredDpr=Math.min(devicePixelRatio||1,mobile?1.35:1.65);
+  const rect=canvas.getBoundingClientRect();
+  const size=Math.max(1,Math.floor(Math.min(rect.width,rect.height)));
+  pixelRatio=Math.max(.64,Math.min(preferredDpr*(.49+.51*quality),1180/size));
+  const effectiveSide=Math.round(size*pixelRatio);
+  if(effectiveSide===framebufferSide)return;
+  framebufferSide=effectiveSide;
+  renderer.setPixelRatio(pixelRatio);
+  renderer.setSize(size,size,false);
+  space.setQuality(quality,pixelRatio);
+ }
+ function adapt(seconds) {
+  if(!seconds)return;
+  accumulated+=seconds; samples++;
+  if(accumulated<1.4)return;
+  const frame=accumulated/samples;
+  const target=mobile?.037:.023;
+  qualityWindow+=accumulated;
+  if(frame>target*1.09){
+   quality=Math.max(.41,quality-.13);
+   qualityWindow=0;resize();
+  }else if(frame<target*.83&&qualityWindow>6.5&&quality<1){
+   quality=Math.min(1,quality+.08);
+   qualityWindow=0;resize();
   }
-  function bindSphere(yaw,pitch,time){
-   gl.useProgram(sphere);gl.bindBuffer(gl.ARRAY_BUFFER,vertex);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);
-   gl.enableVertexAttribArray(sp);gl.vertexAttribPointer(sp,3,gl.FLOAT,false,20,0);
-   gl.enableVertexAttribArray(uv);gl.vertexAttribPointer(uv,2,gl.FLOAT,false,20,12);
-   gl.uniform2f(su.uView,yaw,pitch);gl.uniform1i(su.uMap,0);gl.uniform1f(su.uTime,time);
+  accumulated=0;samples=0;
+ }
+ function drag(target,dx,dy,seconds,reduced) {
+  const body=target===-1?earth:moons[target];
+  if(!body)return;
+  const speed=target===-1?.008:.019;
+  body.yaw+=dx*speed;
+  body.pitch+=dy*speed;
+  body.vx=reduced?0:T.MathUtils.clamp(dx*speed/seconds,-5,5);
+  body.vy=reduced?0:T.MathUtils.clamp(dy*speed/seconds,-5,5);
+  body.ramp=0;
+ }
+ function advance(body,dt,grabbed,reduced) {
+  if(reduced){body.vx=0;body.vy=0;}
+  if(body.id!==grabbed){
+   body.yaw+=(body.vx+(body.id<0?0:.22+body.id*.009)*body.ramp)*dt;
+   body.pitch+=body.vy*dt;
+   const damping=Math.exp(-dt*5.5);
+   body.vx*=damping;body.vy*=damping;
+   body.ramp=1-(1-body.ramp)*Math.exp(-dt*.69);
   }
-  function draw({time,moonTime,yaw=0,pitch=0,selected=-1}){
-   const moons=sampleMoons(moonTime);
-   gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-   gl.disable(gl.BLEND);gl.depthMask(true);
-   bindSphere(yaw,pitch,time);
-   drawSphere([0,0,0],PLANET_RADIUS,time*.105,-.16,0,[1,1,1],0);
-   moons.forEach((m,i)=>drawSphere(m.position,m.radius*(i===selected?1.12:1),time*(.09+i*.006),i*.19,1,colors[i]||[.6,.5,.9],i===selected?1:0));
-   gl.disableVertexAttribArray(sp);gl.disableVertexAttribArray(uv);
-   gl.enable(gl.BLEND);gl.depthMask(false);gl.useProgram(lines);
-   gl.uniform2f(lu.uView,yaw,pitch);gl.enableVertexAttribArray(lp);
-   ringBuffers.forEach((b,i)=>{
-    gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.vertexAttribPointer(lp,3,gl.FLOAT,false,0,0);
-    gl.uniform4fv(lu.uLineColor,[[.62,.45,1,.31],[.27,.72,1,.26],[.86,.50,1,.23]][i]);gl.drawArrays(gl.LINE_STRIP,0,129);
-   });
-   if(selected>=0&&moons[selected]){
-    gl.bindBuffer(gl.ARRAY_BUFFER,beam);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array([0,0,0,...moons[selected].position]));
-    gl.vertexAttribPointer(lp,3,gl.FLOAT,false,0,0);gl.uniform4fv(lu.uLineColor,[...colors[selected],.8]);gl.drawArrays(gl.LINES,0,2);
+  body.mesh.rotation.set(body.pitch,body.yaw,0,"YXZ");
+ }
+ function pick(clientX,clientY) {
+  const rect=canvas.getBoundingClientRect();
+  if(!rect.width||!rect.height)return null;
+  cursor.set((clientX-rect.left)*2/rect.width-1,1-(clientY-rect.top)*2/rect.height);
+  raycaster.setFromCamera(cursor,camera);
+  intersect.length=0;
+  raycaster.intersectObjects(bodies,false,intersect);
+  const hit=intersect.find(({object})=>object.visible);
+  return hit?.object.userData.bodyId??null;
+ }
+ function isBehindGlobe(center){
+  rayDirection.copy(center).sub(camera.position);
+  const t=-camera.position.dot(rayDirection)/rayDirection.lengthSq();
+  return t>0&&t<1&&direction.copy(camera.position).addScaledVector(rayDirection,t).lengthSq()<PLANET_RADIUS**2;
+ }
+ function draw(seconds,{grabbed,selected,mouse,reduced}) {
+  const dt=reduced?0:Math.min(seconds,1);
+  if(seenFirstFrame&&!reduced)adapt(seconds);
+  seenFirstFrame=true;
+  time+=dt;
+  if(!reduced&&grabbed!==-1)worldSpin+=dt*.079*earth.ramp;
+  advance(earth,dt,grabbed,reduced);
+  globe.rotation.y=worldSpin;
+  clouds.rotation.y=time*.013;
+  planet.material.uniforms.cloudOffset.value=-clouds.rotation.y/(Math.PI*2);
+  const weather=clouds.material.uniforms;
+  weather.density.value=.91+Math.sin(time*.091)*.10;
+  const stormAge=(time+11)%58, stormIndex=Math.floor((time+11)/58)%3;
+  weather.storm.value.set([.48,.17,.73][stormIndex],1-[.29,.59,.63][stormIndex]);
+  weather.lightning.value=reduced||stormAge>1.2?0:Math.sin(Math.min(.24,stormAge)*Math.PI/.24)**2*Math.exp(-stormAge*3.15);
+  aurora.material.uniforms.time.value=time;
+  for(const moon of moons){
+   orbitPosition(ORBITS[moon.id],time,moon.mesh.position);
+   const uniforms=moon.mesh.material.uniforms;
+   uniforms.time.value=time;
+   const aim=moon.id===selected||moon.id===grabbed?1:0;
+   const impact=moon.state===MoonState.IMPACT?1.7:0;
+   moon.highlight=reduced?aim:T.MathUtils.lerp(moon.highlight??0,aim,1-Math.exp(-dt*12));
+   uniforms.energy.value=moon.highlight+impact;
+   advance(moon,dt,grabbed,reduced);
+   moon.mesh.geometry=quality<.68||moon.mesh.position.z<-.8?distant:satellite;
+  }
+  if(reduced&&!reducedLast)debris.finish(time);
+  reducedLast=reduced;
+  if(!reduced&&time-lastImpact>SYSTEM_COLLISION_INTERVAL){
+   const pair=findCollision(moons,time,moons[grabbed]);
+   if(pair){debris.impact(...pair,time);lastImpact=time;}
+  }
+  const impulse=debris.update(time,reduced,quality,pixelRatio);
+  for(const moon of moons){
+   if(!moon.bloom)continue;
+   moon.bloom.visible=moon.mesh.visible;
+   moon.bloom.position.copy(moon.mesh.position);
+   moon.bloom.material.uniforms.opacity.value=.21+moon.highlight*.22;
+  }
+  camera.position.x=impulse;
+  camera.position.y=impulse*.5;
+  camera.updateMatrixWorld();
+  const focused=moons[grabbed]??moons[selected];
+  moonGlow.visible=beam.visible=!!focused?.mesh.visible;
+  if(focused?.mesh.visible){
+   moonGlow.position.copy(focused.mesh.position);moonGlow.scale.setScalar(focused.radius*1.10);
+   beamMaterial.uniforms.tint.value.copy(focused.color);
+   beamMaterial.uniforms.time.value=time;
+   const end=focused.mesh.position;
+   direction.copy(end).normalize();
+   for(let i=0;i<17;i++){
+    const t=i/16;
+    const distance=T.MathUtils.lerp(PLANET_RADIUS,end.length()-focused.radius*.43,t);
+    beamPosition.setXYZ(i,direction.x*distance,direction.y*distance+Math.sin(Math.PI*t)*.15,direction.z*distance+.05);
    }
-   gl.disableVertexAttribArray(lp);
-   bindSphere(yaw,pitch,time);
-   drawSphere([0,0,0],PLANET_RADIUS*1.035,time*.105,-.16,2,[1,1,1],0);
-   gl.disableVertexAttribArray(sp);gl.disableVertexAttribArray(uv);gl.depthMask(true);gl.disable(gl.BLEND);
-   return moons.map((m,i)=>{
-    const p=projectPoint(m.position,yaw,pitch);
-    return {...p,size:m.radius*(i===selected?1.12:1)*p.k,occluded:isOcculted(m.position,yaw,pitch)};
-   });
+   beamPosition.needsUpdate=true;
   }
-  const resize=()=>{
-   const rect=canvas.getBoundingClientRect();
-   // 1.5x DPR and 960px ceiling cap the fragment workload.
-   const side=Math.max(1,Math.min(960,Math.round(Math.min(rect.width,rect.height)*Math.min(window.devicePixelRatio||1,1.5))));
-   if(canvas.width!==side||canvas.height!==side){canvas.width=side;canvas.height=side;}
-  };
-  return {draw,resize,dispose};
- }catch(error){dispose();throw error;}
+  motion.set(mouse.x,mouse.y);
+  space.update(time,motion,reduced,quality);
+  renderer.render(scene,camera);
+  for(const moon of moons){
+   const center=moon.mesh.position;
+   projected.copy(center).project(camera);
+   projectedEdge.copy(center);projectedEdge.x+=moon.radius;projectedEdge.project(camera);
+   const p=layout[moon.id];
+   p.x=(1+projected.x)*50; p.y=(1-projected.y)*50;
+   p.w=Math.abs(projected.x-projectedEdge.x)*100;
+   p.z=center.z;
+   p.intact=moon.mesh.visible;
+   p.visible=p.intact&&p.x>3&&p.x<97&&p.y>3&&p.y<94&&!isBehindGlobe(center);
+  }
+  return layout;
+ }
+ function dispose(){
+  if(disposed)return;
+  disposed=true;
+  for(const moon of moons)moon.debris.mesh.dispose();
+  scene.clear();
+  pool.dispose();
+  renderer.dispose();
+ }
+ return {draw,pick,drag,resize,dispose};
 }
