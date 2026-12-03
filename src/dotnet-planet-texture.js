@@ -73,11 +73,12 @@ function createLabels() {
 }
 
 export async function loadAtlas(renderer, mobile) {
- const size = mobile || renderer.capabilities.maxTextureSize < 4096 ? "2k" : "4k";
- const urls = ["surface","relief","clouds"].map(name => "/dotnet-universe/"+name+"-"+size+".webp");
- const images = await Promise.all([...urls,"/dotnet-universe/nebula.webp"].map(imageFor));
+ const cloudSize = mobile || renderer.capabilities.maxTextureSize < 4096 ? "2k" : "4k";
+ const urls = ["surface-2k", "relief-2k", "clouds-"+cloudSize, "nebula"]
+  .map(name=>"/dotnet-universe/"+name+".webp");
+ const images = await Promise.all(urls.map(imageFor));
  const labels = createLabels();
- if (size === "2k") {
+ if (cloudSize === "2k") {
   const small = document.createElement("canvas");
   small.width = 2048; small.height = 1024;
   small.getContext("2d").drawImage(labels,0,0,small.width,small.height);
