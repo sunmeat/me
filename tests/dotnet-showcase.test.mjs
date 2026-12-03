@@ -153,6 +153,18 @@ test("natural contacts skip grabbed, recovering and cooling moons",async()=>{
  assert.equal(findOrbitalImpact(pair,18,21),null);
 });
 
+test("near-simultaneous orbital contacts can shatter three moons in one event",async()=>{
+ const {ORBITS,findOrbitalImpact,MoonState}=await import("../src/dotnet-planet-model.js");
+ const moons=ORBITS.map(({radius},id)=>({id,radius,state:MoonState.ORBITING,cooldown:0}));
+ assert.equal(findOrbitalImpact(moons,104.95,104.98),null);
+ const event=findOrbitalImpact(moons,104.98,105.02);
+ assert.equal(event.kind,"fragment");
+ assert.deepEqual([...event.bodies.keys()].map(moon=>moon.id),[3,11,2]);
+ assert.ok(event.chain[0].at<=105.02);
+ assert.ok(event.chain[1].at>105.02);
+ assert.equal(event.bodies.get(moons[2]),event.chain[1]);
+});
+
 test("impact response distinguishes angle and energy and preserves normal momentum",async()=>{
  const {impactResponse}=await import("../src/dotnet-planet-model.js");
  const p={x:0,y:0,z:0}, b={x:.4,y:0,z:0};
@@ -167,14 +179,13 @@ test("impact response distinguishes angle and energy and preserves normal moment
  assert.equal(response(.75).contact.x,.2);
 });
 
-test("a physical reconstruction completes after fifteen seconds, then starts cooldown",async()=>{
- const {MoonState, moonStateAt, reconstructionWeight, COLLISION_COOLDOWN}=await import("../src/dotnet-planet-model.js");
+test("a shattered moon reforms over fifteen seconds",async()=>{
+ const {MoonState, moonStateAt, reconstructionWeight}=await import("../src/dotnet-planet-model.js");
  assert.deepEqual([0,.13,.14,4,10.999,11,13,14.999,15].map(moonStateAt),[
   MoonState.IMPACT,MoonState.IMPACT,MoonState.FRAGMENTED,MoonState.FRAGMENTED,MoonState.FRAGMENTED,
   MoonState.REASSEMBLING,MoonState.REASSEMBLING,MoonState.REASSEMBLING,MoonState.ORBITING,
  ]);
  assert.deepEqual([4,11,13,15,17].map(reconstructionWeight),[0,0,.5,1,1]);
- assert.ok(COLLISION_COOLDOWN>15);
 });
 
 test("the globe arcball follows pointer directions in screen space",async()=>{

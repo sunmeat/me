@@ -1,9 +1,10 @@
 """Bake the fictional .NET atlas. Run from the repository root with NumPy, SciPy and Pillow."""
+from heapq import heappop, heappush
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
-from scipy.ndimage import gaussian_filter, map_coordinates, zoom
+from PIL import Image, ImageDraw
+from scipy.ndimage import gaussian_filter, map_coordinates
 
 OUTPUT = Path("public/dotnet-universe")
 OUTPUT.mkdir(exist_ok=True)
@@ -39,6 +40,51 @@ def save(data, name, quality):
     image.save(OUTPUT / f"{name}-4k.webp", quality=quality, method=5)
 
 
+def rivers(elevation, land, moisture):
+    """Fill drainage basins from the coast and route runoff toward the ocean."""
+    stride = 6
+    h = elevation[::stride, ::stride]
+    inland = land[::stride, ::stride]
+    rows, cols = h.shape
+    parent = np.full(h.size, -1, dtype=np.int32)
+    visited = ~inland.copy()
+    coast = np.roll(inland, 1, axis=1) | np.roll(inland, -1, axis=1)
+    coast[1:] |= inland[:-1]
+    coast[:-1] |= inland[1:]
+    queue = [(0., int(i)) for i in np.flatnonzero(visited & coast)]
+    order = []
+    neighbors = [(-1,0),(1,0),(0,-1),(0,1),(-1,-1),(-1,1),(1,-1),(1,1)]
+    while queue:
+        height, index = heappop(queue)
+        y, x = divmod(index, cols)
+        for dy, dx in neighbors:
+            ny, nx = y+dy, (x+dx) % cols
+            if ny < 0 or ny >= rows or visited[ny, nx]:
+                continue
+            visited[ny, nx] = True
+            target = ny*cols+nx
+            parent[target] = index
+            order.append(target)
+            heappush(queue, (max(height, h[ny, nx]), target))
+    flow = ((.22+moisture[::stride, ::stride]) * inland).ravel()
+    for index in reversed(order):
+        flow[parent[index]] += flow[index]
+    channels = Image.new("L", (WIDTH, HEIGHT))
+    draw = ImageDraw.Draw(channels)
+    for index in order:
+        runoff = flow[index]
+        if runoff < 8:
+            continue
+        y, x = divmod(index, cols)
+        ny, nx = divmod(int(parent[index]), cols)
+        dx = int((nx-x+1) % cols)-1
+        x0, x1 = x*stride, x*stride+dx*stride
+        width = int(np.clip(np.log2(runoff/7)*.54+1, 1, 7))
+        for shift in ([0, WIDTH] if x1 < 0 else [0, -WIDTH] if x1 >= WIDTH-stride else [0]):
+            draw.line((x0+shift, y*stride, x1+shift, ny*stride), fill=245, width=width)
+    return gaussian_filter(np.asarray(channels, np.float32)/255, .65, mode=("nearest","wrap"))
+
+
 def atlas():
     # Broad tectonic provinces with domain-warped, multiscale shorelines.
     warp_x = U + (noise(U,V,8)-.5)*.074 + (noise(U,V,21)-.5)*.026
@@ -61,9 +107,11 @@ def atlas():
     grain = noise(U,V,606)
     mass = shelves - .46 + .47*(low-.5) + .24*(medium-.5) + .13*(high-.5) + .071*(fine-.5) + .017*(grain-.5)
     land = mass > 0
-    ridge = (1-np.abs(2*noise(warp_x,warp_y,24)-1))**4
-    mountains = ridge * clamp((noise(U,V,16)-.32)*2.2) * clamp(mass*4.5)
-    elevation = clamp(mass)*.38 + mountains*.54 + .072*high + .035*fine + .023*grain
+    faults = 2*noise(warp_x,warp_y,18)-1
+    ridge = (1-np.abs(faults+(high-.5)*.14))**5
+    range_mask = clamp((noise(U,V,12)-.24)*2.4) * clamp(mass*6)
+    mountains = ridge * range_mask * (.59+.41*medium)
+    elevation = clamp(mass)*.42 + mountains*.64 + .064*high + .023*fine + .012*grain
     moist = clamp(.63*noise(warp_x,warp_y,13)+.37*medium-(np.exp(-((np.abs(V-.5)-.165)/.067)**2)*.22))
     latitude = np.abs(V-.5)*2
     temperature = 1-latitude-.82*elevation + (low-.5)*.15
@@ -75,45 +123,31 @@ def atlas():
     painted(colors,[81,104,57],land)
     painted(colors,[34,71,45],land*clamp((moist-.39)*3.5))
     painted(colors,[171,134,83],land*clamp((.49-moist)*4)*clamp((temperature-.31)*4))
-    painted(colors,[97,84,72],land*clamp((elevation-.25)*3.9))
+    painted(colors,[125,108,91],land*clamp((elevation-.23)*3.5))
     ice = clamp((latitude + (high-.5)*.09 + (low-.5)*.14-.89)*16)
-    snow = clamp((.205-temperature)*8) * land
+    snow = clamp((.24-temperature+(high-.5)*.17)*6) * land
     painted(colors,[214,227,229],np.maximum(ice,snow))
-    # Trace drainage on the reduced elevation grid, then blend the channels into the atlas.
-    h = elevation[::8,::8].copy()
-    h[~land[::8,::8]] = -1
-    flow = np.zeros_like(h)
-    yy,xx = np.indices(h.shape)
-    yy2,xx2 = yy.copy(),xx.copy()
-    best = h.copy()
-    for dy,dx in [(-1,-1),(-1,0),(-1,1),(0,-1),(0,1),(1,-1),(1,0),(1,1)]:
-        y,x = np.clip(yy+dy,0,h.shape[0]-1),(xx+dx)%h.shape[1]
-        lower = h[y,x] < best
-        yy2[lower],xx2[lower],best[lower] = y[lower],x[lower],h[y[lower],x[lower]]
-    runoff = (h > 0)*(.15+moist[::8,::8])
-    for _ in range(26):
-        flow.fill(0)
-        np.add.at(flow, (yy2,xx2), runoff)
-        runoff = flow*.91 + (h > 0)*(.15+moist[::8,::8])
-    river = zoom(clamp((runoff-2.15)*.26),8,order=1)
-    lake = land*clamp((-.038+(noise(warp_x,warp_y,43)-.5)*.18)*18)*clamp((.15-elevation)*7)
-    painted(colors,[29,92,111],land*np.maximum(river*.6,lake))
-    colors *= (.88 + grain*.19 + (fine-.5)*.12)[..., None]
-    height = (land*elevation + np.maximum(mass,0)*.28).astype(np.float32)
-    dy, dx = np.gradient(gaussian_filter(height, .75, mode=("nearest","wrap")))
-    # Derivatives encoded in RG, settlement intensity in B. The shader uses a tangent basis.
-    detail = np.empty_like(colors)
-    detail[...,0] = 127.5-clamp_signed(dx*27)*127
-    detail[...,1] = 127.5+clamp_signed(dy*23)*127
-    city = noise(U,V,520)
-    districts = clamp((noise(U,V,95)-.49)*3.8)
-    detail[...,2] = 255*land*clamp((city-.70)*5)*districts*clamp((.38-elevation)*5)*clamp((temperature-.17)*4)
-    save(colors,"surface",86)
-    save(detail,"relief",91)
+    river = rivers(elevation, land, moist)*land*(1-ice)
+    valley = gaussian_filter(river, 3, mode=("nearest","wrap"))
+    lake = land*clamp((-.045+(noise(warp_x,warp_y,43)-.5)*.17)*19)*clamp((.135-elevation)*8)
+    painted(colors,[35,70,40],valley*.95)
+    painted(colors,[22,83,110],np.maximum(river*.96,lake))
+    colors *= (.86 + grain*.23 + (fine-.5)*.15)[..., None]
+    height = clamp((elevation-.075)*clamp(mass*15) - valley*.19)
+    height = gaussian_filter(height, .8, mode=("nearest","wrap"))
+    # A lossless 12-bit height in R and G keeps the displaced mesh free of terraces.
+    water = np.maximum((~land)*(1-ice),np.maximum(river,lake))
+    for size, w, h in [("4k",WIDTH,HEIGHT),("2k",WIDTH//2,HEIGHT//2)]:
+        resized_height = height if size == "4k" else zoom_height(height, w, h)
+        height_map = np.minimum(65520, np.uint32(resized_height*65535+8)) & 0xfff0
+        water_map = Image.fromarray(np.uint8(water*255)).resize((w,h),Image.Resampling.LANCZOS)
+        detail = np.stack([height_map>>8,height_map&255,np.asarray(water_map)],axis=-1)
+        Image.fromarray(np.uint8(detail)).save(OUTPUT / f"relief-{size}.webp",lossless=True,method=5)
+    save(colors,"surface",90)
 
 
-def clamp_signed(x):
-    return np.clip(x,-1,1)
+def zoom_height(height, width, height_px):
+    return clamp(np.asarray(Image.fromarray(height).resize((width,height_px),Image.Resampling.LANCZOS)))
 
 
 def cloud_deck():
@@ -133,7 +167,14 @@ def cloud_deck():
     latitude = np.abs(V-.5)*2
     density = (.46*large + .25*medium + .16*small + .09*fine + .04*dust
                + .04*np.sin(y*48) - .06*latitude**3)
-    save(255*clamp((density-.43)*3.4),"clouds",87)
+    storm = np.zeros_like(U)
+    for cx,cy in [(.48,.29),(.73,.63),(.16,.59),(.93,.32),(.58,.67)]:
+        d = np.hypot(wrapped_distance(U,cx)*2,V-cy)
+        storm = np.maximum(storm,np.exp(-(d/.037)**2))
+    cover = clamp((density-.46)*3.9+storm*.47)
+    towers = clamp(.43*medium+.37*small+.20*fine+storm*.43)
+    cirrus = clamp((.61*medium+.27*fine+.12*dust-.47)*3)*clamp(cover+.12)
+    save(255*np.stack([cover,towers,cirrus],axis=-1),"clouds",89)
 
 
 def nebula():
@@ -149,4 +190,5 @@ def nebula():
 if __name__ == "__main__":
     atlas()
     cloud_deck()
-    nebula()
+    if not (OUTPUT / "nebula.webp").exists():
+        nebula()
