@@ -397,7 +397,7 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
    moon.bloom.material.uniforms.opacity.value=.21+moon.highlight*.22;
   }
 
-  const focused=moons[grabbed]??moons[selected];
+  const focused=tracked===null?(moons[grabbed]??moons[selected]):null;
   moonGlow.visible=beam.visible=!!focused?.mesh.visible;
   if(focused?.mesh.visible){
    moonGlow.position.copy(focused.mesh.position);moonGlow.scale.setScalar(focused.radius*1.10);

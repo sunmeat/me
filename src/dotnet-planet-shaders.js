@@ -98,7 +98,7 @@ void main(){
  if(detail>.02){
   waves=(noise3(local*216.+vec3(cloudOffset*90.))-.5)*detail;
   float ridges=terrainHeight(local), fine=noise3(local*372.);
-  float rock=detail*(1.-water)*smoothstep(.01,.06,height);
+  float rock=detail*(1.-water)*smoothstep(.005,.029,height);
   pigment*=1.+rock*((ridges-.64)*.58+(fine-.5)*.25);
   height+=(ridges-.64)*rock*.0026+waves*water*.00048;
  }
