@@ -1,6 +1,6 @@
 import * as T from "three";
 import {CAMERA_Z, PLANET_RADIUS, MoonState, ORBITS, SYSTEM_COLLISION_INTERVAL, findOrbitalImpact, orbitPosition, trackballPoint, zoomDistance} from "./dotnet-planet-model.js";
-import {loadAtlas} from "./dotnet-planet-texture.js";
+import {loadAtlas,promoteSurfaceAtlas} from "./dotnet-planet-texture.js";
 import {atmosphereFragment, auroraFragment, cloudFragment, moonFragment, planetFragment, sphereVertex} from "./dotnet-planet-shaders.js";
 import {createBloom, createDebris, createSpace} from "./dotnet-planet-effects.js";
 
@@ -10,6 +10,13 @@ export function createResourcePool() {
   own(resource){resources.add(resource);return resource;},
   dispose(){for(const resource of resources)resource.dispose();resources.clear();},
  };
+}
+
+// Orbital simulation and impact fragments share the globe's interactive 3D transform.
+export function createOrbitalRig(){
+ const world=new T.Group(), orbiters=new T.Group();
+ world.add(orbiters);
+ return {world,orbiters};
 }
 
 const beamVertex=`
@@ -58,8 +65,8 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
  const sunlight=new T.DirectionalLight(0xffedd8,2.1);
  sunlight.position.copy(sun);
  scene.add(ambient,sunlight);
- const sphere=own(new T.SphereGeometry(1,mobile?64:96,mobile?42:64));
- const satellite=own(new T.SphereGeometry(1,mobile?26:40,mobile?18:28));
+ const sphere=own(new T.SphereGeometry(1,mobile?80:128,mobile?56:80));
+ const satellite=own(new T.SphereGeometry(1,mobile?34:56,mobile?24:36));
  const distant=own(new T.SphereGeometry(1,20,14));
  const additive={transparent:true,depthWrite:false,blending:T.AdditiveBlending};
  const material=(fragmentShader,uniforms,options)=>own(new T.ShaderMaterial({
@@ -71,7 +78,7 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   group.add(object);
   return object;
  };
- const world=new T.Group();
+ const {world,orbiters}=createOrbitalRig();
  const globe=new T.Group();
  const axis=new T.Group();
  axis.rotation.z=-.24;
@@ -88,17 +95,19 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
  planet.renderOrder=1;clouds.renderOrder=2;aurora.renderOrder=3;atmosphere.renderOrder=4;
  const angular=(id,mesh,yaw=0,pitch=0)=>({id,mesh,yaw,pitch,vx:0,vy:0,ramp:1});
  world.rotation.set(-.17,-1.30,0,"YXZ");
+ // Preserve the original framing; only changes to the rig's pose move its orbits.
+ orbiters.quaternion.copy(world.quaternion).invert();
  const earth={ramp:1};
  const dragFrom=new T.Vector3(),dragTo=new T.Vector3(),rotationAxis=new T.Vector3();
  const globeVelocity=new T.Vector3(),rotation=new T.Quaternion();
- const moonGlow=mesh(satellite,material(atmosphereFragment,{strength:{value:1.95}},additive),1,scene);
+ const moonGlow=mesh(satellite,material(atmosphereFragment,{strength:{value:1.95}},additive),1,orbiters);
  moonGlow.visible=false;moonGlow.renderOrder=4;
  const moons=products.map((product,id)=>{
   const color=new T.Color(product.color);
   const radius=ORBITS[id].radius;
   const object=mesh(satellite,material(moonFragment,{
    kind:{value:id},brand:{value:color},energy:{value:0},time:{value:0},shattered:{value:0},
-  }),radius,scene);
+  }),radius,orbiters);
   object.userData.bodyId=id;
   return {...angular(id,object,id*.68,(id%4-1.5)*.17),color,radius,state:MoonState.ORBITING,cooldown:0};
  });
@@ -112,28 +121,28 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   uniforms:{time:{value:0},tint:{value:new T.Color()}},
  }));
  const beam=new T.Line(beamGeo,beamMaterial);
- beam.visible=false;beam.frustumCulled=false;scene.add(beam);
+ beam.visible=false;beam.frustumCulled=false;orbiters.add(beam);
  const space=createSpace(scene,own,mobile,nebulaMap);
- const bloom=createBloom(scene,own);
+ const bloom=createBloom(orbiters,own);
  const emission=new Set([1,2,7,10,12,13]);
  for(const moon of moons){
   if(!emission.has(moon.id))continue;
   moon.bloom=bloom(moon.id===7?new T.Color(0xff9758):moon.color,0);
  }
- const debris=createDebris(scene,own,moons,mobile,satellite,bloom);
+ const debris=createDebris(orbiters,own,moons,mobile,satellite,bloom);
  const raycaster=new T.Raycaster(), cursor=new T.Vector2(), intersect=[];
  const projected=new T.Vector3(), projectedEdge=new T.Vector3(), direction=new T.Vector3();
- const rayDirection=new T.Vector3();
+ const rayDirection=new T.Vector3(), moonCenter=new T.Vector3();
  const layout=moons.map(()=>({x:0,y:0,w:0,z:0,visible:false,intact:true}));
  const motion=new T.Vector2();
  let time=0,worldSpin=0,lastImpact=-14,quality=1,pixelRatio=1;
  let accumulated=0,samples=0,qualityWindow=0,seenFirstFrame=false,reducedLast=false,disposed=false;
- let framebufferSide=0;
+ let framebufferSide=0, detailRequested=false;
  function resize() {
-  const preferredDpr=Math.min(devicePixelRatio||1,mobile?1.35:1.65);
+  const preferredDpr=Math.min(devicePixelRatio||1,mobile?1.6:2);
   const rect=canvas.getBoundingClientRect();
   const size=Math.max(1,Math.floor(Math.min(rect.width,rect.height)));
-  pixelRatio=Math.max(.64,Math.min(preferredDpr*(.49+.51*quality),1180/size));
+  pixelRatio=Math.max(.64,Math.min(preferredDpr*(.49+.51*quality),(mobile?1250:1680)/size));
   const effectiveSide=Math.round(size*pixelRatio);
   if(effectiveSide===framebufferSide)return;
   framebufferSide=effectiveSide;
@@ -252,6 +261,10 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   time+=dt;
   camera.position.z=reduced?targetDistance:T.MathUtils.lerp(camera.position.z,targetDistance,1-Math.exp(-dt*13));
   const close=T.MathUtils.smoothstep(CAMERA_Z-camera.position.z,.6,4.8);
+  if(!detailRequested&&close>.38&&quality>=.68){
+   detailRequested=true;
+   promoteSurfaceAtlas(renderer,surfaceMap,reliefMap,()=>!disposed).catch(()=>{});
+  }
   planet.material.uniforms.surfaceDetail.value=T.MathUtils.lerp(.16,quality,close);
   advanceGlobe(dt,grabbed,reduced);
   globe.rotation.y=worldSpin;
@@ -271,7 +284,8 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
    const aim=moon.id===selected||moon.id===grabbed?1:0;
    moon.highlight=reduced?aim:T.MathUtils.lerp(moon.highlight??0,aim,1-Math.exp(-dt*12));
    advance(moon,dt,grabbed,reduced);
-   moon.mesh.geometry=quality<.68||moon.mesh.position.z<-.8?distant:satellite;
+   moonCenter.copy(moon.mesh.position).applyQuaternion(orbiters.quaternion).applyQuaternion(world.quaternion);
+   moon.mesh.geometry=quality<.68||moonCenter.z<-.8?distant:satellite;
   }
   if(reduced&&!reducedLast)debris.finish(time);
   reducedLast=reduced;
@@ -310,7 +324,7 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   space.update(time,motion,reduced,quality);
   renderer.render(scene,camera);
   for(const moon of moons){
-   const center=moon.mesh.position;
+   const center=moonCenter.setFromMatrixPosition(moon.mesh.matrixWorld);
    projected.copy(center).project(camera);
    projectedEdge.copy(center);projectedEdge.x+=moon.mesh.scale.x;projectedEdge.project(camera);
    const p=layout[moon.id];
