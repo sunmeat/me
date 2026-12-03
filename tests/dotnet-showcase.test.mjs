@@ -110,33 +110,98 @@ test("Nexus is localized and follows Pulse on the homepage and catalog",async()=
  for(const language of SUPPORTED_LANGUAGES){const t=showcaseCopy(language);assert.equal(t.roadmapItems.length,3);assert.ok(t.roadmapItems.every(p=>p[0]&&p[1]));assert.ok(t.development&&t.pause&&t.play&&t.roadmap);}
  });
 
-test("planet scene models fourteen true 3D moons, tilted orbits and occultation",async()=>{
- const {sampleMoons,ORBIT_PLANES,orbitPoint,projectPoint,isOcculted,sphereMesh,REGIONS,OCEANS}=await import("../src/dotnet-planet-model.js");
- assert.equal(ORBIT_PLANES.length,3);
- assert.equal(sampleMoons(0).length,14);
- assert.notDeepEqual(sampleMoons(0),sampleMoons(10));
- for(const group of ORBIT_PLANES){
-  for(let i=0;i<32;i++)assert.ok(Math.abs(Math.hypot(...orbitPoint(group,i*Math.PI/16))-group.radius)<1e-9);
+
+test("fourteen independent tilted orbits obey their periods and clear the globe",async()=>{
+ const {ORBITS,PLANET_RADIUS,orbitPosition}=await import("../src/dotnet-planet-model.js");
+ const {ecosystemPackages}=await import("../src/dotnet-showcase-data.js");
+ assert.equal(ORBITS.length,ecosystemPackages.length);
+ assert.equal(new Set(ORBITS.map(o=>o.period)).size,14);
+ assert.deepEqual(new Set(ORBITS.map(o=>o.direction)),new Set([-1,1]));
+ for(const orbit of ORBITS){
+  const first=orbitPosition(orbit,0,{});
+  const completed=orbitPosition(orbit,orbit.period,{});
+  assert.ok(Math.hypot(first.x-completed.x,first.y-completed.y,first.z-completed.z)<1e-8);
+  const points=Array.from({length:100},(_,i)=>orbitPosition(orbit,orbit.period*i/100,{}));
+  assert.ok(points.some(p=>p.z>1)&&points.some(p=>p.z< -1));
+  const distance=points.map(p=>Math.hypot(p.x,p.y,p.z));
+  assert.ok(Math.min(...distance)>PLANET_RADIUS+orbit.radius);
+  assert.ok(Math.max(...distance)-Math.min(...distance)>orbit.axis*orbit.eccentricity);
  }
- for(let t=0;t<120;t+=.25)for(const m of sampleMoons(t)){
-  const p=projectPoint(m.position,.12,-.1);
-  assert.ok([p.x,p.y,p.z,p.k].every(Number.isFinite));assert.ok(p.k>0);
- }
- assert.equal(isOcculted([0,0,-3]),true);assert.equal(isOcculted([0,0,3]),false);
- const mesh=sphereMesh();assert.ok(mesh.vertices instanceof Float32Array);assert.ok(mesh.indices instanceof Uint16Array);assert.equal(mesh.indices.length,48*32*6);
- for(const name of ["ASP.NET","Sunmeatia","WinForms","WPF"])assert.ok(REGIONS.some(r=>r.name===name));
- for(const name of ["CLR Ocean","NuGet Sea","Roslyn Ocean","Kestrel Gulf"])assert.ok(OCEANS.some(r=>r.name===name));
 });
-test("hero uses a lazy WebGL renderer, depth buffer, bounded resolution and fallback",async()=>{
+
+test("natural close approaches use spheres and skip grabbed, recovering, and cooling moons",async()=>{
+ const {ORBITS, findCollision, MoonState, orbitPosition, spheresIntersect}=await import("../src/dotnet-planet-model.js");
+ const moon=(x,y,z)=>({mesh:{position:{x,y,z}},radius:.4,state:MoonState.ORBITING,cooldown:0});
+ const a=moon(0,0,0), b=moon(.6,0,0), rear=moon(0,0,3);
+ assert.equal(spheresIntersect(a.mesh.position,rear.mesh.position,.8),false);
+ assert.equal(spheresIntersect(a.mesh.position,{x:.8,y:0,z:0},.8),false);
+ assert.deepEqual(findCollision([a,b,rear],0),[a,b]);
+ assert.equal(findCollision([a,b],0,b),null);
+ b.state=MoonState.FRAGMENTED;
+ assert.equal(findCollision([a,b],1),null);
+ b.state=MoonState.ORBITING;
+ b.cooldown=22;
+ assert.equal(findCollision([a,b],21.99),null);
+ assert.deepEqual(findCollision([a,b],22),[a,b]);
+ let encounter=null;
+ for(let t=8;t<45&&!encounter;t+=1/60){
+  encounter=findCollision(ORBITS.map(orbit=>({
+   mesh:{position:orbitPosition(orbit,t,{})},radius:orbit.radius,state:MoonState.ORBITING,cooldown:0,
+  })),t);
+ }
+ assert.ok(encounter);
+});
+
+test("a physical reconstruction completes after fifteen seconds, then starts cooldown",async()=>{
+ const {MoonState, moonStateAt, reconstructionWeight, COLLISION_COOLDOWN}=await import("../src/dotnet-planet-model.js");
+ assert.deepEqual([0,.49,.5,4,10.999,11,13,14.999,15].map(moonStateAt),[
+  MoonState.IMPACT,MoonState.IMPACT,MoonState.FRAGMENTED,MoonState.FRAGMENTED,MoonState.FRAGMENTED,
+  MoonState.REASSEMBLING,MoonState.REASSEMBLING,MoonState.REASSEMBLING,MoonState.ORBITING,
+ ]);
+ assert.deepEqual([4,11,13,15,17].map(reconstructionWeight),[0,0,.5,1,1]);
+ assert.ok(COLLISION_COOLDOWN>15);
+});
+
+test("pointer input distinguishes activation, captured drags, movement threshold, and cancellation",async()=>{
+ const {createPointerGesture,advancePointerGesture,isPointerActivation}=await import("../src/dotnet-planet-model.js");
+ const gesture=createPointerGesture(9,100,100,"mouse",3);
+ assert.equal(advancePointerGesture(gesture,102,103),null);
+ assert.ok(isPointerActivation(gesture,false,3));
+ assert.ok(!isPointerActivation(gesture,true,3));
+ assert.ok(!isPointerActivation(gesture,false,4));
+ assert.deepEqual(advancePointerGesture(gesture,104,104),[4,4]);
+ assert.deepEqual(advancePointerGesture(gesture,100,100),[-4,-4]);
+ assert.ok(!isPointerActivation(gesture,false,3));
+ const touch=createPointerGesture(10,0,0,"touch",-1);
+ assert.equal(advancePointerGesture(touch,7,0),null);
+ assert.deepEqual(advancePointerGesture(touch,9,0),[9,0]);
+});
+
+test("disposal is idempotent across shared WebGL geometries, materials, and textures",async()=>{
+ const {createResourcePool}=await import("../src/dotnet-planet-renderer.js");
+ const {SphereGeometry,ShaderMaterial,Texture}=await import("three");
+ const resources=[new SphereGeometry(),new ShaderMaterial(),new Texture()];
+ const released=[];
+ const pool=createResourcePool();
+ resources.forEach((resource,i)=>{
+  resource.addEventListener("dispose",()=>released.push(i));
+  assert.equal(pool.own(resource),resource);
+ });
+ pool.own(resources[0]);
+ pool.dispose();
+ pool.dispose();
+ assert.deepEqual(released,[0,1,2]);
+});
+
+test("the atlas and Vercel rewrites cover the intended geography and all thirteen routes",async()=>{
  const {readFileSync}=await import("node:fs");
- const page=readFileSync("src/components/DotnetShowcase.jsx","utf8");
- const renderer=readFileSync("src/dotnet-planet-renderer.js","utf8");
- const orbit=readFileSync("src/components/styles/DotnetOrbit.css","utf8");
- assert.match(page,/import\("\.\.\/dotnet-planet-renderer\.js"\)/);
- assert.match(page,/requestAnimationFrame/);assert.match(page,/IntersectionObserver/);
- assert.match(page,/webglcontextlost/);assert.match(page,/prefers-reduced-motion/);
- assert.match(renderer,/getContext\("webgl"/);assert.match(renderer,/gl\.DEPTH_TEST/);
- assert.match(renderer,/gl\.drawElements\(gl\.TRIANGLES/);assert.match(renderer,/Math\.min\(960/);
- assert.match(orbit,/dn-planet-fallback/);assert.doesNotMatch(page,/dn-orbit-control|motionPaused|sampleOrbitalField/);
- assert.doesNotMatch(orbit,/\.dn-edition|\.dn-product-grid/);
+ const {ATLAS}=await import("../src/dotnet-planet-texture.js");
+ assert.deepEqual([0,1,2].map(tier=>ATLAS.filter(row=>row[3]===tier).length),[12,24,15]);
+ assert.equal(new Set(ATLAS.map(row=>row[0])).size,ATLAS.length);
+ assert.ok(ATLAS.every(([,x,y])=>x>=0&&x<=1&&y>=0&&y<=1));
+ const config=JSON.parse(readFileSync("vercel.json"));
+ const localized=config.rewrites.find(rule=>rule.source.startsWith("/dotnet/:language("));
+ assert.deepEqual(localized.source.match(/\((.*)\)/)[1].split("|").sort(),SUPPORTED_LANGUAGES.filter(l=>l!=="uk").sort());
+ assert.equal(config.rewrites.find(rule=>rule.source==="/dotnet").destination,"/__pages/dotnet.html");
+ assert.equal(config.redirects.find(rule=>rule.source==="/dotnet/uk").destination,"/dotnet");
 });

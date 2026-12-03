@@ -1,0 +1,370 @@
+import * as T from "three";
+import {COLLISION_COOLDOWN, IMPACT_END, MoonState, RECOVERY_TIME, moonStateAt, randomGenerator, reconstructionWeight} from "./dotnet-planet-model.js";
+import {moonFragment} from "./dotnet-planet-shaders.js";
+
+const additive = {transparent:true, depthWrite:false, blending:T.AdditiveBlending};
+const pointVertex = `
+attribute vec3 tint;
+attribute float phase, size;
+uniform float time, pixelRatio, opacity, twinkle;
+varying vec4 vTint;
+void main(){
+ vec4 p=modelViewMatrix*vec4(position,1.);
+ gl_Position=projectionMatrix*p;
+ gl_PointSize=clamp(size*pixelRatio*24./max(2.,-p.z),1.,12.);
+ float pulse=1.-twinkle*(.18+.18*sin(phase+time*(.62+phase*.18)));
+ vTint=vec4(tint,opacity*pulse);
+}
+`;
+const pointFragment = `
+varying vec4 vTint;
+void main(){
+ float r=length(gl_PointCoord-.5)*2.;
+ gl_FragColor=vec4(vTint.rgb,(exp(-r*r*5.)-.0067)*(1.-smoothstep(.79,1.,r))*vTint.a);
+ #include <colorspace_fragment>
+}
+`;
+
+// Screen-facing halos add bloom only around emissive bodies and impacts.
+export function createBloom(scene, resources){
+ const geometry=resources(new T.PlaneGeometry(2,2));
+ return (color,opacity)=>{
+  const material=resources(new T.ShaderMaterial({...additive,
+   uniforms:{tint:{value:color},opacity:{value:opacity}},
+   vertexShader:`varying vec2 offset; void main(){offset=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   fragmentShader:`
+    varying vec2 offset;
+    uniform vec3 tint;
+    uniform float opacity;
+    void main(){
+     float radius=dot(offset,offset);
+     float alpha=exp(-radius*7.)*(1.-smoothstep(.56,1.,radius))*opacity;
+     gl_FragColor=vec4(tint,alpha);
+     #include <colorspace_fragment>
+    }`,
+  }));
+  const glow=new T.Mesh(geometry,material);
+  glow.renderOrder=5;
+  scene.add(glow);
+  return glow;
+ };
+}
+
+function makePoints(resources,count,random,twinkle) {
+ const geometry = resources(new T.BufferGeometry());
+ const data = {position:new Float32Array(count*3),tint:new Float32Array(count*3),
+  phase:new Float32Array(count),size:new Float32Array(count)};
+ for (let i=0;i<count;i++) data.phase[i]=random()*9;
+ for (const [name,array] of Object.entries(data)) {
+  const attribute = new T.BufferAttribute(array,name==="position"||name==="tint"?3:1);
+  if (!twinkle && name==="position") attribute.setUsage(T.DynamicDrawUsage);
+  geometry.setAttribute(name,attribute);
+ }
+ const material = resources(new T.ShaderMaterial({...additive,vertexShader:pointVertex,fragmentShader:pointFragment,
+  uniforms:{time:{value:0},pixelRatio:{value:1},opacity:{value:1},twinkle:{value:twinkle}},
+ }));
+ return {points:new T.Points(geometry,material),geometry,material,data};
+}
+
+export function createSpace(scene, resources, mobile, nebulaMap) {
+ const random = randomGenerator(33885);
+ const space = new T.Group();
+ scene.add(space);
+ const nebula = resources(new T.ShaderMaterial({
+  depthWrite:false,transparent:true,
+  uniforms:{time:{value:0}, drift:{value:new T.Vector2()}, nebulaMap:{value:nebulaMap}},
+  vertexShader:`varying vec2 vUv; void main(){vUv=uv; gl_Position=vec4(position.xy, .999, 1.);}`,
+  fragmentShader:`
+   varying vec2 vUv;
+   uniform float time;
+   uniform vec2 drift;
+   uniform sampler2D nebulaMap;
+   void main(){
+    vec2 p=vUv-.5+drift;
+    float border=1.-smoothstep(.35,.50,max(abs(vUv.x-.5),abs(vUv.y-.5)));
+    float edge=(1.-smoothstep(.25,.68,length(p)))*border;
+    vec3 field=texture2D(nebulaMap,vUv*.80+.07+drift+vec2(time*.0016,-time*.0008)).rgb;
+    float n=field.r;
+    float warp=texture2D(nebulaMap,vUv*.91+.04+drift+vec2(-time*.0009,time*.0006)).g;
+    float filament=exp(-abs(p.y+p.x*.66+.25*(warp-.5))*7.);
+    float cloud=pow(max(warp-.23,0.),1.55)*filament;
+    float dust=exp(-dot(p-vec2(.31,-.08),p-vec2(.31,-.08))*9.)*n;
+    vec3 hue=mix(vec3(.29,.13,.53),vec3(.05,.28,.66),smoothstep(-.35,.36,p.x-p.y*.4));
+    vec2 q=vec2(p.x+.31,p.y-.31);
+    q=mat2(.8,-.6,.6,.8)*q*vec2(1.,3.8);
+    float gal=exp(-length(q)*35.)+.23*exp(-length(q)*12.);
+    vec3 color=vec3(.019,.029,.077)+hue*(cloud*1.33+dust*.14)+vec3(.45,.51,.77)*gal*.61;
+    gl_FragColor=vec4(color,edge*.82);
+    #include <colorspace_fragment>
+   }`,
+ }));
+ const background = new T.Mesh(resources(new T.PlaneGeometry(2,2)),nebula);
+ background.frustumCulled=false;
+ background.renderOrder=-10;
+ scene.add(background);
+ const maxStars = mobile ? 540 : 1050;
+ const stars = makePoints(resources,maxStars,random,1);
+ for (let i=0;i<maxStars;i++) {
+  const depth=9+Math.floor(random()*4)*10+random()*8;
+  stars.data.position.set([(random()-.5)*depth*.85,(random()-.5)*depth*.85,10-depth],i*3);
+  const bright=.12+Math.pow(random(),3.0)*.91;
+  stars.data.tint.set([bright*(.65+random()*.48),bright*(.75+random()*.26),bright],i*3);
+  stars.data.size[i]=.48+random()**4*1.52;
+ }
+ stars.points.renderOrder=-9; space.add(stars.points);
+
+ const dust=makePoints(resources,mobile?42:100,random,0);
+ for(let i=0;i<dust.data.size.length;i++){
+  dust.data.position.set([(random()-.5)*12,(random()-.5)*12,(random()-.7)*14],i*3);
+  dust.data.tint.set([.22,.23,.39],i*3);
+  dust.data.size[i]=.28+random()*.5;
+ }
+ dust.material.uniforms.opacity.value=.44;
+ space.add(dust.points);
+
+ const stoneGeometry=resources(new T.IcosahedronGeometry(1,0));
+ const stoneMaterial=resources(new T.MeshStandardMaterial({color:0x4f4a60,roughness:1,flatShading:true}));
+ const rocks=Array.from({length:mobile?4:8},(_,i)=>{
+  const rock=new T.Mesh(stoneGeometry,stoneMaterial);
+  rock.scale.setScalar(.04+random()*.082);
+  rock.position.set((random()-.5)*11,(random()-.5)*11,-4-random()*8);
+  space.add(rock);
+  return {rock,x:rock.position.x,phase:i+random()*4};
+ });
+ const tailCount=mobile?43:68, tracks=4;
+ const comets=makePoints(resources,tailCount*tracks,random,0);
+ comets.points.frustumCulled=false;
+ space.add(comets.points);
+ const setQuality = (quality,pixelRatio) => {
+  stars.geometry.setDrawRange(0,Math.floor(maxStars*quality));
+  dust.geometry.setDrawRange(0,Math.floor(dust.data.size.length*quality));
+  for(const field of [stars,dust,comets]) field.material.uniforms.pixelRatio.value=pixelRatio;
+ };
+ function update(time,mouse,reduced,quality) {
+  if(!reduced){
+   space.position.x+=(mouse.x*.20-space.position.x)*.035;
+   space.position.y+=(mouse.y*.20-space.position.y)*.035;
+   nebula.uniforms.drift.value.set(-space.position.x*.041,-space.position.y*.041);
+  }
+  nebula.uniforms.time.value=time;
+  stars.material.uniforms.time.value=time;
+  dust.points.rotation.z=time*.009;
+  for(const {rock,x,phase} of rocks){
+   rock.position.x=x+Math.sin(time*.056+phase)*1.1;
+   rock.rotation.set(time*.11+phase,time*.08,time*.07);
+  }
+  const age=(time+4)%47;
+  const show=!reduced&&(age<6.3 || (age>29&&age<33.4));
+  comets.points.visible=show;
+  if(!show)return;
+  const shower=age>29, trackCount=shower?(quality>.69?4:2):1;
+  const trail=age-(shower?29:0);
+  comets.geometry.setDrawRange(0,tailCount*trackCount);
+  for(let j=0;j<trackCount;j++){
+   for(let i=0;i<tailCount;i++){
+    const k=j*tailCount+i, fraction=i/(tailCount-1), t=trail-j*.64-fraction*(shower?.66:2.05);
+    const streak=(1-fraction)**2.65*Math.min(1,Math.max(0,t)*5);
+    const offset=k*3;
+    comets.data.position[offset]=7.1-t*2.63+j*1.2;
+    comets.data.position[offset+1]=4.1-t*.94+j*.42+fraction*fraction*.19;
+    comets.data.position[offset+2]=-5-t*.25-j*.58;
+    comets.data.tint[offset]=.53*streak;
+    comets.data.tint[offset+1]=.73*streak;
+    comets.data.tint[offset+2]=streak;
+    comets.data.size[k]=(shower?.9:1.6)*(1-.66*fraction);
+   }
+  }
+  for(const name of ["position","tint","size"])comets.geometry.getAttribute(name).needsUpdate=true;
+ }
+ return {update,setQuality};
+}
+
+const wedgeVertex = `
+attribute vec3 aa,ab,ac,acentre;
+varying vec3 vWorld,vNormal,vLocal;
+varying vec2 vUv;
+void main(){
+ vec3 p=position.x<.5?aa:position.x<1.5?ab:position.x<2.5?ac:acentre*.42;
+ vLocal=p;
+ vUv=vec2(0.);
+ vec4 world=modelMatrix*instanceMatrix*vec4(p-acentre,1.);
+ vWorld=world.xyz; vNormal=vec3(0.,0.,1.);
+ gl_Position=projectionMatrix*viewMatrix*world;
+}
+`;
+
+function wedgeGeometry(resources, mobile) {
+ const geometry=resources(new T.InstancedBufferGeometry());
+ // Each triangle of a staggered geodesic patch becomes the outer face of a wedge.
+ geometry.setAttribute("position",new T.Float32BufferAttribute([
+  0,0,0,1,0,0,2,0,0, 0,0,0,3,0,0,1,0,0, 1,0,0,3,0,0,2,0,0, 2,0,0,3,0,0,0,0,0,
+ ],3));
+ const random=randomGenerator(24891), columns=mobile?7:10, bands=mobile?3:4;
+ const rows=Array.from({length:bands+1},(_,row)=>Array.from({length:columns},(_,col)=>{
+  const polar=(row+(row===0||row===bands?0:(random()-.5)*.40))*Math.PI/bands;
+  const longitude=(col+row*.31+(random()-.5)*.43)*Math.PI*2/columns;
+  return new T.Vector3(Math.sin(polar)*Math.cos(longitude), Math.cos(polar), Math.sin(polar)*Math.sin(longitude));
+ }));
+ const faces=[];
+ for(let row=0;row<bands;row++){
+  for(let col=0;col<columns;col++){
+   const next=(col+1)%columns;
+   if(row>0)faces.push([rows[row][col],rows[row][next],rows[row+1][col]]);
+   if(row<bands-1)faces.push([rows[row][next],rows[row+1][next],rows[row+1][col]]);
+  }
+ }
+ const centers=faces.map(([a,b,c])=>a.clone().add(b).add(c).multiplyScalar(1/3));
+ for(let k=0;k<3;k++) geometry.setAttribute(["aa","ab","ac"][k],
+  new T.InstancedBufferAttribute(Float32Array.from(faces.flatMap(face=>face[k].toArray())),3));
+ geometry.setAttribute("acentre",new T.InstancedBufferAttribute(Float32Array.from(centers.flatMap(center=>center.toArray())),3));
+ return {geometry,centers};
+}
+
+const flareVertex = `
+varying vec3 vWorld,vNormal;
+void main(){
+ vec4 p=modelMatrix*vec4(position,1.);
+ vWorld=p.xyz;vNormal=mat3(modelMatrix)*normal;
+ gl_Position=projectionMatrix*viewMatrix*p;
+}
+`;
+const flareFragment = `
+uniform vec3 tint;
+uniform float strength;
+varying vec3 vWorld,vNormal;
+void main(){
+ float r=abs(dot(normalize(vNormal),normalize(cameraPosition-vWorld)));
+ float rim=exp(-r*9.)*smoothstep(.01,.25,r);
+ gl_FragColor=vec4(tint,rim*strength);
+ #include <colorspace_fragment>
+}
+`;
+
+export function createDebris(scene, resources, moons, mobile, sphere, bloom) {
+ const {geometry,centers}=wedgeGeometry(resources,mobile);
+ const random=randomGenerator(38721);
+ const dummy=new T.Object3D(), scratch=new T.Vector3(), settled=new T.Vector3();
+ const spin=new T.Quaternion(), departure=new T.Vector3(), axis=new T.Vector3();
+ const shock=makePoints(resources,mobile?84:190,random,0);
+ shock.points.frustumCulled=false;
+ scene.add(shock.points);
+ const sparks=Array.from({length:shock.data.size.length},(_,i)=>{
+  const vector=new T.Vector3(random()-.5,random()-.5,random()-.5).normalize();
+  shock.data.size[i]=.48+random()*1.47;
+  return {vector, speed:.2+random()*2.45};
+ });
+ const flashUniforms={tint:{value:new T.Color()},strength:{value:0}};
+ const waveMaterial=resources(new T.ShaderMaterial({...additive,vertexShader:flareVertex,fragmentShader:flareFragment,
+  side:T.DoubleSide,forceSinglePass:true,uniforms:flashUniforms}));
+ const wave=new T.Mesh(sphere,waveMaterial);
+ wave.visible=false;scene.add(wave);
+ const origin=new T.Vector3();
+ const flashGlow=bloom(flashUniforms.tint.value,0);
+ flashGlow.visible=false;
+ let started=-Infinity, activePair=null;
+ for(const moon of moons){
+  const material=resources(new T.ShaderMaterial({vertexShader:wedgeVertex,fragmentShader:moonFragment,side:T.DoubleSide,
+   uniforms:{...moon.mesh.material.uniforms,shattered:{value:1}}}));
+  const mesh=new T.InstancedMesh(geometry,material,centers.length);
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  mesh.frustumCulled=false;mesh.visible=false;scene.add(mesh);
+  const fragments=centers.map(center=>({
+   center,
+   velocity:center.clone().normalize().multiplyScalar(.10+random()*.54)
+    .add(new T.Vector3(random()-.5,random()-.5,random()-.5).multiplyScalar(.41)),
+   axis:new T.Vector3(random()-.5,random()-.5,random()-.5).normalize(),
+   spin:(random()-.5)*3.2,
+  }));
+  moon.debris={mesh,fragments,origin:new T.Vector3(),pose:new T.Quaternion(),outward:new T.Vector3(),started:-Infinity};
+ }
+ function impact(a,b,time){
+  started=time;
+  activePair=[a,b];
+  origin.addVectors(a.mesh.position,b.mesh.position).multiplyScalar(.5);
+  flashUniforms.tint.value.copy(a.color).lerp(b.color,.5).lerp(new T.Color(0xffe5c2),.28);
+  for(const moon of activePair){
+   moon.state=MoonState.IMPACT;
+   const debris=moon.debris;
+   debris.started=time;
+   debris.origin.copy(moon.mesh.position);
+   debris.pose.copy(moon.mesh.quaternion);
+   debris.outward.copy(moon.mesh.position).sub(origin).normalize().multiplyScalar(.2);
+  }
+ }
+ function update(time,reduced,quality,pixelRatio){
+  const age=time-started;
+  const flash=age<1.9?Math.exp(-age*2.9):0;
+  wave.visible=flash>.008 && !reduced;
+  flashGlow.visible=wave.visible&&age<.85;
+  if(flashGlow.visible){
+   flashGlow.position.copy(origin);
+   flashGlow.position.z+=.19;
+   flashGlow.scale.setScalar(.43+age*.97);
+   flashGlow.material.uniforms.opacity.value=Math.exp(-age*7.2)*1.7;
+  }
+  if(wave.visible){
+   wave.position.copy(origin);
+   wave.scale.setScalar(.21+age*1.64);
+   flashUniforms.strength.value=flash*1.58;
+  }
+  shock.points.visible=age<5 && !reduced;
+  if(shock.points.visible){
+   const count=Math.floor(sparks.length*quality);
+   shock.geometry.setDrawRange(0,count);
+   shock.material.uniforms.pixelRatio.value=pixelRatio;
+   const fade=Math.exp(-age*.95);
+   const color=flashUniforms.tint.value;
+   for(let i=0;i<count;i++){
+    const {vector,speed}=sparks[i];
+    scratch.copy(vector).multiplyScalar(age*speed).add(origin).toArray(shock.data.position,i*3);
+    shock.data.tint[i*3]=(color.r+.15)*fade;
+    shock.data.tint[i*3+1]=(color.g+.15)*fade;
+    shock.data.tint[i*3+2]=(color.b+.15)*fade;
+   }
+   for(const name of ["position","tint"])shock.geometry.getAttribute(name).needsUpdate=true;
+  }
+  if (activePair) {
+   for(const moon of activePair){
+    const debris=moon.debris, elapsed=time-debris.started;
+    moon.state=moonStateAt(elapsed);
+    const complete=moon.state===MoonState.ORBITING;
+    const intact=complete||moon.state===MoonState.IMPACT;
+    moon.mesh.visible=intact;
+    debris.mesh.visible=!intact;
+    if(complete){ moon.cooldown=time+COLLISION_COOLDOWN; continue; }
+    if(intact){
+     debris.origin.copy(moon.mesh.position);
+     debris.pose.copy(moon.mesh.quaternion);
+     continue;
+    }
+    const drift=elapsed-IMPACT_END;
+    const assembly=reconstructionWeight(elapsed);
+    const coasting=Math.max(0,elapsed-4);
+    const travel=drift-.52*(coasting-1+Math.exp(-coasting));
+    for(let i=0;i<debris.fragments.length;i++){
+     const fragment=debris.fragments[i], radius=moon.radius;
+     axis.copy(fragment.axis).applyQuaternion(debris.pose);
+     spin.setFromAxisAngle(axis,fragment.spin*travel);
+     dummy.quaternion.copy(spin).multiply(debris.pose).slerp(moon.mesh.quaternion,assembly);
+     settled.copy(fragment.center).multiplyScalar(radius).applyQuaternion(moon.mesh.quaternion).add(moon.mesh.position);
+     departure.copy(fragment.velocity).applyQuaternion(debris.pose).add(debris.outward);
+     dummy.position.copy(fragment.center).multiplyScalar(radius).applyQuaternion(debris.pose)
+      .add(debris.origin).addScaledVector(departure,travel).lerp(settled,assembly);
+     dummy.scale.setScalar(radius);
+     dummy.updateMatrix();
+     debris.mesh.setMatrixAt(i,dummy.matrix);
+    }
+    debris.mesh.instanceMatrix.needsUpdate=true;
+   }
+   if(activePair.every(moon=>moon.state===MoonState.ORBITING))activePair=null;
+  }
+  return !reduced&&age<.48?Math.sin(age*40.)*Math.exp(-age*11.)*.038:0;
+ }
+ function finish(time) {
+  if(!activePair)return;
+  started=time-RECOVERY_TIME;
+  for(const moon of activePair)moon.debris.started=started;
+  update(time,true,1,1);
+ }
+ return {impact,update,finish};
+}
