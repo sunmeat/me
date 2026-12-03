@@ -3,7 +3,13 @@ import "./styles/StarlinkOffer.css";
 
 function StarlinkOffer() {
     return (
-        <section className="starlink-offer" aria-label="Starlink referral offer">
+        <a
+            className="starlink-offer"
+            href="https://starlink.com/ua?referral=RC-DF-15338060-21168-90&app_source=share"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Starlink referral offer"
+        >
             <div className="starlink-offer__space" aria-hidden="true">
                 <span className="star star--1" />
                 <span className="star star--2" />
@@ -37,17 +43,10 @@ function StarlinkOffer() {
                         </p>
                     </div>
 
-                    <a
-                        className="starlink-offer__button"
-                        href="https://starlink.com/ua?referral=RC-DF-15338060-21168-90&app_source=share"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                    >
-                        Activate Starlink
-                        <span className="starlink-offer__button-arrow" aria-hidden="true">
-                            →
-                        </span>
-                    </a>
+                    <span className="starlink-offer__button promo-cta">
+                        <span>Activate Starlink</span>
+                        <span className="promo-cta__arrow" aria-hidden="true">→</span>
+                    </span>
                 </div>
 
                 <div className="starlink-offer__footer">
@@ -59,7 +58,7 @@ function StarlinkOffer() {
                     </span>
                 </div>
             </div>
-        </section>
+        </a>
     );
 }
 

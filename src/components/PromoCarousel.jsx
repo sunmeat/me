@@ -78,15 +78,14 @@ export default function PromoCarousel(){
         <div className={"promo-carousel__stage"+(direction===-1?" is-reverse":"")} onTouchStart={touchStart} onTouchMove={touchMove} onTouchEnd={touchEnd} onTouchCancel={touchEnd} onPointerDown={start} onPointerMove={track} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
             onPointerLeave={e=>{if(gesture.current&&!e.currentTarget.hasPointerCapture(e.pointerId))end(e)}}
             onDragStart={e=>e.preventDefault()} onClickCapture={e=>{if(suppressClick.current&&e.detail!==0){e.preventDefault();e.stopPropagation();suppressClick.current=false;}}}>
-            <div className={slideClass(0)} inert={!reduced&&active!==0} aria-hidden={!reduced&&active!==0?true:undefined}><StarlinkOffer/></div>
-            <div className={slideClass(1)} inert={!reduced&&active!==1} aria-hidden={!reduced&&active!==1?true:undefined}>
+            <div className={slideClass(0)} inert={!reduced&&active!==0} aria-hidden={!reduced&&active!==0?true:undefined}>
                 <a className="promo-game" href={gamePath(language)}>
                     <img src={COVER} alt="" width="1280" height="640"/>
                     <div className="promo-game__shade"/>
-                    <div className="promo-game__copy"><span className="promo-game__eyebrow">{t.newProject} · Android</span><strong>KNOTTY PINE: Fiona in Hell</strong><span>{t.headline}</span><span className="promo-game__cta">{t.discover} <span aria-hidden="true">↗</span></span></div>
+                    <div className="promo-game__copy"><span className="promo-game__eyebrow">{t.newProject} · Android</span><strong>KNOTTY PINE: Fiona in Hell</strong><span>{t.headline}</span><span className="promo-game__cta promo-cta"><span>{t.discover}</span><span className="promo-cta__arrow" aria-hidden="true">→</span></span></div>
                 </a>
             </div>
-            <div className={slideClass(2)} inert={!reduced&&active!==2} aria-hidden={!reduced&&active!==2?true:undefined}>
+            <div className={slideClass(1)} inert={!reduced&&active!==1} aria-hidden={!reduced&&active!==1?true:undefined}>
                 <a className="promo-nuget" href={getDotnetPath(language)} translate="no">
                     <picture className="promo-nuget__picture">
                         <source media="(max-width:760px)" srcSet={NUGET_MOBILE_BANNER}/>
@@ -99,12 +98,13 @@ export default function PromoCarousel(){
                             <span>{name}</span>
                         </div>)}
                     </div>
-                    <span className="promo-nuget__cta">
+                    <span className="promo-nuget__cta promo-cta">
                         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="5" width="16" height="16" rx="4" fill="currentColor" opacity=".95"/><circle cx="12" cy="14" r="3.3" fill="#152b63"/><circle cx="17.7" cy="8.4" r="1.7" fill="#152b63"/><circle cx="3" cy="3" r="2" fill="currentColor"/></svg>
-                        <span>{dotnetCopy(language).explore}</span><span aria-hidden="true">→</span>
+                        <span>{dotnetCopy(language).explore}</span><span className="promo-cta__arrow" aria-hidden="true">→</span>
                     </span>
                 </a>
             </div>
+            <div className={slideClass(2)} inert={!reduced&&active!==2} aria-hidden={!reduced&&active!==2?true:undefined}><StarlinkOffer/></div>
         </div>
     </section>
 }
