@@ -1,8 +1,9 @@
 import {copyFor} from "../promo-copy.js";
 import {useLanguage,withTranslation} from "../i18n.jsx";
 import Icon from "./Icon.jsx";
+import {formatPlayDownloads} from "../play-downloads.js";
 
-function AppCard({app}) {
+function AppCard({app,downloads}) {
     const {language}=useLanguage(), isKnotty=app.id==="com.maxcringe.knottypine", t=copyFor(language);
     return (
         <a className="app-card" href={app.url} target="_blank" rel="noopener noreferrer">
@@ -10,7 +11,7 @@ function AppCard({app}) {
                 <div className="app-card__icon">{app.icon?<img src={app.icon} alt="" width="48" height="48" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover",borderRadius:"inherit"}}/>:app.mono}</div>
                 <div className="app-card__heading">
                     <h3 translate={isKnotty?"no":undefined}>{app.name}</h3>
-                    <span className="app-card__pkg">{app.id}</span>
+                    <span className="app-card__pkg" translate="no">{formatPlayDownloads(downloads,language)}</span>
                 </div>
             </div>
             <p className="app-card__desc" translate={isKnotty?"no":undefined}>{isKnotty?t.description:app.desc}</p>

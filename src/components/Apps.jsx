@@ -3,9 +3,11 @@ import {useLanguage,withTranslation} from "../i18n.jsx";
 import Eyebrow from "./Eyebrow.jsx";
 import AppCard from "./AppCard.jsx";
 import {APPS} from "../data.js";
+import {usePlayDownloads} from "../use-play-downloads.js";
 
 function Apps() {
     const {language}=useLanguage();
+    const downloads=usePlayDownloads();
     return (
         <section className="section" id="apps">
             <div className="section__inner">
@@ -14,7 +16,7 @@ function Apps() {
                 <p className="section__sub" translate="no">{copyFor(language).apps}</p>
                 <div className="apps__grid">
                     {APPS.map((app) => (
-                        <AppCard app={app} key={app.id}/>
+                        <AppCard app={app} downloads={downloads[app.id]} key={app.id}/>
                     ))}
                 </div>
             </div>
