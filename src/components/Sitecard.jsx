@@ -10,9 +10,9 @@ import {forgeDescription} from "../forge-copy.js";
 
 // Explicit card translations keep technical names intact even in experimental locales.
 const PRISM_COPY = {
-    "en": [".NET Library","One object. Any format. An open-source C# serialization library with a single API for Prism Binary, JSON, XML, YAML, TOML and CBOR. Available on NuGet for .NET 8, 9, 10 and 11.","Live","Visit"],
+    "en": [".NET Library","One object. Any format. An open-source C# serialization library with a single API for Prism Binary, JSON, XML, YAML, TOML and CBOR. Available on NuGet for .NET 8, 9, 10 and 11.","Published","Visit"],
     "uk": ["Бібліотека .NET","Один об’єкт. Будь-який формат. Бібліотека серіалізації для C# з відкритим кодом та єдиним API для Prism Binary, JSON, XML, YAML, TOML і CBOR. Доступна на NuGet для .NET 8, 9, 10 та 11.","Опубліковано","Перейти"],
-    "fr": ["Bibliothèque .NET","Un objet. Tous les formats. Une bibliothèque de sérialisation C# à code source ouvert, avec une API unique pour Prism Binary, JSON, XML, YAML, TOML et CBOR. Disponible sur NuGet pour .NET 8, 9, 10 et 11.","En ligne","Visiter"],
+    "fr": ["Bibliothèque .NET","Un objet. Tous les formats. Une bibliothèque de sérialisation C# à code source ouvert, avec une API unique pour Prism Binary, JSON, XML, YAML, TOML et CBOR. Disponible sur NuGet pour .NET 8, 9, 10 et 11.","Publiée","Visiter"],
     "pt-BR": ["Biblioteca .NET","Um objeto. Qualquer formato. Biblioteca de serialização C# de código aberto, com uma única API para Prism Binary, JSON, XML, YAML, TOML e CBOR. Disponível no NuGet para .NET 8, 9, 10 e 11.","Publicado","Visitar"],
     "es": ["Biblioteca .NET","Un objeto. Cualquier formato. Biblioteca de serialización para C# de código abierto, con una API única para Prism Binary, JSON, XML, YAML, TOML y CBOR. Disponible en NuGet para .NET 8, 9, 10 y 11.","Publicado","Visitar"],
     "zh": [".NET 库","一个对象，任意格式。开源 C# 序列化库，通过统一的 API 支持 Prism Binary、JSON、XML、YAML、TOML 和 CBOR。已在 NuGet 发布，支持 .NET 8、9、10 和 11。","已发布","访问"],
@@ -21,11 +21,11 @@ const PRISM_COPY = {
     "sa": [".NET ग्रन्थालयः","एकं वस्तु। यत्किमपि प्रारूपम्। C# भाषायां वस्तूनां क्रमबद्धरूपान्तरणाय मुक्तस्रोतः ग्रन्थालयः। एकेन API द्वारा Prism Binary, JSON, XML, YAML, TOML तथा CBOR प्रारूपाणि समर्थितानि। .NET 8, 9, 10, 11 कृते NuGet मध्ये उपलब्धः।","प्रकाशितम्","पश्यतु"],
     "de": [".NET-Bibliothek","Ein Objekt. Jedes Format. Eine quelloffene C#-Serialisierungsbibliothek mit einer einheitlichen API für Prism Binary, JSON, XML, YAML, TOML und CBOR. Auf NuGet für .NET 8, 9, 10 und 11 verfügbar.","Veröffentlicht","Besuchen"],
     "ja": [".NET ライブラリ","一つのオブジェクト、あらゆる形式。Prism Binary、JSON、XML、YAML、TOML、CBOR に対応する統一 API を備えた、オープンソースの C# シリアライズライブラリ。NuGet で公開され、.NET 8、9、10、11 に対応しています。","公開中","開く"],
-    "hv": [".NET dārys","Mēre henka. Tolī henkar. C# vēzos dārys: mēre API, Prism Binary, JSON, XML, YAML, TOML se CBOR. NuGet hen sȳz issa, .NET 8, 9, 10 se 11.","Urnegon","Gīmigon"],
-    "qya": [".NET Parma","Minë nat. Ilya canta. Latyaine C# tengwi-parma: minë API Prism Binary, JSON, XML, YAML, TOML ar CBOR-n. Hírima NuGet-essë, .NET 8, 9, 10 ar 11-n.","Coirë","Á cenë"],
+    "hv": [".NET dārys","Mēre henka. Tolī henkar. C# vēzos dārys: mēre API, Prism Binary, JSON, XML, YAML, TOML se CBOR. NuGet hen sȳz issa, .NET 8, 9, 10 se 11.","Published","Gīmigon"],
+    "qya": [".NET Parma","Minë nat. Ilya canta. Latyaine C# tengwi-parma: minë API Prism Binary, JSON, XML, YAML, TOML ar CBOR-n. Hírima NuGet-essë, .NET 8, 9, 10 ar 11-n.","Published","Á cenë"],
 };
 
-const catalogCardNames = {"sunmeat-nexus":"Nexus","sunmeat-lens":"Lens","sunmeat-signal":"Signal","sunmeat-vault":"Vault"};
+const catalogCardNames = {"sunmeat-nexus":"Nexus","sunmeat-lens":"Lens","sunmeat-signal":"Signal","sunmeat-vault":"Vault","sunmeat-portal":"Portal"};
 
 function SiteCard({site,downloads}) {
     const {language} = useLanguage();
