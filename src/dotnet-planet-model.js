@@ -1,7 +1,7 @@
 // Distances are in scene units. Time is in seconds of visible simulation.
 export const PLANET_RADIUS = 2.24;
 export const CAMERA_Z = 10.6;
-export const CAMERA_NEAR_Z = 4.85;
+export const CAMERA_NEAR_Z = 2.64;
 export const CAMERA_FAR_Z = 12.8;
 
 export function zoomDistance(distance, logScale) {
@@ -15,8 +15,7 @@ export function wheelZoomAmount(delta, mode, viewport) {
 export const IMPACT_END = 0.14;
 export const REASSEMBLY_START = 11;
 export const RECOVERY_TIME = 15;
-export const COLLISION_COOLDOWN = 22;
-export const SYSTEM_COLLISION_INTERVAL = 22;
+export const CONTACT_CHAIN_WINDOW = .32;
 
 export const MoonState = Object.freeze({
  ORBITING: "ORBITING", IMPACT: "IMPACT", FRAGMENTED: "FRAGMENTED", REASSEMBLING: "REASSEMBLING",
@@ -66,8 +65,9 @@ export function firstContact(startA,endA,startB,endB,radius) {
  const d=difference(startB,startA);
  const v=difference(difference(endB,endA),d);
  const approach=dot(d,v), c=dot(d,d)-radius**2;
- if(approach>=0)return null;
- if(c<=0)return 0;
+ if(approach>0)return null;
+ if(c<0||c===0&&approach<0)return 0;
+ if(approach===0)return null;
  const speedSquared=dot(v,v), discriminant=approach**2-speedSquared*c;
  if(discriminant<=0)return null;
  const hit=c/(-approach+Math.sqrt(discriminant));
@@ -102,29 +102,44 @@ export function impactResponse(a,b,radiusA,radiusB,velocityA,velocityB) {
 export function findOrbitalImpact(moons,from,to,manipulated) {
  if(to<=from)return null;
  const samples=moons.filter(moon=>collisionEligible(moon,from,manipulated))
-  .map(moon=>({moon,orbit:ORBITS[moon.id],a:orbitPosition(ORBITS[moon.id],from,{}),b:{}}));
- for(let t=from;t<to;){
-  const end=Math.min(t+.10,to);
+  .map(moon=>({moon,orbit:ORBITS[moon.id],a:{},b:{}}));
+ const contacts=[];
+ // Look ahead only to assemble a near-simultaneous chain sharing an impacted body.
+ // The first contact itself must occur inside the elapsed simulation step.
+ for(const sample of samples)orbitPosition(sample.orbit,from,sample.a);
+ for(let t=from;t<to+CONTACT_CHAIN_WINDOW;){
+  const end=Math.min(t+.085,to+CONTACT_CHAIN_WINDOW);
   for(const sample of samples)orbitPosition(sample.orbit,end,sample.b);
-  let earliest=Infinity, pair=null;
   for(let i=0;i<samples.length;i++){
    const a=samples[i];
    for(let j=i+1;j<samples.length;j++){
     const b=samples[j];
-    const hit=firstContact(a.a,a.b,b.a,b.b,a.moon.radius+b.moon.radius);
-    if(hit!==null&&hit<earliest){earliest=hit;pair=[a,b];}
+    const fraction=firstContact(a.a,a.b,b.a,b.b,a.moon.radius+b.moon.radius);
+    if(fraction===null)continue;
+    const at=t+(end-t)*fraction;
+    const positionA=orbitPosition(a.orbit,at,{}), positionB=orbitPosition(b.orbit,at,{});
+    contacts.push({a:a.moon,b:b.moon,at,positionA,positionB,
+     ...impactResponse(positionA,positionB,a.moon.radius,b.moon.radius,velocityAt(a.orbit,at),velocityAt(b.orbit,at))});
    }
   }
-  if(pair){
-   const [a,b]=pair, at=t+(end-t)*earliest;
-   const positionA=orbitPosition(a.orbit,at,{}), positionB=orbitPosition(b.orbit,at,{});
-   return {a:a.moon,b:b.moon,at,positionA,positionB,
-    ...impactResponse(positionA,positionB,a.moon.radius,b.moon.radius,velocityAt(a.orbit,at),velocityAt(b.orbit,at))};
-  }
   for(const sample of samples)[sample.a,sample.b]=[sample.b,sample.a];
+  if(end>=to&&!contacts.some(contact=>contact.at<=to))return null;
   t=end;
  }
- return null;
+ contacts.sort((a,b)=>a.at-b.at);
+ const first=contacts[0];
+ if(!first||first.at>to)return null;
+ const chain=[first], bodies=new Map([[first.a,first],[first.b,first]]);
+ for(const contact of contacts.slice(1)){
+  if(contact.at-first.at>CONTACT_CHAIN_WINDOW)break;
+  if(bodies.has(contact.a)===bodies.has(contact.b))continue;
+  if(!bodies.has(contact.a))bodies.set(contact.a,contact);
+  if(!bodies.has(contact.b))bodies.set(contact.b,contact);
+  chain.push(contact);
+ }
+ return {...first,chain,bodies,
+  kind:chain.length>1?"fragment":first.kind,
+  severity:Math.min(1,Math.hypot(...chain.map(contact=>contact.severity)))};
 }
 
 export function moonStateAt(age) {
