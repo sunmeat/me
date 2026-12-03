@@ -35,7 +35,7 @@ function ProductCard({product,t,downloads,language}){
    <div className="dn-stage-halo" aria-hidden="true"/>
    <div className="dn-stage-art" dir="ltr" aria-hidden="true"><ProductArt name={product.name}/></div>
    <div className="dn-stage-emblem"><Logo product={product}/></div>
-   <span className="dn-edition-version" dir="ltr">{product.published?"NuGet":"Roadmap"}</span>
+   <span className="dn-edition-version">{product.published?"NuGet":t.development}</span>
    <span className="dn-stage-index" aria-hidden="true" dir="ltr">{String(ecosystemPackages.indexOf(product)+1).padStart(2,"0")} / {ecosystemPackages.length}</span>
   </div>
   <div className="dn-edition-content">
@@ -72,7 +72,7 @@ export default function DotnetShowcase(){
       <div className="dn-universe" dir="ltr" data-paused={motionPaused}>
        <div className="dn-universe-grid" aria-hidden="true"/><div className="dn-ring dn-ring--one" aria-hidden="true"/><div className="dn-ring dn-ring--two" aria-hidden="true"/><div className="dn-ring dn-ring--three" aria-hidden="true"/>
        <svg className="dn-orbit-lines" viewBox="0 0 100 100" aria-hidden="true">{ecosystemPackages.map((p,i)=>{const a=i*2*Math.PI/ecosystemPackages.length-Math.PI/2;return <line key={p.name} x1="50" y1="50" x2={50+42*Math.cos(a)} y2={50+42*Math.sin(a)} stroke={p.color} strokeOpacity=".24" strokeWidth=".18"/>;})}</svg>
-       <div className="dn-core"><span>SUNMEAT ECOSYSTEM</span><strong>.NET<span>11</span></strong><div>C# 15</div></div>
+       <div className="dn-core"><span>SUNMEAT</span><strong>.NET<span>11</span></strong><div>C# 15</div></div>
        {ecosystemPackages.map((p,i)=>{const a=i*2*Math.PI/ecosystemPackages.length-Math.PI/2;return <a className={"dn-satellite"+(p.published?"":" dn-satellite--planned")} key={p.name} href={"#product-"+p.name.toLowerCase()} aria-label={"Sunmeat."+p.name+(p.published?"":" · "+t.development)} style={{"--x":(50+42*Math.cos(a))+"%","--y":(50+42*Math.sin(a))+"%","--delay":(-i*.6)+"s","--accent":p.color}}><Logo product={p}/><span>{p.name}</span></a>;})}
       </div>
       <button type="button" className="dn-orbit-control" onClick={()=>setMotionPaused(v=>!v)}>{motionPaused?"▶":"Ⅱ"} <span>{motionPaused?t.play:t.pause}</span></button>

@@ -45,8 +45,9 @@ const ui={
  qya:["Carna as","Á anta Sunmeat","Carmar latya ilquenna.","Á resta i carmar. Support helps keep the libraries open to everyone.","Copy","Copied","Extensions","Á carë","Open source"]
 };
 const libraryLabels={en:"Libraries",uk:"Бібліотеки",fr:"Bibliothèques",de:"Bibliotheken",es:"Bibliotecas","pt-BR":"Bibliotecas",zh:"类库",ja:"ライブラリ","ko-KP":"라이브러리",ar:"مكتبات",sa:"ग्रन्थालयाः",hv:"Dārys",qya:"Carmar"};
+const ecosystemTitles={"en":"The Sunmeat ecosystem for .NET","uk":"Екосистема Sunmeat для .NET","fr":"L’écosystème Sunmeat pour .NET","de":"Das Sunmeat-Ökosystem für .NET","es":"El ecosistema Sunmeat para .NET","pt-BR":"O ecossistema Sunmeat para .NET","zh":"面向 .NET 的 Sunmeat 生态系统","ja":".NET のための Sunmeat エコシステム","ko-KP":".NET을 위한 Sunmeat 생태계","ar":"منظومة Sunmeat لمنصة ‎.NET","sa":".NET कृते Sunmeat तन्त्रसमूहः","hv":"Sunmeat · .NET","qya":"Sunmeat · .NET"};
 export function showcaseCopy(language){
  const [built,donate,supportTitle,supportText,copy,copied,extensions,start,open]=ui[language]||ui.en;
  const additional=ecosystemExtra[language]||ecosystemExtra.en;
- return {...dotnetCopy(language),roadmapItems:additional.slice(1,4).map(s=>s.split("|")),development:additional[4],roadmap:additional[5],pause:additional[6],play:additional[7],libraryLabel:libraryLabels[language]||libraryLabels.en,built,donate,supportTitle,supportText,copy,copied,extensions,start,open};
+ return {...dotnetCopy(language),title:ecosystemTitles[language]||ecosystemTitles.en,roadmapItems:additional.slice(1,4).map(s=>s.split("|")),development:additional[4],roadmap:additional[5],pause:additional[6],play:additional[7],libraryLabel:libraryLabels[language]||libraryLabels.en,built,donate,supportTitle,supportText,copy,copied,extensions,start,open};
 }
