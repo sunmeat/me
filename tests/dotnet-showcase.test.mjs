@@ -10,27 +10,27 @@ test("all supported languages round-trip through the catalog",()=>{
   assert.equal(getLanguageFromPath(getLanguagePath(lang)),lang);
   const copy=dotnetCopy(lang);
   assert.ok(copy.title&&copy.intro&&copy.home&&copy.explore);
-  assert.equal(copy.items.length,12);
+  assert.equal(copy.items.length,13);
   for(const item of copy.items)assert.ok(item[0]&&item[1]);
  }
 });
 test("all catalog packages appear exactly once",()=>{
- assert.deepEqual(packages.map(p=>p[0]),["Diff","Forge","Guard","Lens","Lens.Raster","Lens.Roslyn","Morph","Prism","Pulse","Signal","Vault","Nexus"]);
+ assert.deepEqual(packages.map(p=>p[0]),["Diff","Forge","Guard","Lens","Lens.Raster","Lens.Roslyn","Morph","Prism","Pulse","Signal","Vault","Nexus","Portal"]);
  assert.equal(packages.find(p=>p[0]==="Prism")[2],"1.0.2");
  assert.equal(isDotnetPath("/dotnet/en/extra"),false);
  assert.equal(isDotnetPath("/en"),false);
 });
 
-test("showcase ranks ten core products without extension cards",async()=>{
+test("showcase ranks eleven published products without extension cards",async()=>{
  const {featuredNames,featuredPackages,showcaseCopy}=await import("../src/dotnet-showcase-data.js");
- assert.deepEqual(featuredNames,["Prism","Pulse","Nexus","Lens","Guard","Vault","Morph","Forge","Diff","Signal"]);
- assert.equal(featuredPackages.length,10);
+ assert.deepEqual(featuredNames,["Prism","Pulse","Nexus","Lens","Guard","Vault","Morph","Forge","Diff","Signal","Portal"]);
+ assert.equal(featuredPackages.length,11);
  for(const p of featuredPackages){
   assert.equal(packages[p.index][0],p.name);
   assert.equal(p.published,true);
   assert.equal(p.logo,p.published?"https://api.nuget.org/v3-flatcontainer/sunmeat."+p.name.toLowerCase()+"/"+p.version+"/icon":p.fallback);
   assert.match(p.fallback,/^https:\/\/raw\.githubusercontent\.com\/sunmeat\//);
-  assert.ok(p.sample&&p.features);
+  assert.ok(p.features&&!p.sample);
  }
  assert.match(showcaseCopy("uk").intro,/^Я створив екосистему,/);
  for(const lang of SUPPORTED_LANGUAGES){
@@ -39,11 +39,11 @@ test("showcase ranks ten core products without extension cards",async()=>{
  }
  const {readFileSync}=await import("node:fs");
  const page=readFileSync("src/components/DotnetShowcase.jsx","utf8");
- assert.match(page,/featuredPackages\.map/);
+ assert.match(page,/ecosystemPackages\.map/);
  assert.match(page,/const catalogProducts=featuredPackages;/);
  assert.doesNotMatch(page,/https:\/\/www\.nuget\.org\/packages\/Sunmeat\.Lens\./);
  assert.doesNotMatch(page,/dn-edition-extensions/);
- assert.match(page,/product\.name!=="Diff"/);
+ assert.match(page,/github\.com\/sunmeat\//);
  assert.match(page,/catalogProducts\.map/);
  assert.match(page,/href=\{COFFEE_URL\}/);
  assert.match(page,/navigator\.clipboard\.writeText/);
@@ -61,17 +61,19 @@ test("catalog removes redundant labels and lower donation section while retainin
  assert.match(page,/<ProductArt name=\{product.name\}/);
  assert.doesNotMatch(page,/requestAnimationFrame|cancelAnimationFrame|onPointerMove|getBoundingClientRect/);
  const art=readFileSync("src/components/DotnetProductArt.jsx","utf8");
- for(const name of ["Prism","Guard","Pulse","Nexus","Morph","Forge","Diff","Vault","Lens","Signal"])assert.ok(art.includes('case "'+name+'"'));
+ for(const name of ["Prism","Guard","Pulse","Nexus","Morph","Forge","Diff","Vault","Lens","Signal","Portal","Scribe","Flux","Synapse"])assert.ok(art.includes('case "'+name+'"'));
  const css=readFileSync("src/components/styles/DotnetCompact.css","utf8");
  assert.match(css,/prefers-reduced-motion:reduce/);
- assert.match(css,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
- assert.match(css,/transition:opacity/);
+ assert.match(css,/grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/);
+ assert.match(css,/transition:transform/);
  assert.match(page,/className="dn-edition-stage"/);
- assert.match(page,/<details className="dn-edition-code">/);
+ assert.doesNotMatch(page,/dn-edition-code|product\.sample/);
  assert.match(page,/<CopyCommand command=/);
  assert.match(css,/\.dn-stage-emblem \.dn-logo/);
- assert.match(css,/grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
- assert.doesNotMatch(css,/animation:(?!none)|backdrop-filter|will-change/);
+ assert.match(css,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+ assert.match(css,/@keyframes dn-orbit-spin/);
+ assert.match(page,/motionPaused/);
+ assert.doesNotMatch(css,/backdrop-filter|will-change/);
  assert.doesNotMatch(css,/--mx|--my/);
 });
 
@@ -97,5 +99,14 @@ test("Nexus is localized and follows Pulse on the homepage and catalog",async()=
  assert.equal(descriptions.size,SUPPORTED_LANGUAGES.length);
  const {readFileSync}=await import("node:fs");
  assert.match(readFileSync("src/components/Sitecard.jsx","utf8"),/"sunmeat-nexus":"Nexus"/);
- assert.match(readFileSync("src/components/DotnetShowcase.jsx","utf8"),/product.published&&<div className="dn-edition-install">/);
+ assert.match(readFileSync("src/components/DotnetShowcase.jsx","utf8"),/product.published&&<CopyCommand/);
 });
+
+ test("roadmap is separate from published NuGet packages and localized",async()=>{
+ const {roadmapPackages,ecosystemPackages,featuredPackages,showcaseCopy}=await import("../src/dotnet-showcase-data.js");
+ assert.deepEqual(roadmapPackages.map(p=>p.name),["Scribe","Flux","Synapse"]);
+ assert.ok(roadmapPackages.every(p=>!p.published&&!p.version));
+ assert.equal(ecosystemPackages.length,14);
+ assert.equal(featuredPackages.length,11);
+ for(const language of SUPPORTED_LANGUAGES){const t=showcaseCopy(language);assert.equal(t.roadmapItems.length,3);assert.ok(t.roadmapItems.every(p=>p[0]&&p[1]));assert.ok(t.development&&t.pause&&t.play&&t.roadmap);}
+ });
