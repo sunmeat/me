@@ -71,17 +71,44 @@ def rivers(elevation, land, moisture):
         flow[parent[index]] += flow[index]
     channels = Image.new("L", (WIDTH, HEIGHT))
     draw = ImageDraw.Draw(channels)
+    tributary = np.full(h.size, -1, dtype=np.int32)
+    for index in order:
+        target = parent[index]
+        upstream = tributary[target]
+        if upstream < 0 or flow[upstream] < flow[index]:
+            tributary[target] = index
+
+    def offset(start, end):
+        y, x = divmod(int(start), cols)
+        ny, nx = divmod(int(end), cols)
+        return ((nx-x+1) % cols)-1, ny-y
+
     for index in order:
         runoff = flow[index]
         if runoff < 8:
             continue
+        target = parent[index]
         y, x = divmod(index, cols)
-        ny, nx = divmod(int(parent[index]), cols)
-        dx = int((nx-x+1) % cols)-1
-        x0, x1 = x*stride, x*stride+dx*stride
-        width = int(np.clip(np.log2(runoff/7)*.54+1, 1, 7))
-        for shift in ([0, WIDTH] if x1 < 0 else [0, -WIDTH] if x1 >= WIDTH-stride else [0]):
-            draw.line((x0+shift, y*stride, x1+shift, ny*stride), fill=245, width=width)
+        dx, dy = offset(index, target)
+        previous, following = tributary[index], parent[target]
+        ax, ay = offset(previous, index) if previous >= 0 else (dx, dy)
+        bx, by = offset(target, following) if following >= 0 else (dx, dy)
+        # Interpolate the channel through junctions and bend its banks between grid samples.
+        bend = .15*np.sin(index*.388)+.16*np.sin(x*.14+y*.21)
+        points = []
+        for t in (0, .25, .5, .75, 1):
+            along = t*t*(3-2*t)
+            outgoing = .75*t*(1-t)**2
+            incoming = -.75*t*t*(1-t)
+            meander = bend*np.sin(np.pi*t)**2
+            px = x+dx*along+(ax+dx)*outgoing+(bx+dx)*incoming-dy*meander
+            py = y+dy*along+(ay+dy)*outgoing+(by+dy)*incoming+dx*meander
+            points.append((px*stride,py*stride))
+        width = int(np.clip(np.log2(runoff/7)*.49+1, 1, 7))
+        draw.line(points,fill=245,width=width,joint="curve")
+        if x<=1 or x>=cols-2:
+            direction = WIDTH if x<=1 else -WIDTH
+            draw.line([(px+direction,py) for px,py in points],fill=245,width=width,joint="curve")
     return gaussian_filter(np.asarray(channels, np.float32)/255, .65, mode=("nearest","wrap"))
 
 
