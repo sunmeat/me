@@ -182,19 +182,19 @@ const signalCopy = {
 };
 
 const nexusCopy = {
- "en": "API connectivity|Connect to HTTP APIs, WebSockets, SSE and GraphQL through one open-source .NET library. Build requests, authenticate with OAuth 2.0, stream data and generate clients from OpenAPI.",
- "uk": "Інтеграція з API|Підключайтеся до HTTP API, WebSockets, SSE та GraphQL через одну бібліотеку .NET з відкритим кодом. Формуйте запити, автентифікуйтеся через OAuth 2.0, передавайте дані потоково й генеруйте клієнти з OpenAPI.",
- "fr": "Intégration d’API|Connectez-vous aux API HTTP, à WebSockets, SSE et GraphQL avec une bibliothèque .NET open source. Composez des requêtes, authentifiez-vous via OAuth 2.0, traitez les flux et générez des clients à partir d’OpenAPI.",
- "pt-BR": "Integração de APIs|Conecte-se a APIs HTTP, WebSockets, SSE e GraphQL com uma biblioteca .NET de código aberto. Monte requisições, autentique-se via OAuth 2.0, transmita dados e gere clientes a partir de OpenAPI.",
- "es": "Integración de API|Conéctate a API HTTP, WebSockets, SSE y GraphQL con una biblioteca .NET de código abierto. Construye solicitudes, autentícate mediante OAuth 2.0, transmite datos y genera clientes desde OpenAPI.",
- "zh": "API 集成|通过一个开源 .NET 库连接 HTTP API、WebSocket、SSE 和 GraphQL。构建请求，使用 OAuth 2.0 进行身份验证，流式处理数据，并从 OpenAPI 生成客户端。",
- "ko-KP": "API 련결|공개원천 .NET 라이브라리 하나로 HTTP API, WebSocket, SSE 및 GraphQL에 련결합니다. 요청 작성, OAuth 2.0 인증, 자료 흐름 처리, OpenAPI 기반 클라이언트 생성을 지원합니다.",
- "ar": "تكامل واجهات API|اتصل بواجهات HTTP API وWebSocket وSSE وGraphQL عبر مكتبة .NET مفتوحة المصدر. أنشئ الطلبات واستخدم OAuth 2.0 للمصادقة وعالج تدفقات البيانات وولّد برامج العميل من OpenAPI.",
- "sa": "API संयोजनम्|मुक्तस्रोतस्य .NET ग्रन्थालयस्य साहाय्येन HTTP API, WebSocket, SSE, GraphQL च संयोजयतु। अनुरोधान् रचयतु, OAuth 2.0 द्वारा प्रमाणीकरणं करोतु, दत्तांशप्रवाहान् संसाधयतु, OpenAPI तः ग्राहककोडं जनयतु।",
- "de": "API-Integration|Verbinden Sie HTTP-APIs, WebSockets, SSE und GraphQL mit einer quelloffenen .NET-Bibliothek. Erstellen Sie Anfragen, authentifizieren Sie sich mit OAuth 2.0, streamen Sie Daten und generieren Sie Clients aus OpenAPI.",
- "ja": "API 連携|オープンソースの .NET ライブラリ一つで HTTP API、WebSocket、SSE、GraphQL に接続できます。リクエスト構築、OAuth 2.0 認証、データのストリーミング、OpenAPI からのクライアント生成に対応します。",
- "hv": "API jemagon|Mēre iderēptre .NET dārys: HTTP API, WebSocket, SSE se GraphQL. Build requests, OAuth 2.0, streaming se OpenAPI client generation.",
- "qya": "API yantalmë|Minë latya .NET parma: HTTP API, WebSocket, SSE ar GraphQL. Build requests, OAuth 2.0, streaming ar OpenAPI client generation."
+ "en": "HTTP requests|Send GET, POST, PUT, PATCH and DELETE requests through one fluent .NET API. Handle JSON, authentication, timeouts, retries and file transfers; also supports WebSockets, SSE and GraphQL.",
+ "uk": "HTTP-запити|Надсилайте GET, POST, PUT, PATCH і DELETE через єдиний fluent API для .NET. Працюйте з JSON, автентифікацією, таймаутами, повторними спробами та файлами; також підтримуються WebSockets, SSE і GraphQL.",
+ "fr": "Requêtes HTTP|Envoyez des requêtes GET, POST, PUT, PATCH et DELETE via une API fluide .NET. Gérez JSON, l’authentification, les délais, les nouvelles tentatives et les fichiers ; WebSockets, SSE et GraphQL sont aussi pris en charge.",
+ "pt-BR": "Requisições HTTP|Envie requisições GET, POST, PUT, PATCH e DELETE com uma API fluente para .NET. Trabalhe com JSON, autenticação, timeouts, novas tentativas e arquivos; inclui WebSockets, SSE e GraphQL.",
+ "es": "Solicitudes HTTP|Envía solicitudes GET, POST, PUT, PATCH y DELETE con una API fluida para .NET. Gestiona JSON, autenticación, tiempos de espera, reintentos y archivos; también admite WebSockets, SSE y GraphQL.",
+ "zh": "HTTP 请求|通过统一的 .NET 流式 API 发送 GET、POST、PUT、PATCH 和 DELETE 请求。支持 JSON、身份验证、超时、重试、文件传输，以及 WebSocket、SSE 和 GraphQL。",
+ "ko-KP": "HTTP 요청|하나의 .NET fluent API로 GET, POST, PUT, PATCH 및 DELETE 요청을 보냅니다. JSON, 인증, 시간초과, 재시도, 파일전송과 WebSocket, SSE, GraphQL을 지원합니다.",
+ "ar": "طلبات HTTP|أرسل طلبات GET وPOST وPUT وPATCH وDELETE عبر واجهة ‎.NET سلسة. تعامل مع JSON والمصادقة والمهل وإعادة المحاولة ونقل الملفات؛ وتدعم المكتبة أيضًا WebSocket وSSE وGraphQL.",
+ "sa": "HTTP अनुरोधाः|एकेन fluent .NET API द्वारा GET, POST, PUT, PATCH, DELETE अनुरोधान् प्रेषयतु। JSON, प्रमाणीकरणम्, समयसीमा, पुनःप्रयत्नः, सञ्चिकाप्रेषणं च; WebSocket, SSE, GraphQL अपि।",
+ "de": "HTTP-Anfragen|Senden Sie GET-, POST-, PUT-, PATCH- und DELETE-Anfragen über eine Fluent API für .NET. Nutzen Sie JSON, Authentifizierung, Timeouts, Wiederholungen und Dateiübertragungen sowie WebSockets, SSE und GraphQL.",
+ "ja": "HTTP リクエスト|.NET の fluent API で GET、POST、PUT、PATCH、DELETE リクエストを送信できます。JSON、認証、タイムアウト、再試行、ファイル転送に加え、WebSocket、SSE、GraphQL にも対応します。",
+ "hv": "HTTP udra|Mēre .NET API: GET, POST, PUT, PATCH se DELETE. JSON, authentication, timeouts, retries, file transfers, WebSocket, SSE se GraphQL.",
+ "qya": "HTTP maquetti|Minë .NET API: GET, POST, PUT, PATCH ar DELETE. JSON, authentication, timeouts, retries, file transfers, WebSocket, SSE ar GraphQL."
 };
 
 export function dotnetCopy(language) {
@@ -208,5 +208,5 @@ export function dotnetCopy(language) {
  if (language === "hv") extra.Lens = "Gīmigon|.NET vēzos gīmigon, public API ūndegon se UML dārys tegon.";
  if (language === "qya") extra.Lens = "Carmangolë|Á cenda .NET cantannar ar latya API. Á carë UML cantannar ar tengwar.";
 
- return {title,tagline,intro,explore,install,source,home,summary:summary.replace(/[9९]/,String(packages.filter(p=>p[0]!=="Nexus").length)),technicalEnglish:entries.length===1,items:packages.map((p,i)=>(extra[p[0]]||entries[i+1]||copy.en[i+1]).split("|"))};
+ return {title,tagline,intro,explore,install,source,home,summary:summary.replace(/[9९]/,String(packages.length)),technicalEnglish:entries.length===1,items:packages.map((p,i)=>(extra[p[0]]||entries[i+1]||copy.en[i+1]).split("|"))};
 }

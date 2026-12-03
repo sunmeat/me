@@ -2,8 +2,10 @@ import {withTranslation} from "../i18n.jsx";
 import Eyebrow from "./Eyebrow.jsx";
 import SiteCard from "./Sitecard.jsx";
 import {SITES} from "../data.js";
+import {useNugetDownloads} from "../use-nuget-downloads.js";
 
 function Websites() {
+    const downloads = useNugetDownloads();
     return (
         <section className="section" id="websites">
             <div className="section__inner">
@@ -15,7 +17,7 @@ function Websites() {
                 </p>
                 <div className="sites__grid">
                     {SITES.map((site) => (
-                        <SiteCard site={site} key={site.id} />
+                        <SiteCard site={site} key={site.id} downloads={downloads} />
                     ))}
                 </div>
             </div>

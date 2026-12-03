@@ -6,7 +6,7 @@ const samples={
  Prism:["var json = Prism.ToJson(person);","JSON · XML · YAML · TOML · CBOR · Binary"],
  Guard:['Guard.NotWhiteSpace("Ada");',"Guard clauses · Fluent validation · Documents"],
  Pulse:['Pulse.Info("Application started");',"Console · Files · Structured events"],
- Nexus:['var users = await Nexus.GetAsync<User[]>("https://api.example.com/users");',"HTTP · WebSocket · SSE · GraphQL · OAuth 2.0 · OpenAPI"],
+ Nexus:['var users = await Nexus.GetAsync<User[]>("https://api.example.com/users");',"GET · POST · PUT · PATCH · DELETE · JSON · Retry"],
  Morph:["var dto = Morph.Map<MemberView>(source);","DTO · Deep clone · Merge · Partial update"],
  Forge:["var row = Forge.Generate<Customer>();","Seed · Locale · Fixtures · Datasets"],
  Diff:["var result = Diff.Compare(before, after);","Objects · JSON · Patches · Reports"],
@@ -17,7 +17,7 @@ const samples={
 export const featuredPackages=featuredNames.map(name=> {
  const index=packages.findIndex(p=>p[0]===name);
  const [id,repo,version,icon,color]=packages[index];
- const published=id!=="Nexus"; // Nexus is listed from source until NuGet publication is confirmed.
+ const published=true;
  const fallback="https://raw.githubusercontent.com/sunmeat/"+repo+"/main/docs/"+repo+".png";
  return {name:id,repo,version,icon,color,index,published,sample:samples[id][0],features:samples[id][1],
  logo:published?"https://api.nuget.org/v3-flatcontainer/sunmeat."+id.toLowerCase()+"/"+version+"/icon":fallback,

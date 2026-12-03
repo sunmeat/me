@@ -1,0 +1,28 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {extractDownloads,loadDownloads} from "../api/nuget-downloads.js";
+import {formatNugetDownloads,DOWNLOAD_LABELS} from "../src/nuget-downloads.js";
+import {SUPPORTED_LANGUAGES} from "../src/language-routing.js";
+import {SITES} from "../src/data.js";
+
+test("NuGet totals are exact, case-insensitive, restricted to known package IDs and never fabricated",()=>{
+ assert.deepEqual(extractDownloads({data:[{id:"Sunmeat.Nexus",totalDownloads:42},{id:"SUNMEAT.Guard",totalDownloads:0},{id:"Sunmeat.Lens",versions:[{downloads:3},{downloads:9}]},{id:"Sunmeat.Pulse",totalDownloads:-1},{id:"Sunmeat.Forge",versions:[{}]},{id:"Unrelated",totalDownloads:99}]}),{"sunmeat.nexus":42,"sunmeat.guard":0,"sunmeat.lens":12});
+ assert.deepEqual(extractDownloads(null),{});
+});
+test("NuGet secondary endpoint is tried when primary fails",async()=>{
+ const urls=[];
+ const result=await loadDownloads(async url=>{urls.push(url);return urls.length===1?{ok:false}:{ok:true,json:async()=>({data:[{id:"Sunmeat.Nexus",totalDownloads:7}]})};});
+ assert.equal(urls.length,2);assert.equal(urls[0].searchParams.get("q"),"Sunmeat");assert.deepEqual(result,{"sunmeat.nexus":7});
+ await assert.rejects(loadDownloads(async()=>({ok:false})),/unavailable/);
+});
+test("all language versions use localized totals instead of NuGet paths",()=>{
+ assert.deepEqual(Object.keys(DOWNLOAD_LABELS).sort(),[...SUPPORTED_LANGUAGES].sort());
+ assert.equal(formatNugetDownloads(1234,"en"),"NuGet · 1,234 downloads");
+ assert.equal(formatNugetDownloads(0,"en"),"NuGet · 0 downloads");
+ assert.equal(formatNugetDownloads(undefined,"en"),"NuGet · — downloads");
+ for(const lang of SUPPORTED_LANGUAGES) assert.ok(formatNugetDownloads(1234,lang).includes(DOWNLOAD_LABELS[lang]));
+ assert.equal(SITES.find(s=>s.id==="sunmeat-nexus").url,"https://www.nuget.org/packages/Sunmeat.Nexus/");
+ assert.match(readFileSync("src/components/Sitecard.jsx","utf8"),/formatNugetDownloads\(downloads\?\.\[site.name.toLowerCase\(\)\],language\)/);
+ assert.match(readFileSync("src/components/Websites.jsx","utf8"),/useNugetDownloads\(\)/);
+});
