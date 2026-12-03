@@ -230,3 +230,20 @@ test("the atlas and Vercel rewrites cover the intended geography and all thirtee
  assert.equal(config.rewrites.find(rule=>rule.source==="/dotnet").destination,"/__pages/dotnet.html");
  assert.equal(config.redirects.find(rule=>rule.source==="/dotnet/uk").destination,"/dotnet");
 });
+
+test("camera dolly stays outside the globe and responds proportionally to pinch",async()=>{
+ const {CAMERA_Z,CAMERA_NEAR_Z,CAMERA_FAR_Z,PLANET_RADIUS,zoomDistance}=await import("../src/dotnet-planet-model.js");
+ assert.ok(CAMERA_NEAR_Z>PLANET_RADIUS*1.044);
+ assert.equal(zoomDistance(CAMERA_Z,-100),CAMERA_NEAR_Z);
+ assert.equal(zoomDistance(CAMERA_Z,100),CAMERA_FAR_Z);
+ assert.equal(zoomDistance(CAMERA_Z,Math.log(.5)),CAMERA_Z*.5);
+ assert.ok(zoomDistance(CAMERA_Z,-.27)<CAMERA_Z);
+ assert.ok(zoomDistance(CAMERA_Z,.27)>CAMERA_Z);
+});
+
+test("wheel zoom normalizes lines and limits jumps from page-size deltas",async()=>{
+ const {wheelZoomAmount}=await import("../src/dotnet-planet-model.js");
+ assert.equal(wheelZoomAmount(4,1,400),wheelZoomAmount(64,0,400));
+ assert.equal(wheelZoomAmount(1,2,400),.32);
+ assert.equal(wheelZoomAmount(-1,2,400),-.32);
+});

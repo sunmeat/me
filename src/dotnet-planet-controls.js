@@ -1,4 +1,4 @@
-import {advancePointerGesture, createPointerGesture, isPointerActivation} from "./dotnet-planet-model.js";
+import {advancePointerGesture, createPointerGesture, isPointerActivation, wheelZoomAmount} from "./dotnet-planet-model.js";
 
 const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
 
@@ -14,10 +14,12 @@ export function mountPlanetScene(root,canvas,anchors,products) {
  let scene=null, intersection=null, frame=0, last=null, generation=0;
  let visible=false,disposed=false,loading=false,contextLost=false,failed=false;
  let gesture=null,hovered=null,focused=null;
- const cleanup=[];
- const on=(target,name,callback)=>{
-  target.addEventListener(name,callback);
-  cleanup.push(()=>target.removeEventListener(name,callback));
+ const cleanup=[], touches=new Map();
+ let pinching=false;
+ const touchDistance=()=>{const [a,b]=touches.values();return a&&b?Math.hypot(a[0]-b[0],a[1]-b[1]):0;};
+ const on=(target,name,callback,options)=>{
+  target.addEventListener(name,callback,options);
+  cleanup.push(()=>target.removeEventListener(name,callback,options));
  };
  const live=()=>visible&&!document.hidden&&!!scene;
  function paint(seconds){
@@ -133,22 +135,41 @@ export function mountPlanetScene(root,canvas,anchors,products) {
   sync();
  }
  function clearGesture(){
-  if(gesture&&canvas.hasPointerCapture(gesture.id))canvas.releasePointerCapture(gesture.id);
+  const id=gesture?.id;
   gesture=null;
+  if(id!==undefined&&!touches.has(id)&&canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);
   delete root.dataset.dragging;
  }
- const mediaChange=()=>{clearGesture();sync();};
+ function clearPointers(){
+  const ids=[...touches.keys()];
+  touches.clear();pinching=false;
+  clearGesture();
+  for(const id of ids)if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);
+ }
+ function changeZoom(amount,reset=false){
+  if(!Number.isFinite(amount)||!scene?.zoom(amount,reset))return false;
+  if(reduced.matches&&live())paint(0);
+  return true;
+ }
+ const mediaChange=()=>{clearPointers();sync();};
  on(reduced,"change",mediaChange);
  on(document,"visibilitychange",()=>{
-  if(document.hidden){clearGesture();hovered=null;}
+  if(document.hidden){clearPointers();hovered=null;}
   visibility();
  });
  on(canvas,"webglcontextlost",event=>{
-  event.preventDefault();contextLost=true;clearGesture();drop();
+  event.preventDefault();contextLost=true;clearPointers();drop();
  });
  on(canvas,"webglcontextrestored",()=>{contextLost=false;failed=false;visibility();});
  on(canvas,"pointerdown",event=>{
-  if(!scene||gesture||!event.isPrimary||event.button!==0)return;
+  if(!scene||event.button!==0)return;
+  if(event.pointerType==="touch"){
+   if(touches.size>=2)return;
+   touches.set(event.pointerId,[event.clientX,event.clientY]);
+   canvas.setPointerCapture(event.pointerId);
+   if(touches.size===2){pinching=true;clearGesture();hovered=null;return;}
+  }
+  if(gesture||!event.isPrimary)return;
   const target=scene.pick(event.clientX,event.clientY);
   if(target===null)return;
   canvas.setPointerCapture(event.pointerId);
@@ -159,6 +180,15 @@ export function mountPlanetScene(root,canvas,anchors,products) {
  on(canvas,"pointermove",event=>{
   if(!scene)return;
   const {clientX:x,clientY:y}=event;
+  if(touches.has(event.pointerId)){
+   const before=touchDistance();
+   touches.set(event.pointerId,[x,y]);
+   if(pinching){
+    const after=touchDistance();
+    if(before>4&&after>4)changeZoom(Math.log(before/after));
+    return;
+   }
+  }
   const r=canvas.getBoundingClientRect();
   if(event.pointerType==="mouse"){
    mouse.x=(x-r.left)*2/r.width-1;mouse.y=1-(y-r.top)*2/r.height;
@@ -176,6 +206,10 @@ export function mountPlanetScene(root,canvas,anchors,products) {
   if(reduced.matches)paint(0);
  });
  function endPointer(event,cancelled){
+  if(touches.delete(event.pointerId)&&pinching){
+   if(!touches.size)pinching=false;
+   return;
+  }
   if(!scene||gesture?.id!==event.pointerId)return;
   const {clientX:x,clientY:y}=event;
   advancePointerGesture(gesture,x,y);
@@ -188,7 +222,15 @@ export function mountPlanetScene(root,canvas,anchors,products) {
  }
  on(canvas,"pointerup",event=>endPointer(event,false));
  on(canvas,"pointercancel",event=>endPointer(event,true));
- on(canvas,"lostpointercapture",event=>{if(gesture?.id===event.pointerId)clearGesture();});
+ on(canvas,"lostpointercapture",event=>endPointer(event,true));
+ on(canvas,"wheel",event=>{
+  if(!scene||gesture||pinching||!event.cancelable||Math.abs(event.deltaX)>Math.abs(event.deltaY))return;
+  if(document.activeElement!==canvas&&scene.pick(event.clientX,event.clientY)!==-1)return;
+  if(changeZoom(wheelZoomAmount(event.deltaY,event.deltaMode,canvas.clientHeight)))event.preventDefault();
+ },{passive:false});
+ root.querySelectorAll("[data-orbit-zoom]").forEach(button=>{
+  on(button,"click",()=>changeZoom(Number(button.dataset.orbitZoom),button.dataset.orbitZoom==="0"));
+ });
  on(canvas,"pointerleave",()=>{
   if(gesture)return;
   mouse.x=0;mouse.y=0;hovered=null;
@@ -201,7 +243,13 @@ export function mountPlanetScene(root,canvas,anchors,products) {
   scene.drag(index,delta[0]*(index<0?19:12),delta[1]*(index<0?19:12),.18,true);
   if(reduced.matches)paint(0);
  };
- on(canvas,"keydown",event=>rotateWithKey(event,-1));
+ on(canvas,"keydown",event=>{
+  if(!event.altKey&&!event.ctrlKey&&!event.metaKey&&["+", "=", "-", "0"].includes(event.key)){
+   if(scene){event.preventDefault();changeZoom(event.key==="-"?.23:-.23,event.key==="0");}
+   return;
+  }
+  rotateWithKey(event,-1);
+ });
  anchors.forEach((anchor,i)=>{
   if(!anchor)return;
   on(anchor,"focus",()=>{focused=i;if(live()&&reduced.matches)paint(0);});
@@ -215,14 +263,14 @@ export function mountPlanetScene(root,canvas,anchors,products) {
  if(typeof IntersectionObserver==="function"){
   intersection=new IntersectionObserver(([entry])=>{
    visible=entry.isIntersecting;
-   if(!visible){clearGesture();hovered=null;}
+   if(!visible){clearPointers();hovered=null;}
    visibility();
   });
   intersection.observe(root);
  }else{visible=true;visibility();}
  return ()=>{
   disposed=true;
-  clearGesture();
+  clearPointers();
   intersection?.disconnect();size?.disconnect();
   for(const remove of cleanup)remove();
   drop();

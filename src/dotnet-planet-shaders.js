@@ -35,8 +35,9 @@ vec3 viewDir(){return normalize(cameraPosition-vWorld);}
 
 export const planetFragment = `
 ${worldLight}
+${noise}
 uniform sampler2D surfaceMap, reliefMap, weatherMap, atlasMap;
-uniform float cloudOffset, labelStrength;
+uniform float cloudOffset, labelStrength, surfaceDetail;
 void main(){
  vec3 n=normalize(vNormal),eye=viewDir();
  vec3 rel=texture2D(reliefMap,vUv).rgb;
@@ -47,14 +48,27 @@ void main(){
  vec3 right=normalize(q0*st1.y-q1*st0.y+.000001*tangent);
  vec3 up=normalize(-q0*st1.x+q1*st0.x+.000001*n);
  vec2 slope=(rel.rg-.5)*2.;
- vec3 roughNormal=normalize(n+right*slope.x*.72+up*slope.y*.72);
  vec3 pigment=texture2D(surfaceMap,vUv).rgb;
+ float ocean=smoothstep(.015,.12,pigment.b-pigment.r);
+ vec3 local=normalize(vLocal);
+ float footprint=length(fwidth(local));
+ float detail=surfaceDetail*(1.-smoothstep(.009,.030,footprint));
+ if(detail>.02){
+  // A seam-free microrelief layer, attenuated before it aliases at wider views.
+  float fine=1.-smoothstep(.002,.009,footprint);
+  float ridges=1.-abs(2.*noise3(local*74.)-1.);
+  float grain=noise3(local*182.+vec3(7.));
+  float amplitude=detail*(1.-ocean*.86);
+  pigment*=1.+amplitude*((ridges-.61)*.21+(grain-.5)*.30*fine);
+  slope+=vec2(noise3(local*97.+vec3(21.)),noise3(local*97.-vec3(16.)))*.16*amplitude-.08*amplitude;
+ }
+ vec3 roughNormal=normalize(n+right*slope.x*.72+up*slope.y*.72);
  vec4 letters=texture2D(atlasMap,vUv);
  float daylight=smoothstep(-.24,.18,dot(n,sun));
  float diffuse=max(dot(roughNormal,sun),0.);
  float shadows=texture2D(weatherMap,vUv+vec2(cloudOffset+.012,-.006)).r;
- float ocean=smoothstep(.015,.12,pigment.b-pigment.r);
- float spec=pow(max(dot(reflect(-sun,roughNormal),eye),0.),31.)*ocean;
+ float fresnel=.15+.85*pow(1.-clamp(dot(n,eye),0.,1.),4.);
+ float spec=pow(max(dot(reflect(-sun,roughNormal),eye),0.),58.)*ocean*(.67+.72*fresnel);
  float rim=pow(1.-max(dot(n,eye),0.),3.4);
  vec3 albedo=mix(pigment,letters.rgb,letters.a*labelStrength*.93);
  vec3 light=albedo*(.07+.25*daylight+1.31*diffuse*(1.-.32*shadows));
@@ -71,10 +85,17 @@ export const cloudFragment = `
 ${worldLight}
 ${noise}
 uniform sampler2D weatherMap;
-uniform float time, density, lightning;
+uniform float time, density, lightning, surfaceDetail;
 uniform vec2 storm;
 void main(){
  float cover=texture2D(weatherMap,vUv).r;
+ float height=0.;
+ float cloudLOD=surfaceDetail*(1.-smoothstep(.012,.037,length(fwidth(vLocal))));
+ if(cloudLOD>.03){
+  vec3 p=normalize(vLocal);
+  height=(noise3(p*88.)-.5)*cloudLOD;
+  cover=clamp(cover+height*.32*smoothstep(.09,.43,cover),0.,1.);
+ }
  float d=smoothstep(.055,.81,cover*density);
  vec3 n=normalize(vNormal);
  float lit=smoothstep(-.16,.82,dot(n,sun));
@@ -86,7 +107,7 @@ void main(){
  float branch=abs(delta.x+.006*sin(delta.y*250.)+.002*cos(delta.y*617.));
  float fork=abs(delta.x-delta.y*.47+.004*sin(delta.y*380.));
  float bolt=(1.-smoothstep(.001,.0025,min(branch,fork)))*exp(-dist*4950.);
- vec3 color=mix(vec3(.018,.034,.079),vec3(.72,.81,.94),lit)*( .53+.52*cover);
+ vec3 color=mix(vec3(.018,.034,.079),vec3(.72,.81,.94),lit)*( .53+.52*cover+.18*height);
  color+=vec3(.22,.36,.87)*flash*2.2+vec3(.60,.72,1.)*bolt*flash*.68;
  gl_FragColor=vec4(color,clamp(d*.68+flash*.2,0.,.87));
  #include <tonemapping_fragment>
@@ -202,6 +223,11 @@ void main() {
  vec3 emission=kind==7||kind==10?vec3(1.,.24,.034):brand;
  vec3 color=pigment*(.16+lit*1.06+energy*.47)*(.85+.29*grit)+
  emission*(glow*(.48+.52*(1.-lit))+rim*(.29+energy*.30))+gloss*vec3(.79,.85,.95);
+ if(shattered>.5&&vUv.x>.5){
+  float cooling=clamp(energy,0.,1.);
+  float veins=pow(1.-abs(field*2.-1.),5.)*(.32+.68*grit);
+  color=mix(color,vec3(.038,.022,.019)*(.40+lit)+vec3(1.5,.27,.035)*veins*cooling,.88);
+ }
  gl_FragColor=vec4(color,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>

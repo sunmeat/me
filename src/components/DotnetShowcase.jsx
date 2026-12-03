@@ -62,8 +62,17 @@ const moonArt=ecosystemPackages.map(product=>product.published?{
  logo:(existingMoonLogos.has(product.name)?"/nuget-logos/":"/dotnet-universe/")+product.name.toLowerCase()+".webp",
 }:product);
 
+const zoomLabels={
+ uk:["Наблизити","Віддалити","Скинути масштаб"],fr:["Zoom avant","Zoom arrière","Réinitialiser le zoom"],
+ es:["Acercar","Alejar","Restablecer zoom"],"pt-BR":["Aproximar","Afastar","Redefinir zoom"],
+ de:["Vergrößern","Verkleinern","Zoom zurücksetzen"],zh:["放大","缩小","重置缩放"],
+ ja:["拡大","縮小","ズームをリセット"],"ko-KP":["확대","축소","확대·축소 초기화"],
+ ar:["تكبير","تصغير","إعادة ضبط التكبير"],sa:["समीपं नय","दूरं नय","मापं पुनः स्थापय"],
+};
+ 
 // The universe animation loop runs outside React.
-function EcosystemOrbit({t}){
+function EcosystemOrbit({t,language}){
+ const labels=zoomLabels[language]??["Zoom in","Zoom out","Reset zoom"];
  const root=useRef(null),canvas=useRef(null),anchors=useRef([]);
  useEffect(()=>{
   let cleanup,active=true;
@@ -75,7 +84,13 @@ function EcosystemOrbit({t}){
  return <div className="dn-orbit-wrap">
   <div className="dn-universe dn-planet-universe" ref={root} dir="ltr" data-webgl="false">
    <div className="dn-planet-fallback" aria-hidden="true"><strong>.NET</strong><small>Sunmeatia</small></div>
-   <canvas ref={canvas} className="dn-planet-canvas" tabIndex={0} aria-label={t.title} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"/>
+   <canvas ref={canvas} className="dn-planet-canvas" tabIndex={0} aria-label={t.title} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown + = - 0"/>
+   <div className="dn-orbit-zoom">
+    {["−","⌂","+"].map((symbol,i)=>{
+     const label=labels[[1,2,0][i]];
+     return <button key={symbol} type="button" data-orbit-zoom={[.27,0,-.27][i]} aria-label={label} title={label}><span aria-hidden="true">{symbol}</span></button>;
+    })}
+   </div>
    <div className="dn-moon-labels">
     {ecosystemPackages.map((p,i)=>{
      const a=i*2*Math.PI/ecosystemPackages.length-Math.PI/2;
@@ -100,7 +115,7 @@ export default function DotnetShowcase(){
        <div className="dn-hero-actions"><a className="dn-primary" href="#packages">{t.explore} <span aria-hidden="true">↓</span></a><Mono>{t.donate}</Mono></div>
        <div className="dn-stack" dir="ltr"><span>.NET 11</span><span>C# 15</span><span>MIT</span><span>.NET 8–11</span></div>
      </div>
-     <EcosystemOrbit t={t}/>
+     <EcosystemOrbit t={t} language={language}/>
    </section>
    <div className="dn-shell"><div className="dn-metrics" dir="ltr"><div><strong>{ecosystemPackages.length.toString().padStart(2,"0")}</strong><span>{t.libraryLabel}</span></div><div><strong>{featuredPackages.length}</strong><span>NuGet</span></div><div><strong>8—11</strong><span>.NET</span></div><div><strong>MIT</strong><span>{t.open}</span></div></div>
    <section id="packages" className="dn-catalog" aria-label={t.explore}>
