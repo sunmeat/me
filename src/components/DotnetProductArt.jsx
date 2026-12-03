@@ -1,6 +1,5 @@
 import {useId} from "react";
 
-// Seven deliberately different vector compositions; no raster artwork or animation runtime.
 export default function ProductArt({name}){
  const uid=useId().replace(/[^a-zA-Z0-9_-]/g,""),g=uid+"-surface",h=uid+"-line";
  const fill="url(#"+g+")",line="url(#"+h+")";
@@ -28,6 +27,9 @@ export default function ProductArt({name}){
   break;
  case "Vault":
   art=<>{panel(97,23,166,135,20)}<rect x="112" y="38" width="136" height="105" rx="13" fill="currentColor" fillOpacity=".07" stroke="currentColor" strokeOpacity=".5"/><circle cx="180" cy="89" r="35" fill={fill} stroke="currentColor" strokeWidth="1.7"/><circle cx="180" cy="89" r="25" stroke="currentColor" strokeOpacity=".4"/><path d="M180 64V114M155 89H205M162 71L198 107M198 71L162 107" stroke="currentColor" strokeOpacity=".75" strokeWidth="2.5" strokeLinecap="round"/><circle cx="180" cy="89" r="8" fill="#d4fff2"/><path d="M263 66H278M263 113H278M82 66H97M82 113H97" stroke={line} strokeWidth="3"/>{text(180,168,"AES-256-GCM",10)}</>;
+  break;
+ case "Signal":
+  art=<>{panel(30,59,106,62)}<path d="M43 75h80v30H43zM43 75l40 23 40-23" stroke="currentColor" fill="none" strokeWidth="2"/>{[45,90,135].map(y=><g key={y}><path d={"M136 90h36L224 "+y+"H249"} stroke={line} strokeWidth="2"/>{panel(249,y-14,77,28,7)}<path d={"m271 "+y+" 5 5 9-10"} stroke="currentColor" strokeWidth="2"/></g>)}</>;
   break;
  case "Lens":
  default:

@@ -10,21 +10,21 @@ test("all supported languages round-trip through the catalog",()=>{
   assert.equal(getLanguageFromPath(getLanguagePath(lang)),lang);
   const copy=dotnetCopy(lang);
   assert.ok(copy.title&&copy.intro&&copy.home&&copy.explore);
-  assert.equal(copy.items.length,10);
+  assert.equal(copy.items.length,11);
   for(const item of copy.items)assert.ok(item[0]&&item[1]);
  }
 });
 test("all published packages appear exactly once",()=>{
- assert.deepEqual(packages.map(p=>p[0]),["Diff","Forge","Guard","Lens","Lens.Raster","Lens.Roslyn","Morph","Prism","Pulse","Vault"]);
+ assert.deepEqual(packages.map(p=>p[0]),["Diff","Forge","Guard","Lens","Lens.Raster","Lens.Roslyn","Morph","Prism","Pulse","Signal","Vault"]);
  assert.equal(packages.find(p=>p[0]==="Prism")[2],"1.0.2");
  assert.equal(isDotnetPath("/dotnet/en/extra"),false);
  assert.equal(isDotnetPath("/en"),false);
 });
 
-test("showcase ranks eight published core products and groups Lens extensions",async()=>{
+test("showcase ranks nine core products without extension cards",async()=>{
  const {featuredNames,featuredPackages,showcaseCopy}=await import("../src/dotnet-showcase-data.js");
- assert.deepEqual(featuredNames,["Prism","Guard","Pulse","Vault","Morph","Forge","Diff","Lens"]);
- assert.equal(featuredPackages.length,8);
+ assert.deepEqual(featuredNames,["Prism","Guard","Pulse","Vault","Morph","Forge","Diff","Lens","Signal"]);
+ assert.equal(featuredPackages.length,9);
  for(const p of featuredPackages){
   assert.equal(packages[p.index][0],p.name);
   assert.equal(p.logo,"https://api.nuget.org/v3-flatcontainer/sunmeat."+p.name.toLowerCase()+"/"+p.version+"/icon");
@@ -40,8 +40,8 @@ test("showcase ranks eight published core products and groups Lens extensions",a
  const page=readFileSync("src/components/DotnetShowcase.jsx","utf8");
  assert.match(page,/featuredPackages\.map/);
  assert.match(page,/const catalogProducts=featuredPackages;/);
- assert.match(page,/https:\/\/www\.nuget\.org\/packages\/Sunmeat\.Lens\./);
- assert.match(page,/\["Roslyn","Raster"\]/);
+ assert.doesNotMatch(page,/https:\/\/www\.nuget\.org\/packages\/Sunmeat\.Lens\./);
+ assert.doesNotMatch(page,/dn-edition-extensions/);
  assert.match(page,/product\.name!=="Diff"/);
  assert.match(page,/catalogProducts\.map/);
  assert.match(page,/href=\{COFFEE_URL\}/);
@@ -60,7 +60,7 @@ test("catalog removes redundant labels and lower donation section while retainin
  assert.match(page,/<ProductArt name=\{product.name\}/);
  assert.doesNotMatch(page,/requestAnimationFrame|cancelAnimationFrame|onPointerMove|getBoundingClientRect/);
  const art=readFileSync("src/components/DotnetProductArt.jsx","utf8");
- for(const name of ["Prism","Guard","Pulse","Morph","Forge","Diff","Vault","Lens"])assert.ok(art.includes('case "'+name+'"'));
+ for(const name of ["Prism","Guard","Pulse","Morph","Forge","Diff","Vault","Lens","Signal"])assert.ok(art.includes('case "'+name+'"'));
  const css=readFileSync("src/components/styles/DotnetCompact.css","utf8");
  assert.match(css,/prefers-reduced-motion:reduce/);
  assert.match(css,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);

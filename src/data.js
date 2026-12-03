@@ -303,6 +303,36 @@ export const SITES = [
         desc: "Forge your data. Fuel your ideas. An open-source library for .NET 8, 9, 10 and 11 that generates localized synthetic profiles, populates models and creates related test fixtures with reproducible seeds.",
     },
     {
+        id: "sunmeat-lens",
+        name: "Sunmeat.Lens",
+        url: "https://www.nuget.org/packages/Sunmeat.Lens",
+        domain: "nuget.org/packages/Sunmeat.Lens",
+        mono: "🔍",
+        tag: ".NET Library",
+        status: "live",
+        desc: "Inspect .NET types and assembly metadata, explore public APIs and generate UML diagrams or offline reports.",
+    },
+    {
+        id: "sunmeat-signal",
+        name: "Sunmeat.Signal",
+        url: "https://www.nuget.org/packages/Sunmeat.Signal",
+        domain: "nuget.org/packages/Sunmeat.Signal",
+        mono: "📣",
+        tag: ".NET Library",
+        status: "live",
+        desc: "Send and schedule notifications across channels. Preview routing decisions and store scheduled deliveries in a durable SQLite queue.",
+    },
+    {
+        id: "sunmeat-vault",
+        name: "Sunmeat.Vault",
+        url: "https://www.nuget.org/packages/Sunmeat.Vault",
+        domain: "nuget.org/packages/Sunmeat.Vault",
+        mono: "🔐",
+        tag: ".NET Library",
+        status: "live",
+        desc: "Authenticated encryption, password hashing and local secret storage for .NET.",
+    },
+    {
         id: "tykho-poruch",
         name: "Тихо поруч",
         url: "https://tyho.vercel.app/",
@@ -389,7 +419,7 @@ export const STATS = [
     {value: String(SITES.length), label: "Sites & projects"},
     {value: "7", label: "Published Android apps"},
     {value: "19+", label: "Years in software & teaching"},
-    {value: "250+", label: "GitHub repositories"},
+    {value: "275+", label: "GitHub repositories"},
 ];
 
 export const EXPERIENCE = [
@@ -426,7 +456,7 @@ export const EXPERIENCE = [
         org: "ASTRA Club, Orléans",
         time: "Aug 2026 — Present",
         desc:
-            "Streamlining night-shift venue logistics, rapid floor management, and deep sanitation protocols for high-capacity hard techno events. Maintaining strict operational safety and hygiene standards, optimizing post-event cleanup workflows under tight turnaround times, and ensuring high-throughput venue readiness during peak operations."
+            "I help run large music venues on night shifts. I coordinate venue setup, maintain cleanliness and safety, and make sure everything is ready for the next event even on a tight schedule."
     }
 ];
 

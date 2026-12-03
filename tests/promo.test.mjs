@@ -102,7 +102,7 @@ test("Knotty Pine language menu expands naturally and both storefronts have matc
     assert.match(css,/\.kp-store--primary\{[^}]*#ffe3a9[^}]*#ff9a45/);
 });
 
-test("autoplay continues under a stationary mouse and mobile NuGet uses responsive package tiles",async()=>{
+test("autoplay continues under a stationary mouse and mobile NuGet shows artwork and five package logos above the action",async()=>{
     const {NUGET_BANNER,NUGET_MOBILE_BANNER}=await import("../src/promo-copy.js");
     const jsx=readFileSync("src/components/PromoCarousel.jsx","utf8");
     const css=readFileSync("src/components/styles/PromoCarousel.css","utf8");
@@ -110,12 +110,16 @@ test("autoplay continues under a stationary mouse and mobile NuGet uses responsi
     assert.match(jsx,/if\(reduced\|\|focus\|\|dragging\)return/);
     assert.match(jsx,/},5000\)/);
     assert.equal(NUGET_BANNER,"/nuget-desktop.png");
-    assert.equal(NUGET_MOBILE_BANNER,"/nuget-mobile.svg");
+    assert.equal(NUGET_MOBILE_BANNER,"/nuget-mobile-2027.webp");
     assert.ok(existsSync("public"+NUGET_BANNER));
-    assert.match(jsx,/promo-nuget__mobile-grid/);
-    assert.match(jsx,/packages\.map\(/);
-    assert.match(css,/\.promo-nuget__picture\{display:none\}/);
-    assert.match(css,/\.promo-nuget__mobile-grid\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+    assert.ok(existsSync("public"+NUGET_MOBILE_BANNER));
+    for(const name of ["prism","pulse","guard","diff","morph"]){
+        assert.ok(existsSync("public/nuget-logos/"+name+".webp"));
+    }
+    assert.match(jsx,/coverLibraries = \["Prism","Pulse","Guard","Diff","Morph"\]/);
+    assert.ok(jsx.indexOf('className="promo-nuget__picture"')<jsx.indexOf('className="promo-nuget__logos"'));
+    assert.ok(jsx.indexOf('className="promo-nuget__logos"')<jsx.indexOf('className="promo-nuget__cta"'));
+    assert.match(css,/grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
     assert.match(jsx,/<picture className="promo-nuget__picture">/);
     assert.match(jsx,/<source media="\(max-width:760px\)" srcSet=\{NUGET_MOBILE_BANNER\}/);
     assert.match(css,/\.promo-nuget__picture\{position:absolute;inset:0;/);
