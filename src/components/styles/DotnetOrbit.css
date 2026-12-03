@@ -38,7 +38,7 @@
 .dn-universe--kinetic .dn-satellite:is(:hover,:focus-visible) .dn-logo{transform:scale(1.08) rotate(-6deg)}
 .dn-universe--kinetic .dn-satellite:focus-visible .dn-node-face{outline:2px solid #fff;outline-offset:3px}
 .dn-universe--kinetic[data-engaged="true"] .dn-orbit-rotor,.dn-universe--kinetic[data-engaged="true"] .dn-node-counter,.dn-orbit-rotor:focus-within,.dn-orbit-rotor:focus-within .dn-node-counter{animation-play-state:paused}
-.dn-universe--kinetic .dn-core{position:relative;z-index:1;width:40%;border-color:color-mix(in srgb,var(--orbit-active) 65%,#c4aeff);animation:dn-kinetic-core 4.5s ease-in-out infinite;transition:border-color .25s;overflow:hidden}
+.dn-universe--kinetic .dn-core{position:relative;z-index:3;pointer-events:none;width:40%;border-color:color-mix(in srgb,var(--orbit-active) 65%,#c4aeff);animation:dn-kinetic-core 4.5s ease-in-out infinite;transition:border-color .25s;overflow:hidden}
 .dn-universe--kinetic .dn-core::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(125deg,transparent 25%,#d9c5ff14 48%,transparent 70%);transform:translateX(-110%);animation:dn-core-sheen 7s ease-in-out infinite}
 .dn-universe--kinetic .dn-core>strong{position:relative}
 .dn-universe--kinetic .dn-core-selection{position:absolute;bottom:10%;left:0;right:0;opacity:0;transform:translateY(4px);color:#fff;font-size:clamp(.48rem,1.15vw,.8rem);letter-spacing:.09em;transition:opacity .2s,transform .2s;pointer-events:none}
