@@ -204,6 +204,16 @@ export const SITES = [
         desc: "A bright website for an authentic Korean pickles brand in Odesa, featuring product showcases, market locations, and nationwide delivery details.",
     },
     {
+        id: "alexflow",
+        name: "AlexFlow",
+        url: "https://alexflow.vercel.app/",
+        domain: "alexflow.vercel.app",
+        mono: "🎧",
+        tag: "Music Player",
+        status: "live",
+        desc: "Discover music across multiple catalogs, play available full tracks, and create your own playlists.",
+    },
+    {
         id: "natadenium",
         name: "Natadenium",
         url: "https://natadenium.vercel.app/",
