@@ -9,7 +9,6 @@ import ProductArt from "./DotnetProductArt.jsx";
 import "./styles/DotnetShowcase.css";
 import "./styles/DotnetCompact.css";
 import "./styles/DotnetOrbit.css";
-import {sampleOrbitalField} from "../dotnet-orbital-field.js";
 
 function Logo({product,className=""}){
  const [failed,setFailed]=useState(0);
@@ -57,113 +56,112 @@ function ProductCard({product,t,downloads,language}){
  </article>;
 }
 
-// Independent satellite trajectories are sampled without React rerenders.
-const ORBIT_PARTICLES=Array.from({length:56},(_,i)=>{
- const angle=i*2.399963229728653;
- const radius=24+((i*19)%26);
- return {x:50+Math.cos(angle)*radius,y:50+Math.sin(angle)*radius,size:1+(i%5)*.6,delay:-(i%13)*.57,duration:3.4+(i%7)*.72,color:["#c8acff","#8bdfff","#f7d0ff","#ffffff"][i%4]};
-});
-const initialOrbitalPositions=sampleOrbitalField(0,ecosystemPackages.length);
-const ORBIT_NODES=ecosystemPackages.map((product,i)=>({product,...initialOrbitalPositions[i]}));
+// The 3D hero is loaded only on /dotnet. Catalog markup remains independent.
+const PLANET_STARS=Array.from({length:86},(_,i)=>({
+ x:((i*73+17)%997)/10,y:((i*137+29)%991)/10,r:i%13===0?.3:.10+(i%5)*.035
+}));
 function EcosystemOrbit({t}){
- const scene=useRef(null),pointer=useRef({x:0,y:0}),engaged=useRef(false);
- const [hovered,setHovered]=useState(null);
- const [focused,setFocused]=useState(null);
- const active=focused||hovered;
- const selected=active?ecosystemPackages.find(p=>p.name===active):null;
- useEffect(()=>{engaged.current=!!active;},[active]);
+ const root=useRef(null),canvas=useRef(null),anchors=useRef([]),active=useRef(-1),pointer=useRef({x:0,y:0});
+ const [ready,setReady]=useState(false);
+ const [selected,setSelected]=useState(-1);
+ const hovered=useRef(-1),focused=useRef(-1);
+ const select=(kind,index)=>{
+  if(kind==="hover")hovered.current=index;else focused.current=index;
+  active.current=focused.current>=0?focused.current:hovered.current;
+  setSelected(active.current);
+ };
  useEffect(()=>{
-  const root=scene.current;
-  if(!root)return;
-  const nodes=Array.from(root.querySelectorAll(".dn-satellite"));
-  const beams=Array.from(root.querySelectorAll(".dn-orbit-beam"));
+  const el=root.current,view=canvas.current;
+  if(!el||!view)return;
+  let renderer=null,disposed=false,frame=0,last=null,time=0,moonTime=0,yaw=0,pitch=0,visible=true,failed=false;
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
   const coarse=window.matchMedia("(pointer: coarse)");
-  let visible=true,frame=0,last=null,time=0,px=0,py=0;
+  let resizeObserver=null,observer=null;
   const paint=()=>{
-   const points=sampleOrbitalField(time,nodes.length,px,py);
-   points.forEach((p,i)=>{
-    const node=nodes[i];
-    node.style.setProperty("--x",(p.x*100).toFixed(3)+"%");
-    node.style.setProperty("--y",(p.y*100).toFixed(3)+"%");
-    node.style.setProperty("--node-scale",p.scale.toFixed(3));
-    node.style.setProperty("--node-tilt",p.tilt.toFixed(2)+"deg");
-    node.style.setProperty("--node-opacity",p.opacity.toFixed(3));
-    node.style.setProperty("--node-depth",String(Math.round((p.depth+.16)*100)));
-    for(const line of beams[i].children){line.setAttribute("x2",(p.x*100).toFixed(3));line.setAttribute("y2",(p.y*100).toFixed(3));}
-   });
+   if(!renderer||failed)return;
+   const positions=renderer.draw({time,moonTime,yaw,pitch,selected:active.current});
+   const sorted=positions.map((p,i)=>({p,i})).sort((a,b)=>b.p.z-a.p.z);
+   const occupied=[];
+   for(const {p,i} of sorted){
+    const a=anchors.current[i];if(!a)continue;
+    const overlap=occupied.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<(p.size+q.size)*.41);
+    const hidden=(p.occluded||overlap)&&i!==active.current;
+    if(!hidden)occupied.push(p);
+    a.style.left=(p.x*100).toFixed(2)+"%";a.style.top=(p.y*100).toFixed(2)+"%";
+    a.style.width=(p.size*100).toFixed(2)+"%";a.style.zIndex=String(30+Math.round(p.z*5));
+    a.dataset.occluded=String(hidden);a.tabIndex=hidden?-1:0;
+   }
   };
   const tick=now=>{
    frame=0;
-   if(!visible||document.hidden||reduced.matches){last=null;return;}
-   const dt=last===null?0:Math.min((now-last)/1000,.05);
-   last=now;
-   if(!engaged.current){
-    time+=dt*(coarse.matches ? .65 : 1);
-    const blend=1-Math.exp(-dt*4);
-    px+=(pointer.current.x-px)*blend;py+=(pointer.current.y-py)*blend;
-    paint();
+   if(disposed||failed||!visible||document.hidden||reduced.matches){last=null;return;}
+   // 30fps on touch devices; full display rate on desktop up to 60fps.
+   if(last!==null&&now-last<(coarse.matches?31:15)){frame=requestAnimationFrame(tick);return;}
+   const dt=last===null?0:Math.min((now-last)/1000,.075);last=now;
+   time+=dt;
+   if(active.current<0){
+    moonTime+=dt;
+    const blend=1-Math.exp(-dt*3);
+    yaw+=(pointer.current.x*.12-yaw)*blend;
+    pitch+=(pointer.current.y*.10-pitch)*blend;
    }
-   frame=requestAnimationFrame(tick);
+   paint();frame=requestAnimationFrame(tick);
   };
   const sync=()=>{
-   if(frame)cancelAnimationFrame(frame);
-   frame=0;last=null;
-   if(reduced.matches){time=0;px=0;py=0;paint();return;}
+   if(frame)cancelAnimationFrame(frame);frame=0;last=null;
+   if(!renderer||disposed||failed)return;
+   if(reduced.matches){time=0;moonTime=0;yaw=0;pitch=0;paint();return;}
    if(visible&&!document.hidden)frame=requestAnimationFrame(tick);
   };
-  const observer=typeof IntersectionObserver==="function"?new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;root.dataset.offscreen=String(!visible);sync();}):null;
-  observer?.observe(root);
-  const visibility=()=>{root.dataset.hidden=String(document.hidden);sync();};
-  reduced.addEventListener("change",sync);
-  document.addEventListener("visibilitychange",visibility);
-  paint();sync();
-  return ()=>{if(frame)cancelAnimationFrame(frame);observer?.disconnect();reduced.removeEventListener("change",sync);document.removeEventListener("visibilitychange",visibility);};
+  const resize=()=>{if(renderer&&!failed){renderer.resize();paint();}};
+  const fallback=()=>{
+   failed=true;if(frame)cancelAnimationFrame(frame);frame=0;setReady(false);
+   for(const a of anchors.current){if(!a)continue;a.style.removeProperty("left");a.style.removeProperty("top");a.style.removeProperty("width");a.style.removeProperty("z-index");a.dataset.occluded="false";a.tabIndex=0;}
+  };
+  const lost=e=>{e.preventDefault();fallback();};
+  view.addEventListener("webglcontextlost",lost);
+  el.addEventListener("planet-selection",paint);
+  const init=async()=>{
+   try{
+    const {createPlanetRenderer}=await import("../dotnet-planet-renderer.js");
+    if(disposed)return;
+    renderer=createPlanetRenderer(view,ecosystemPackages);renderer.resize();paint();setReady(true);
+    resizeObserver=typeof ResizeObserver==="function"?new ResizeObserver(resize):null;resizeObserver?.observe(el);
+    observer=typeof IntersectionObserver==="function"?new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync();}):null;observer?.observe(el);
+    sync();
+   }catch{if(!disposed)fallback();}
+  };
+  init();
+  reduced.addEventListener("change",sync);document.addEventListener("visibilitychange",sync);window.addEventListener("resize",resize);
+  return ()=>{disposed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();resizeObserver?.disconnect();renderer?.dispose();reduced.removeEventListener("change",sync);document.removeEventListener("visibilitychange",sync);window.removeEventListener("resize",resize);view.removeEventListener("webglcontextlost",lost);el.removeEventListener("planet-selection",paint);};
  },[]);
- const resetPointer=event=>{
-  pointer.current={x:0,y:0};
-  const style=event.currentTarget.style;
-  style.setProperty("--orbit-light-x","50%");style.setProperty("--orbit-light-y","50%");
- };
- const movePointer=event=>{
-  if(event.pointerType!=="mouse"||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
-  const bounds=event.currentTarget.getBoundingClientRect();
-  if(!bounds.width||!bounds.height)return;
-  const x=Math.max(0,Math.min(1,(event.clientX-bounds.left)/bounds.width));
-  const y=Math.max(0,Math.min(1,(event.clientY-bounds.top)/bounds.height));
-  pointer.current={x:x*2-1,y:y*2-1};
-  const style=event.currentTarget.style;
-  style.setProperty("--orbit-light-x",(x*100).toFixed(1)+"%");
-  style.setProperty("--orbit-light-y",(y*100).toFixed(1)+"%");
+ useEffect(()=>{
+  // Reduced motion uses a static camera but still responds to keyboard/hover.
+  if(ready&&window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+   root.current?.dispatchEvent(new Event("planet-selection"));
+  }
+ },[selected,ready]);
+ const move=e=>{
+  if(e.pointerType!=="mouse"||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const r=e.currentTarget.getBoundingClientRect();if(!r.width||!r.height)return;
+  pointer.current={x:Math.max(-1,Math.min(1,(e.clientX-r.left)/r.width*2-1)),y:Math.max(-1,Math.min(1,(e.clientY-r.top)/r.height*2-1))};
  };
  return <div className="dn-orbit-wrap">
-  <div ref={scene} className="dn-universe dn-universe--orbital3d" dir="ltr" data-engaged={!!active} onPointerMove={movePointer} onPointerLeave={resetPointer} style={{"--orbit-active":selected?.color||"#bba0ff"}}>
-   <div className="dn-orbit-nebula" aria-hidden="true"/>
-   <div className="dn-orbit-spotlight" aria-hidden="true"/>
-   <div className="dn-universe-grid" aria-hidden="true"/>
-   <div className="dn-orbit-particles" aria-hidden="true">
-    {ORBIT_PARTICLES.map((p,i)=><span key={i} className="dn-orbit-particle" style={{"--star-x":p.x+"%","--star-y":p.y+"%","--star-size":p.size+"px","--star-delay":p.delay+"s","--star-duration":p.duration+"s","--star-color":p.color}}/>)}
-   </div>
-   <div className="dn-orbit-scene">
-    <svg className="dn-orbit-track" viewBox="0 0 100 100" aria-hidden="true">
-     <ellipse cx="50" cy="50" rx="43" ry="29" transform="rotate(-32 50 50)" fill="none" stroke="#bba0ff" strokeOpacity=".19" strokeWidth=".18"/>
-     <ellipse cx="50" cy="50" rx="44" ry="32" transform="rotate(47 50 50)" fill="none" stroke="#8bdfff" strokeOpacity=".18" strokeWidth=".16" strokeDasharray="1 2.5"/>
-     <ellipse cx="50" cy="50" rx="40" ry="24" transform="rotate(84 50 50)" fill="none" stroke="#e5b2ff" strokeOpacity=".16" strokeWidth=".16"/>
-     <ellipse className="dn-orbit-comets" cx="50" cy="50" rx="43" ry="29" transform="rotate(-32 50 50)" fill="none" stroke="#d8caff" strokeWidth=".32" strokeLinecap="round" pathLength="100" strokeDasharray="1.4 23.6"/>
-    </svg>
-    <svg className="dn-orbit-lines" viewBox="0 0 100 100" aria-hidden="true">
-     {ORBIT_NODES.map(({product:p,x,y})=><g key={p.name} className={"dn-orbit-beam"+(active===p.name?" dn-orbit-beam--active":"")} style={{"--accent":p.color}}>
-      <line className="dn-beam-halo" x1="50" y1="50" x2={x*100} y2={y*100}/>
-      <line className="dn-beam-base" x1="50" y1="50" x2={x*100} y2={y*100}/>
-      <line className="dn-beam-pulse" x1="50" y1="50" x2={x*100} y2={y*100} pathLength="100"/>
-     </g>)}
-    </svg>
-    <div className="dn-orbit-nodes">
-     {ORBIT_NODES.map(({product:p,x,y,scale,tilt,opacity,depth})=><a className={"dn-satellite"+(p.published?"":" dn-satellite--planned")} key={p.name} href={"#product-"+p.name.toLowerCase()} aria-label={"Sunmeat."+p.name+(p.published?"":" · "+t.development)} style={{"--x":x*100+"%","--y":y*100+"%","--node-scale":scale,"--node-tilt":tilt+"deg","--node-opacity":opacity,"--node-depth":Math.round((depth+.16)*100),"--accent":p.color}} onPointerEnter={e=>{if(e.pointerType!=="touch")setHovered(p.name);}} onPointerLeave={()=>setHovered(v=>v===p.name?null:v)} onFocus={()=>setFocused(p.name)} onBlur={()=>setFocused(v=>v===p.name?null:v)}>
-      <span className="dn-node-face"><span className="dn-node-aura" aria-hidden="true"/><Logo product={p}/><span className="dn-node-name">{p.name}</span></span>
-     </a>)}
-    </div>
-    <div className="dn-core"><span>SUNMEAT</span><strong>.NET<span>11</span></strong><div>C# 15</div><span className="dn-core-selection" aria-hidden="true" data-visible={!!selected}>{selected?.name||" "}</span></div>
+  <div className="dn-universe dn-planet-universe" ref={root} dir="ltr" data-webgl={ready} onPointerMove={move} onPointerLeave={()=>{pointer.current={x:0,y:0};select("hover",-1);}} style={{"--planet-accent":ecosystemPackages[selected]?.color||"#bda5ff"}}>
+   <div className="dn-planet-nebula" aria-hidden="true"/>
+   <svg className="dn-planet-stars" viewBox="0 0 100 100" aria-hidden="true">
+    {PLANET_STARS.map((s,i)=><circle key={i} cx={s.x} cy={s.y} r={s.r} fill={i%3===0?"#b6c7ff":"#e6dcff"} opacity={.22+(i%6)*.12}/>)}
+   </svg>
+   <div className="dn-planet-fallback" aria-hidden="true"><span>ASP.NET</span><span>Sunmeatia</span><span>WinForms</span><span>WPF</span><small>CLR Ocean</small><small>Roslyn Ocean</small></div>
+   <canvas ref={canvas} className="dn-planet-canvas" aria-hidden="true"/>
+   <div className="dn-planet-brand" aria-hidden="true"><span>SUNMEAT</span><strong>.NET <b>11</b></strong><small>C# 15</small></div>
+   <div className="dn-moon-labels">
+    {ecosystemPackages.map((p,i)=>{
+     const a=i*2*Math.PI/ecosystemPackages.length-Math.PI/2;
+     return <a ref={node=>{anchors.current[i]=node;}} key={p.name} className="dn-moon-link" data-occluded="false" href={"#product-"+p.name.toLowerCase()} aria-label={"Sunmeat."+p.name+(p.published?"":" · "+t.development)} style={{"--moon-color":p.color,"--fallback-x":(50+41*Math.cos(a))+"%","--fallback-y":(50+41*Math.sin(a))+"%"}} onPointerEnter={e=>{if(e.pointerType!=="touch")select("hover",i);}} onPointerLeave={()=>select("hover",-1)} onFocus={()=>select("focus",i)} onBlur={()=>select("focus",-1)}>
+      <span className="dn-moon-emblem"><Logo product={p}/></span><span className="dn-moon-name">{p.name}</span>
+     </a>;
+    })}
    </div>
   </div>
  </div>;
