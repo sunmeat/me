@@ -2,7 +2,18 @@
   "trailingSlash": false,
   "redirects": [
     {
-      "source": "/uk",
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.sunmeat.dev"
+        }
+      ],
+      "destination": "https://sunmeat.dev/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/en",
       "destination": "/",
       "permanent": true
     },
@@ -10,80 +21,85 @@
       "source": "/support/en",
       "destination": "/support",
       "permanent": true
+    },
+    {
+      "source": "/dotnet/uk",
+      "destination": "/dotnet",
+      "permanent": true
     }
   ],
   "rewrites": [
     {
       "source": "/dotnet",
-      "destination": "/index.html"
+      "destination": "/__pages/dotnet.html"
     },
     {
-      "source": "/dotnet/:language",
-      "destination": "/index.html"
+      "source": "/dotnet/:language(en|fr|pt-BR|es|zh|ko-KP|ar|sa|de|ja|hv|qya)",
+      "destination": "/__pages/dotnet/:language.html"
     },
     {
       "source": "/support",
-      "destination": "/index.html"
+      "destination": "/__pages/support.html"
     },
     {
-      "source": "/support/:language",
-      "destination": "/index.html"
+      "source": "/support/:language(uk|fr|pt-BR|es|zh|ko-KP|ar|sa|de|ja|hv|qya)",
+      "destination": "/__pages/support/:language.html"
     },
     {
       "source": "/knotty-pine",
-      "destination": "/index.html"
+      "destination": "/__pages/knotty-pine.html"
     },
     {
       "source": "/knotty-pine/privacy",
       "destination": "/knotty-pine/privacy.html"
     },
     {
-      "source": "/en",
-      "destination": "/index.html"
+      "source": "/uk",
+      "destination": "/__pages/uk.html"
     },
     {
       "source": "/fr",
-      "destination": "/index.html"
+      "destination": "/__pages/fr.html"
     },
     {
       "source": "/pt-BR",
-      "destination": "/index.html"
+      "destination": "/__pages/pt-BR.html"
     },
     {
       "source": "/es",
-      "destination": "/index.html"
+      "destination": "/__pages/es.html"
     },
     {
       "source": "/zh",
-      "destination": "/index.html"
+      "destination": "/__pages/zh.html"
     },
     {
       "source": "/ko-KP",
-      "destination": "/index.html"
+      "destination": "/__pages/ko-KP.html"
     },
     {
       "source": "/ar",
-      "destination": "/index.html"
+      "destination": "/__pages/ar.html"
     },
     {
       "source": "/sa",
-      "destination": "/index.html"
+      "destination": "/__pages/sa.html"
     },
     {
       "source": "/de",
-      "destination": "/index.html"
+      "destination": "/__pages/de.html"
     },
     {
       "source": "/ja",
-      "destination": "/index.html"
+      "destination": "/__pages/ja.html"
     },
     {
       "source": "/hv",
-      "destination": "/index.html"
+      "destination": "/__pages/hv.html"
     },
     {
       "source": "/qya",
-      "destination": "/index.html"
+      "destination": "/__pages/qya.html"
     }
   ]
 }

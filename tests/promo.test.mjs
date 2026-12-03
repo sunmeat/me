@@ -27,7 +27,7 @@ test("seven published apps, required ordering and actual artwork",()=>{
 });
 test("game page and privacy page route separately; Android is the primary destination",()=>{
     const vercel=JSON.parse(readFileSync("vercel.json","utf8"));
-    assert.ok(vercel.rewrites.some(r=>r.source==="/knotty-pine"&&r.destination==="/index.html"));
+    assert.ok(vercel.rewrites.some(r=>r.source==="/knotty-pine"&&r.destination==="/__pages/knotty-pine.html"));
     assert.ok(vercel.rewrites.some(r=>r.source==="/knotty-pine/privacy"&&r.destination==="/knotty-pine/privacy.html"));
     assert.equal(WEB_URL,"https://knotty-pine.vercel.app/");
     assert.equal(ITCH_URL,"https://sunmeat.itch.io/knotty-pine");

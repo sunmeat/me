@@ -12,9 +12,6 @@ export function LanguageProvider({children}) {
     // URL has priority over any old stored preference. Restore it on Back/Forward.
     useEffect(() => {
         const syncFromLocation = () => {
-            if (window.location.pathname === "/uk" || window.location.pathname === "/uk/") {
-                window.history.replaceState(window.history.state, "", "/" + window.location.search + window.location.hash);
-            }
             setLanguageState(getLanguageFromPath(window.location.pathname));
         };
         syncFromLocation();
@@ -48,7 +45,7 @@ export function LanguageProvider({children}) {
             const element = document.querySelector(selector);
             if (element) element.setAttribute("content", language === "cu" ? translateExperimentalFallback(content, language) : language === "ar" && !/url/i.test(selector) ? arabizeVisibleText(content) : content);
         };
-        const canonicalUrl = window.location.origin + (isDotnetPath(window.location.pathname) ? getDotnetPath(language) : getLanguagePath(language));
+        const canonicalUrl = "https://sunmeat.dev" + (isDotnetPath(window.location.pathname) ? getDotnetPath(language) : getLanguagePath(language));
         const canonical = document.querySelector('link[rel="canonical"]');
         if (canonical) canonical.setAttribute("href", canonicalUrl);
         updateMeta('meta[property="og:url"]', canonicalUrl);
