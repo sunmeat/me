@@ -1,4 +1,5 @@
 import {useLanguage, withTranslation} from "../i18n.jsx";
+import {dotnetCopy,packages} from "../dotnet-copy.js";
 import Icon from "./Icon.jsx";
 import {pulseDescription} from "../pulse-copy.js";
 import {guardDescription} from "../guard-copy.js";
@@ -23,6 +24,8 @@ const PRISM_COPY = {
     "qya": [".NET Parma","Minë nat. Ilya canta. Latyaine C# tengwi-parma: minë API Prism Binary, JSON, XML, YAML, TOML ar CBOR-n. Hírima NuGet-essë, .NET 8, 9, 10 ar 11-n.","Coirë","Á cenë"],
 };
 
+const catalogCardNames = {"sunmeat-lens":"Lens","sunmeat-signal":"Signal","sunmeat-vault":"Vault"};
+
 function SiteCard({site}) {
     const {language} = useLanguage();
     const isPrism = site.id === "sunmeat-prism";
@@ -31,9 +34,10 @@ function SiteCard({site}) {
     const isDiff = site.id === "sunmeat-diff";
     const isMorph = site.id === "sunmeat-morph";
     const isForge = site.id === "sunmeat-forge";
-    const isLibrary = isPrism || isPulse || isGuard || isDiff || isMorph || isForge;
+    const catalogCardIndex = packages.findIndex(([name])=>name===catalogCardNames[site.id]);
+    const isLibrary = isPrism || isPulse || isGuard || isDiff || isMorph || isForge || catalogCardIndex!==-1;
     const libraryLabels = PRISM_COPY[language] || PRISM_COPY.en;
-    const prismCopy = isForge ? [libraryLabels[0], forgeDescription(language), libraryLabels[2], libraryLabels[3]] : isMorph ? [libraryLabels[0], morphDescription(language), libraryLabels[2], libraryLabels[3]] : isDiff ? [libraryLabels[0], diffDescription(language), libraryLabels[2], libraryLabels[3]] : isGuard ? [libraryLabels[0], guardDescription(language), libraryLabels[2], libraryLabels[3]] : isPulse ? [libraryLabels[0], pulseDescription(language), libraryLabels[2], libraryLabels[3]] : isPrism ? libraryLabels : null;
+    const prismCopy = catalogCardIndex!==-1 ? [libraryLabels[0], dotnetCopy(language).items[catalogCardIndex][1], libraryLabels[2], libraryLabels[3]] : isForge ? [libraryLabels[0], forgeDescription(language), libraryLabels[2], libraryLabels[3]] : isMorph ? [libraryLabels[0], morphDescription(language), libraryLabels[2], libraryLabels[3]] : isDiff ? [libraryLabels[0], diffDescription(language), libraryLabels[2], libraryLabels[3]] : isGuard ? [libraryLabels[0], guardDescription(language), libraryLabels[2], libraryLabels[3]] : isPulse ? [libraryLabels[0], pulseDescription(language), libraryLabels[2], libraryLabels[3]] : isPrism ? libraryLabels : null;
     const status = isLibrary ? "live" : site.status;
 
     return (

@@ -2,9 +2,11 @@ import {useEffect,useState,useRef} from "react";
 import {useLanguage} from "../i18n.jsx";
 import {copyFor,gamePath,COVER,NUGET_BANNER,NUGET_MOBILE_BANNER,nextPromoSlide} from "../promo-copy.js";
 import {getDotnetPath} from "../language-routing.js";
-import {dotnetCopy,packages} from "../dotnet-copy.js";
+import {dotnetCopy} from "../dotnet-copy.js";
 import StarlinkOffer from "./StarlinkOffer.jsx";
 import "./styles/PromoCarousel.css";
+
+const coverLibraries = ["Prism","Pulse","Guard","Diff","Morph"];
 
 export default function PromoCarousel(){
     const {language}=useLanguage(), t=copyFor(language);
@@ -89,9 +91,14 @@ export default function PromoCarousel(){
                     <picture className="promo-nuget__picture">
                         <source media="(max-width:760px)" srcSet={NUGET_MOBILE_BANNER}/>
                         <img className="promo-nuget__art" src={NUGET_BANNER} alt="Sunmeat · .NET 11 · C# 15" width="2172" height="724" decoding="async"
-                            onError={e=>{if(!e.currentTarget.dataset.fallback){e.currentTarget.dataset.fallback="true";e.currentTarget.parentElement.querySelector("source")?.removeAttribute("srcset");e.currentTarget.src=NUGET_MOBILE_BANNER;}}}/>
+                            onError={e=>{if(!e.currentTarget.dataset.fallback){e.currentTarget.dataset.fallback="true";e.currentTarget.parentElement.querySelector("source")?.removeAttribute("srcset");e.currentTarget.src="/nuget-mobile.svg";}}}/>
                     </picture>
-                    <div className="promo-nuget__mobile" aria-hidden="true" dir="ltr"><div className="promo-nuget__mobile-title">Sunmeat <span>.NET 11 · C# 15</span></div><div className="promo-nuget__mobile-grid">{packages.map(([name,,,icon,color])=><div key={name} style={{"--tile":color}}><b>{icon}</b><small>{name}</small></div>)}</div></div>
+                    <div className="promo-nuget__logos" dir="ltr">
+                        {coverLibraries.map(name=><div key={name}>
+                            <img src={"/nuget-logos/"+name.toLowerCase()+".webp"} alt="" width="40" height="40" loading="lazy"/>
+                            <span>{name}</span>
+                        </div>)}
+                    </div>
                     <span className="promo-nuget__cta">
                         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="5" width="16" height="16" rx="4" fill="currentColor" opacity=".95"/><circle cx="12" cy="14" r="3.3" fill="#152b63"/><circle cx="17.7" cy="8.4" r="1.7" fill="#152b63"/><circle cx="3" cy="3" r="2" fill="currentColor"/></svg>
                         <span>{dotnetCopy(language).explore}</span><span aria-hidden="true">→</span>

@@ -10,6 +10,7 @@ export const packages = [
  ["Morph","morph","1.0.0","◇","#b75096"],
  ["Prism","prism","1.0.2","△","#7048ce"],
  ["Pulse","pulse","1.0.0","∿","#ca415b"],
+ ["Signal","signal","1.0.0","↗","#c49a39"],
  ["Vault","vault","1.0.0","▣","#26a7a0"]
 ];
 const copy = {
@@ -160,11 +161,34 @@ const vaultCopy={
  "ko-KP": "암호화와 비밀자료|인증된 암호화, 암호 해시 및 로컬 비밀자료 저장. AES-GCM, ChaCha20-Poly1305, Argon2id, 전자서명과 파일 암호화를 지원합니다.",
  "ar": "التشفير والأسرار|تشفير موثّق وتجزئة كلمات المرور وتخزين محلي للأسرار. يدعم AES-GCM وChaCha20-Poly1305 وArgon2id والتوقيعات وتشفير الملفات.",
  "sa": "गूढलेखनं रहस्यानि च|प्रमाणितगूढलेखनं कूटशब्दस्य hash स्थानीयगुप्तसञ्चयश्च। AES-GCM ChaCha20-Poly1305 Argon2id हस्ताक्षराणि सञ्चिकागूढलेखनं च।",
- "hv": "Vīlībazmot se sȳz udra|Authenticated encryption, password hashing and local secret storage. AES-GCM, ChaCha20-Poly1305, Argon2id and signatures.",
- "qya": "Nurtalë ar muinar|Authenticated encryption, password hashing and local secret storage. AES-GCM, ChaCha20-Poly1305, Argon2id and signatures."
+ "hv": "Vīlībazmot se sȳz udra|Vīlībazmot se rȳbagon sȳz udra. AES-GCM, ChaCha20-Poly1305, Argon2id se udra tegun.",
+ "qya": "Nurtalë ar muinar|Á nurtë i tengwar ar á varya i muinar. AES-GCM, ChaCha20-Poly1305, Argon2id ar tengwar-máli."
 };
+const signalCopy = {
+ "en": "Notifications|Send and schedule notifications across channels. Preview routing decisions and store scheduled deliveries in a durable SQLite queue.",
+ "uk": "Сповіщення|Надсилайте й плануйте сповіщення через різні канали. Перевіряйте, куди піде повідомлення, і зберігайте заплановані відправлення в надійній черзі SQLite.",
+ "fr": "Notifications|Envoyez et planifiez des notifications sur plusieurs canaux. Vérifiez leur routage et conservez les envois planifiés dans une file persistante SQLite.",
+ "de": "Benachrichtigungen|Senden und planen Sie Benachrichtigungen über mehrere Kanäle. Prüfen Sie die Weiterleitung und speichern Sie geplante Zustellungen in einer persistenten SQLite-Warteschlange.",
+ "es": "Notificaciones|Envía y programa notificaciones en varios canales. Revisa las decisiones de enrutamiento y guarda los envíos programados en una cola persistente de SQLite.",
+ "pt-BR": "Notificações|Envie e agende notificações em vários canais. Confira o roteamento e armazene os envios agendados em uma fila persistente no SQLite.",
+ "zh": "通知|通过多个渠道发送和定时推送通知。预览路由结果，并将待发送通知存入持久化 SQLite 队列。",
+ "ja": "通知|複数のチャネルに通知を送信し、配信を予約できます。送信先を事前に確認し、予約した通知を永続化された SQLite キューに保存します。",
+ "ko-KP": "알림|여러 통로로 알림을 보내거나 발송을 예약합니다. 전송 경로를 미리 확인하고 예약된 알림을 SQLite의 영속 대기렬에 저장합니다.",
+ "ar": "الإشعارات|أرسل الإشعارات وجدولها عبر قنوات متعددة. عاين مسارات الإرسال واحفظ الإشعارات المجدولة في طابور SQLite دائم.",
+ "sa": "सूचनाः|विविधमार्गैः सूचनाः प्रेषयतु, प्रेषणकालं च नियोजयतु। मार्गं पूर्वं परीक्षताम्, नियोजिताः सूचनाः SQLite इत्यस्य स्थायिन्यां पङ्क्तौ स्थापयतु।",
+ "hv": "Udra|Udra arlī jemagon. Tolī ñuqīr, udra gīmigon se SQLite queue hen rȳbagon.",
+ "qya": "Aicassë|Á menta tengwar ter ranyar tiër. Á cenë i tië nó i mentië ar á varya i tengwar SQLite-ssë."
+};
+
 export function dotnetCopy(language) {
  const entries = copy[language] || copy.en;
  const [title,tagline,intro,explore,install,source,home,summary] = entries[0].split("|");
- return {title,tagline,intro,explore,install,source,home,summary:summary.replace(/[9९]/,"10"),technicalEnglish:entries.length===1,items:packages.map((p,i)=>(p[0]==="Vault"?(vaultCopy[language]||vaultCopy.en):(entries[i+1]||copy.en[i+1])).split("|"))};
+ const extra = {
+  Signal: signalCopy[language] || signalCopy.en,
+  Vault: vaultCopy[language] || vaultCopy.en
+ };
+ if (language === "hv") extra.Lens = "Gīmigon|.NET vēzos gīmigon, public API ūndegon se UML dārys tegon.";
+ if (language === "qya") extra.Lens = "Carmangolë|Á cenda .NET cantannar ar latya API. Á carë UML cantannar ar tengwar.";
+
+ return {title,tagline,intro,explore,install,source,home,summary:summary.replace(/[9९]/,String(packages.length)),technicalEnglish:entries.length===1,items:packages.map((p,i)=>(extra[p[0]]||entries[i+1]||copy.en[i+1]).split("|"))};
 }

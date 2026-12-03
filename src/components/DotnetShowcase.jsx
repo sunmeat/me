@@ -39,7 +39,6 @@ function ProductCard({product,t}){
     <h3 dir="ltr"><span>Sunmeat.</span>{product.name}</h3>
     <p className="dn-edition-category">{short}</p>
     <p className="dn-edition-description">{detail}</p>
-    {product.name==="Lens"&&<div className="dn-edition-extensions">{["Roslyn","Raster"].map(name=><a key={name} href={"https://www.nuget.org/packages/Sunmeat.Lens."+name} target="_blank" rel="noopener noreferrer" title={t.items[name==="Roslyn"?5:4][0]}>Lens.{name} ↗</a>)}</div>}
     <div className="dn-edition-bottom">
       <details className="dn-edition-code">
        <summary><span className="dn-edition-code-icon" aria-hidden="true">{"</>"}</span><span>C#</span><span className="dn-edition-chevron" aria-hidden="true"/></summary>
