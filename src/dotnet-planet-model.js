@@ -1,6 +1,17 @@
 // Distances are in scene units. Time is in seconds of visible simulation.
 export const PLANET_RADIUS = 2.24;
 export const CAMERA_Z = 10.6;
+export const CAMERA_NEAR_Z = 4.85;
+export const CAMERA_FAR_Z = 12.8;
+
+export function zoomDistance(distance, logScale) {
+ return Math.max(CAMERA_NEAR_Z, Math.min(CAMERA_FAR_Z, distance*Math.exp(logScale)));
+}
+
+export function wheelZoomAmount(delta, mode, viewport) {
+ const units = mode === 1 ? 16 : mode === 2 ? viewport : 1;
+ return Math.max(-.32, Math.min(.32, delta*units*.00135));
+}
 export const IMPACT_END = 0.14;
 export const REASSEMBLY_START = 11;
 export const RECOVERY_TIME = 15;

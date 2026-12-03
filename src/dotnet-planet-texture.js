@@ -91,7 +91,7 @@ function atlasTextures(renderer,images,labels) {
  const textures = [...images.map(image => new Texture(image)),new CanvasTexture(labels)];
  textures.forEach(texture => {
   texture.wrapS = RepeatWrapping;
-  texture.anisotropy = Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  texture.anisotropy = Math.min(texture===textures[3]?4:12,renderer.capabilities.getMaxAnisotropy());
   texture.needsUpdate = true;
  });
  textures[0].colorSpace = SRGBColorSpace;

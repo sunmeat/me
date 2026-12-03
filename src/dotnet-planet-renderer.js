@@ -1,5 +1,5 @@
 import * as T from "three";
-import {CAMERA_Z, PLANET_RADIUS, MoonState, ORBITS, SYSTEM_COLLISION_INTERVAL, findOrbitalImpact, orbitPosition, trackballPoint} from "./dotnet-planet-model.js";
+import {CAMERA_Z, PLANET_RADIUS, MoonState, ORBITS, SYSTEM_COLLISION_INTERVAL, findOrbitalImpact, orbitPosition, trackballPoint, zoomDistance} from "./dotnet-planet-model.js";
 import {loadAtlas} from "./dotnet-planet-texture.js";
 import {atmosphereFragment, auroraFragment, cloudFragment, moonFragment, planetFragment, sphereVertex} from "./dotnet-planet-shaders.js";
 import {createBloom, createDebris, createSpace} from "./dotnet-planet-effects.js";
@@ -51,6 +51,8 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
  const scene=new T.Scene();
  const camera=new T.PerspectiveCamera(49,1,.2,90);
  camera.position.z=CAMERA_Z;
+ let targetDistance=CAMERA_Z;
+ camera.updateMatrixWorld();
  const sun=new T.Vector3(-.68,.50,.54).normalize();
  const ambient=new T.HemisphereLight(0x9bb5dd,0x271d38,.9);
  const sunlight=new T.DirectionalLight(0xffedd8,2.1);
@@ -76,10 +78,10 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
  scene.add(world);world.add(axis);axis.add(globe);
  const planet=mesh(sphere,material(planetFragment,{
   surfaceMap:{value:surfaceMap},reliefMap:{value:reliefMap},weatherMap:{value:weatherMap},atlasMap:{value:atlasMap},
-  cloudOffset:{value:0},labelStrength:{value:1},
+  cloudOffset:{value:0},labelStrength:{value:1},surfaceDetail:{value:0},
  }),PLANET_RADIUS,globe);
  const clouds=mesh(sphere,material(cloudFragment,{
-  weatherMap:{value:weatherMap},time:{value:0},density:{value:1},lightning:{value:0},storm:{value:new T.Vector2(.52,.7)},
+  weatherMap:{value:weatherMap},time:{value:0},density:{value:1},lightning:{value:0},storm:{value:new T.Vector2(.52,.7)},surfaceDetail:{value:0},
  },{transparent:true,depthWrite:false}),PLANET_RADIUS*1.013,globe);
  const atmosphere=mesh(sphere,material(atmosphereFragment,{strength:{value:1.74}},additive),PLANET_RADIUS*1.044,axis);
  const aurora=mesh(sphere,material(auroraFragment,{time:{value:0}},additive),PLANET_RADIUS*1.023,globe);
@@ -162,7 +164,7 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   const centerX=rect.left+(1+projected.x)*rect.width/2;
   const centerY=rect.top+(1-projected.y)*rect.height/2;
   const radius=rect.height/2*PLANET_RADIUS/
-   (Math.tan(T.MathUtils.degToRad(camera.fov/2))*Math.sqrt(CAMERA_Z**2-PLANET_RADIUS**2));
+   (Math.tan(T.MathUtils.degToRad(camera.fov/2))*Math.sqrt(camera.position.z**2-PLANET_RADIUS**2));
   const startX=x===undefined?0:(x-dx-centerX)/radius;
   const startY=y===undefined?0:(centerY-y+dy)/radius;
   trackballPoint(startX,startY,dragFrom);
@@ -236,17 +238,27 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   const t=-camera.position.dot(rayDirection)/rayDirection.lengthSq();
   return t>0&&t<1&&direction.copy(camera.position).addScaledVector(rayDirection,t).lengthSq()<PLANET_RADIUS**2;
  }
+ function zoom(amount,reset=false){
+  const next=reset?CAMERA_Z:zoomDistance(targetDistance,amount);
+  if(Math.abs(next-targetDistance)<.0001)return false;
+  targetDistance=next;
+  return true;
+ }
  function draw(seconds,{grabbed,selected,mouse,reduced}) {
   const dt=reduced?0:Math.min(seconds,1);
   if(seenFirstFrame&&!reduced)adapt(seconds);
   seenFirstFrame=true;
   const previousTime=time;
   time+=dt;
+  camera.position.z=reduced?targetDistance:T.MathUtils.lerp(camera.position.z,targetDistance,1-Math.exp(-dt*13));
+  const close=T.MathUtils.smoothstep(CAMERA_Z-camera.position.z,.6,4.8);
+  planet.material.uniforms.surfaceDetail.value=T.MathUtils.lerp(.16,quality,close);
   advanceGlobe(dt,grabbed,reduced);
   globe.rotation.y=worldSpin;
   clouds.rotation.y=time*.013;
   planet.material.uniforms.cloudOffset.value=-clouds.rotation.y/(Math.PI*2);
   const weather=clouds.material.uniforms;
+  weather.surfaceDetail.value=planet.material.uniforms.surfaceDetail.value;
   weather.density.value=.91+Math.sin(time*.091)*.10;
   const stormAge=(time+11)%58, stormIndex=Math.floor((time+11)/58)%3;
   weather.storm.value.set([.48,.17,.73][stormIndex],1-[.29,.59,.63][stormIndex]);
@@ -306,7 +318,7 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
    p.w=Math.abs(projected.x-projectedEdge.x)*100;
    p.z=center.z;
    p.intact=moon.mesh.visible;
-   p.visible=p.intact&&p.x>3&&p.x<97&&p.y>3&&p.y<94&&!isBehindGlobe(center);
+   p.visible=p.intact&&center.z<camera.position.z-.24&&p.x>3&&p.x<97&&p.y>3&&p.y<94&&!isBehindGlobe(center);
   }
   return layout;
  }
@@ -318,5 +330,5 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   pool.dispose();
   renderer.dispose();
  }
- return {draw,pick,drag,resize,dispose};
+ return {draw,pick,drag,zoom,resize,dispose};
 }
