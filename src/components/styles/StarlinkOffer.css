@@ -4,6 +4,7 @@
     margin: 56px auto 0;
     padding: 0 32px;
     overflow: hidden;
+    text-decoration: none;
 }
 
 .starlink-offer__content {
@@ -223,44 +224,21 @@
     color: rgba(255, 255, 255, 0.55);
 }
 
-/* Button — без логотипа */
 .starlink-offer__button {
     position: relative;
     z-index: 8;
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 50px;
-    padding: 0 26px;
     background: #fff;
     color: #0a0c10;
-    border: none;
-    border-radius: 6px;
-    font-size: 0.88rem;
-    font-weight: 700;
-    letter-spacing: 0.01em;
-    white-space: nowrap;
-    text-decoration: none;
-    transition:
-            transform 0.22s ease,
-            background 0.22s ease,
-            box-shadow 0.22s ease;
+    --promo-cta-hover-shadow: 0 12px 32px -12px rgb(255 255 255 / 35%);
 }
 
 .starlink-offer__button:hover {
-    transform: translateY(-2px);
     background: #f4f4f4;
-    box-shadow: 0 12px 32px -12px rgba(255, 255, 255, 0.35);
 }
 
-.starlink-offer__button-arrow {
-    font-size: 1.05rem;
-    transition: transform 0.22s ease;
-}
-
-.starlink-offer__button:hover .starlink-offer__button-arrow {
-    transform: translateX(4px);
+.starlink-offer:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -4px;
 }
 
 /* Footer */
@@ -297,18 +275,13 @@
     }
 
     .starlink-offer__content {
-        padding: 24px;
+        padding: var(--promo-cta-inset);
     }
 
     .starlink-offer__main {
         flex-direction: column;
         align-items: stretch;
         gap: 24px;
-    }
-
-    .starlink-offer__button {
-        width: 100%;
-        justify-content: center;
     }
 
     .starlink-offer__footer {
@@ -326,7 +299,7 @@
 
     .starlink-offer__content {
         min-height: 0;
-        padding: 22px 20px;
+        padding: 22px var(--promo-cta-inset);
         border-radius: var(--radius-m);
     }
 

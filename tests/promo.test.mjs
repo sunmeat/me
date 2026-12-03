@@ -41,7 +41,9 @@ test("game page and privacy page route separately; Android is the primary destin
     assert.ok(page.indexOf('url:WEB_URL')<page.indexOf('url:ITCH_URL'));
     assert.match(page,/getLanguagePath\(language\)/);
     const carousel=readFileSync("src/components/PromoCarousel.jsx","utf8");
-    assert.match(carousel,/<StarlinkOffer\/>/);
+    assert.match(carousel,/slideClass\(0\)[\s\S]*?href=\{gamePath\(language\)\}/);
+    assert.match(carousel,/slideClass\(1\)[\s\S]*?href=\{getDotnetPath\(language\)\}/);
+    assert.match(carousel,/slideClass\(2\)[^\n]*<StarlinkOffer\/>/);
     assert.match(carousel,/href=\{gamePath\(language\)\}/);
     assert.match(carousel,/prefers-reduced-motion/);
 });
@@ -74,7 +76,7 @@ test("game page has a single set of links, language flags and page-scoped music"
  assert.match(MUSIC_URL,/creepy-tokyogeisha\.mp3$/);
 });
 
-test("third carousel slide keeps desktop artwork and links to the localized package catalog",async()=>{
+test("second carousel slide keeps desktop artwork and links to the localized package catalog",async()=>{
     const {NUGET_BANNER,NUGET_URL,PROMO_SLIDE_COUNT,nextPromoSlide}=await import("../src/promo-copy.js");
     assert.ok(existsSync("public"+NUGET_BANNER));
     assert.equal(NUGET_URL,"https://www.nuget.org/packages?q=sunmeat");
@@ -118,7 +120,7 @@ test("autoplay continues under a stationary mouse and mobile NuGet shows artwork
     }
     assert.match(jsx,/coverLibraries = \["Prism","Pulse","Guard","Diff","Morph"\]/);
     assert.ok(jsx.indexOf('className="promo-nuget__picture"')<jsx.indexOf('className="promo-nuget__logos"'));
-    assert.ok(jsx.indexOf('className="promo-nuget__logos"')<jsx.indexOf('className="promo-nuget__cta"'));
+    assert.ok(jsx.indexOf('className="promo-nuget__logos"')<jsx.indexOf('className="promo-nuget__cta promo-cta"'));
     assert.match(css,/grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
     assert.match(jsx,/<picture className="promo-nuget__picture">/);
     assert.match(jsx,/<source media="\(max-width:760px\)" srcSet=\{NUGET_MOBILE_BANNER\}/);
