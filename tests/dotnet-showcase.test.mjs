@@ -59,7 +59,7 @@ test("catalog removes redundant labels and lower donation section while retainin
  assert.doesNotMatch(page,/dn-live|dn-universe-caption|01 \/ SUNMEAT|02 \/ OPEN SOURCE|className="dn-support"/);
  assert.match(page,/dn-hero-actions[^\n]+<Mono>/);
  assert.match(page,/<ProductArt name=\{product.name\}/);
- assert.doesNotMatch(page,/requestAnimationFrame|cancelAnimationFrame|onPointerMove|getBoundingClientRect/);
+ assert.doesNotMatch(page,/requestAnimationFrame|cancelAnimationFrame/);
  const art=readFileSync("src/components/DotnetProductArt.jsx","utf8");
  for(const name of ["Prism","Guard","Pulse","Nexus","Morph","Forge","Diff","Vault","Lens","Signal","Portal","Scribe","Flux","Synapse"])assert.ok(art.includes('case "'+name+'"'));
  const css=readFileSync("src/components/styles/DotnetCompact.css","utf8");
@@ -110,3 +110,19 @@ test("Nexus is localized and follows Pulse on the homepage and catalog",async()=
  assert.equal(featuredPackages.length,11);
  for(const language of SUPPORTED_LANGUAGES){const t=showcaseCopy(language);assert.equal(t.roadmapItems.length,3);assert.ok(t.roadmapItems.every(p=>p[0]&&p[1]));assert.ok(t.development&&t.pause&&t.play&&t.roadmap);}
  });
+
+test("kinetic orbit keeps fixed spacing, counter-rotation and accessible controls",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const page=readFileSync("src/components/DotnetShowcase.jsx","utf8");
+ const orbit=readFileSync("src/components/styles/DotnetOrbit.css","utf8");
+ assert.match(page,/i\*2\*Math\.PI\/ecosystemPackages\.length/);
+ assert.match(page,/ORBIT_PARTICLES=Array\.from\(\{length:48\}/);
+ assert.match(page,/onPointerMove=\{movePointer\}/);
+ assert.match(page,/onPointerLeave=\{resetPointer\}/);
+ assert.match(page,/dn-orbit-beam--active/);
+ assert.match(orbit,/dn-orbit-spin var\(--orbit-period\)/);
+ assert.match(orbit,/dn-orbit-counter var\(--orbit-period\)/);
+ assert.match(orbit,/data-engaged="true"/);
+ assert.match(orbit,/prefers-reduced-motion:reduce/);
+ assert.doesNotMatch(orbit,/\.dn-edition|\.dn-product-grid|backdrop-filter/);
+});
