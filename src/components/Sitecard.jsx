@@ -1,6 +1,7 @@
 import {useLanguage, withTranslation} from "../i18n.jsx";
 import {dotnetCopy,packages} from "../dotnet-copy.js";
 import Icon from "./Icon.jsx";
+import {formatNugetDownloads} from "../nuget-downloads.js";
 import {pulseDescription} from "../pulse-copy.js";
 import {guardDescription} from "../guard-copy.js";
 import {diffDescription} from "../diff-copy.js";
@@ -26,7 +27,7 @@ const PRISM_COPY = {
 
 const catalogCardNames = {"sunmeat-nexus":"Nexus","sunmeat-lens":"Lens","sunmeat-signal":"Signal","sunmeat-vault":"Vault"};
 
-function SiteCard({site}) {
+function SiteCard({site,downloads}) {
     const {language} = useLanguage();
     const isPrism = site.id === "sunmeat-prism";
     const isPulse = site.id === "sunmeat-pulse";
@@ -46,7 +47,7 @@ function SiteCard({site}) {
                 <div className="site-card__icon">{site.mono}</div>
                 <div className="site-card__heading">
                     <h3>{site.name}</h3>
-                    <span className="site-card__domain">{site.domain}</span>
+                    <span className="site-card__domain">{isLibrary ? formatNugetDownloads(downloads?.[site.name.toLowerCase()],language) : site.domain}</span>
                 </div>
             </div>
             <p className="site-card__desc">{prismCopy ? prismCopy[1] : site.desc}</p>

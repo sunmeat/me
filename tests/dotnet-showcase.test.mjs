@@ -27,7 +27,7 @@ test("showcase ranks ten core products without extension cards",async()=>{
  assert.equal(featuredPackages.length,10);
  for(const p of featuredPackages){
   assert.equal(packages[p.index][0],p.name);
-  assert.equal(p.published,p.name!=="Nexus");
+  assert.equal(p.published,true);
   assert.equal(p.logo,p.published?"https://api.nuget.org/v3-flatcontainer/sunmeat."+p.name.toLowerCase()+"/"+p.version+"/icon":p.fallback);
   assert.match(p.fallback,/^https:\/\/raw\.githubusercontent\.com\/sunmeat\//);
   assert.ok(p.sample&&p.features);
@@ -83,10 +83,11 @@ test("Nexus is localized and follows Pulse on the homepage and catalog",async()=
  const start=ids.indexOf("sunmeat-prism");
  assert.deepEqual(ids.slice(start,start+4),["sunmeat-prism","sunmeat-pulse","sunmeat-nexus","sunmeat-lens"]);
  assert.equal(ids.filter(id=>id==="sunmeat-nexus").length,1);
- assert.equal(SITES[start+2].url,"https://github.com/sunmeat/nexus");
+ assert.equal(SITES[start+2].url,"https://www.nuget.org/packages/Sunmeat.Nexus/");
+ assert.equal(SITES[start+2].mono,"🌐");
  assert.deepEqual(featuredNames.slice(0,4),["Prism","Pulse","Nexus","Lens"]);
  const nexus=featuredPackages.find(p=>p.name==="Nexus");
- assert.equal(nexus.published,false);
+ assert.equal(nexus.published,true);
  const descriptions=new Set();
  for(const language of SUPPORTED_LANGUAGES){
   const [category,description]=dotnetCopy(language).items[nexus.index];

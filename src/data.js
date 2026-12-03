@@ -265,12 +265,12 @@ export const SITES = [
     {
         id: "sunmeat-nexus",
         name: "Sunmeat.Nexus",
-        url: "https://github.com/sunmeat/nexus",
-        domain: "github.com/sunmeat/nexus",
-        mono: "🔗",
+        url: "https://www.nuget.org/packages/Sunmeat.Nexus/",
+        domain: "nuget.org/packages/Sunmeat.Nexus",
+        mono: "🌐",
         tag: ".NET Library",
         status: "live",
-        desc: "Connect to HTTP APIs, WebSockets, SSE and GraphQL through one open-source .NET library. Build requests, authenticate with OAuth 2.0, stream data and generate clients from OpenAPI.",
+        desc: "Send GET, POST, PUT, PATCH and DELETE requests through one fluent .NET API. Handle JSON, authentication, timeouts, retries and file transfers; also supports WebSockets, SSE and GraphQL.",
     },
     {
         id: "sunmeat-lens",

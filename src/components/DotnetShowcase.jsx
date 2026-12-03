@@ -3,6 +3,8 @@ import {useLanguage} from "../i18n.jsx";
 import {getLanguagePath} from "../language-routing.js";
 import {featuredPackages,showcaseCopy} from "../dotnet-showcase-data.js";
 import {COFFEE_URL} from "../data.js";
+import {useNugetDownloads} from "../use-nuget-downloads.js";
+import {formatNugetDownloads} from "../nuget-downloads.js";
 import ProductArt from "./DotnetProductArt.jsx";
 import "./styles/DotnetShowcase.css";
 import "./styles/DotnetCompact.css";
@@ -25,7 +27,7 @@ function CopyCommand({command,t}){
 }
 const catalogProducts=featuredPackages;
 
-function ProductCard({product,t}){
+function ProductCard({product,t,downloads,language}){
  const [short,detail]=t.items[product.index],id="Sunmeat."+product.name;
  const url="https://www.nuget.org/packages/"+id;
  return <article id={"product-"+product.name.toLowerCase()} className={"dn-edition dn-edition--"+product.name.toLowerCase()} style={{"--accent":product.color}}>
@@ -37,7 +39,7 @@ function ProductCard({product,t}){
    </div>
    <div className="dn-edition-content">
     <h3 dir="ltr"><span>Sunmeat.</span>{product.name}</h3>
-    <p className="dn-edition-category">{short}</p>
+    <p className="dn-edition-category">{short} · {formatNugetDownloads(downloads?.[id.toLowerCase()],language)}</p>
     <p className="dn-edition-description">{detail}</p>
     <div className="dn-edition-bottom">
       <details className="dn-edition-code">
@@ -53,6 +55,7 @@ function ProductCard({product,t}){
 
 export default function DotnetShowcase(){
  const {language}=useLanguage(), t=showcaseCopy(language);
+ const downloads=useNugetDownloads();
  return <main className="dotnet-showcase" id="top">
    <div className="dn-shell dn-topline"><a className="dn-back" href={getLanguagePath(language)}><span aria-hidden="true">←</span> {t.home}</a></div>
    <section className="dn-hero dn-shell">
@@ -71,7 +74,7 @@ export default function DotnetShowcase(){
    <div className="dn-shell"><div className="dn-metrics" dir="ltr"><div><strong>{featuredPackages.length.toString().padStart(2,"0")}</strong><span>{t.libraryLabel}</span></div><div><strong>{t.items.length-featuredPackages.filter(p=>!p.published).length}</strong><span>NuGet</span></div><div><strong>8—11</strong><span>.NET</span></div><div><strong>MIT</strong><span>{t.open}</span></div></div>
    <section id="packages" className="dn-catalog" aria-label={t.explore}>
      <div className="dn-section-heading"><div><h2>{t.explore}<span>.</span></h2></div><a className="dn-back" href="https://www.nuget.org/profiles/sunmeat" target="_blank" rel="noopener noreferrer">NuGet ↗</a></div>
-     <div className="dn-product-grid" lang={t.technicalEnglish?"en":language}>{catalogProducts.map(product=><ProductCard key={product.name} product={product} t={t}/>)}</div>
+     <div className="dn-product-grid" lang={t.technicalEnglish?"en":language}>{catalogProducts.map(product=><ProductCard key={product.name} product={product} t={t} downloads={downloads} language={language}/>)}</div>
    </section>
    <div className="dn-bottom"><a className="dn-back" href={getLanguagePath(language)}>← {t.home}</a><a className="dn-back" href="https://www.nuget.org/profiles/sunmeat" target="_blank" rel="noopener noreferrer">Sunmeat / NuGet ↗</a></div></div>
  </main>
