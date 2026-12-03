@@ -1,5 +1,5 @@
 import * as T from "three";
-import {CAMERA_Z, PLANET_RADIUS, MoonState, ORBITS, SYSTEM_COLLISION_INTERVAL, findCollision, orbitPosition} from "./dotnet-planet-model.js";
+import {CAMERA_Z, PLANET_RADIUS, MoonState, ORBITS, SYSTEM_COLLISION_INTERVAL, findOrbitalImpact, orbitPosition} from "./dotnet-planet-model.js";
 import {loadAtlas} from "./dotnet-planet-texture.js";
 import {atmosphereFragment, auroraFragment, cloudFragment, moonFragment, planetFragment, sphereVertex} from "./dotnet-planet-shaders.js";
 import {createBloom, createDebris, createSpace} from "./dotnet-planet-effects.js";
@@ -114,7 +114,6 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
  for(const moon of moons){
   if(!emission.has(moon.id))continue;
   moon.bloom=bloom(moon.id===7?new T.Color(0xff9758):moon.color,0);
-  moon.bloom.scale.setScalar(moon.radius*2.15);
  }
  const debris=createDebris(scene,own,moons,mobile,satellite,bloom);
  const raycaster=new T.Raycaster(), cursor=new T.Vector2(), intersect=[];
@@ -182,7 +181,17 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   intersect.length=0;
   raycaster.intersectObjects(bodies,false,intersect);
   const hit=intersect.find(({object})=>object.visible);
-  return hit?.object.userData.bodyId??null;
+  if(hit)return hit.object.userData.bodyId;
+  if(!mobile)return null;
+  // Give small moons a little touch slop without overriding an actual globe hit.
+  let nearest=null, distance=14;
+  for(let i=0;i<layout.length;i++){
+   const p=layout[i];
+   if(!p.visible)continue;
+   const candidate=Math.hypot(clientX-rect.left-p.x*rect.width/100,clientY-rect.top-p.y*rect.height/100);
+   if(candidate<distance){nearest=i;distance=candidate;}
+  }
+  return nearest;
  }
  function isBehindGlobe(center){
   rayDirection.copy(center).sub(camera.position);
@@ -193,6 +202,7 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   const dt=reduced?0:Math.min(seconds,1);
   if(seenFirstFrame&&!reduced)adapt(seconds);
   seenFirstFrame=true;
+  const previousTime=time;
   time+=dt;
   if(!reduced&&grabbed!==-1)worldSpin+=dt*.079*earth.ramp;
   advance(earth,dt,grabbed,reduced);
@@ -210,23 +220,23 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
    const uniforms=moon.mesh.material.uniforms;
    uniforms.time.value=time;
    const aim=moon.id===selected||moon.id===grabbed?1:0;
-   const impact=moon.state===MoonState.IMPACT?1.7:0;
    moon.highlight=reduced?aim:T.MathUtils.lerp(moon.highlight??0,aim,1-Math.exp(-dt*12));
-   uniforms.energy.value=moon.highlight+impact;
    advance(moon,dt,grabbed,reduced);
    moon.mesh.geometry=quality<.68||moon.mesh.position.z<-.8?distant:satellite;
   }
   if(reduced&&!reducedLast)debris.finish(time);
   reducedLast=reduced;
   if(!reduced&&time-lastImpact>SYSTEM_COLLISION_INTERVAL){
-   const pair=findCollision(moons,time,moons[grabbed]);
-   if(pair){debris.impact(...pair,time);lastImpact=time;}
+   const impact=findOrbitalImpact(moons,Math.max(previousTime,lastImpact+SYSTEM_COLLISION_INTERVAL),time,moons[grabbed]);
+   if(impact){debris.impact(impact);lastImpact=impact.at;}
   }
   const impulse=debris.update(time,reduced,quality,pixelRatio);
   for(const moon of moons){
+   moon.mesh.material.uniforms.energy.value=moon.highlight+(moon.impactHeat??0);
    if(!moon.bloom)continue;
    moon.bloom.visible=moon.mesh.visible;
    moon.bloom.position.copy(moon.mesh.position);
+   moon.bloom.scale.setScalar(moon.mesh.scale.x*2.15);
    moon.bloom.material.uniforms.opacity.value=.21+moon.highlight*.22;
   }
   camera.position.x=impulse;
@@ -253,7 +263,7 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   for(const moon of moons){
    const center=moon.mesh.position;
    projected.copy(center).project(camera);
-   projectedEdge.copy(center);projectedEdge.x+=moon.radius;projectedEdge.project(camera);
+   projectedEdge.copy(center);projectedEdge.x+=moon.mesh.scale.x;projectedEdge.project(camera);
    const p=layout[moon.id];
    p.x=(1+projected.x)*50; p.y=(1-projected.y)*50;
    p.w=Math.abs(projected.x-projectedEdge.x)*100;
