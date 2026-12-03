@@ -1,20 +1,18 @@
-/* Kinetic hero only. Product cards and global site chrome are intentionally untouched. */
-.dn-universe--kinetic{--orbit-period:24s;--orbit-px:0px;--orbit-py:0px;--orbit-light-x:50%;--orbit-light-y:50%;max-width:610px;isolation:isolate;overflow:visible}
-.dn-universe--kinetic .dn-orbit-scene{position:absolute;inset:0;display:grid;place-items:center;isolation:isolate;transform:translate3d(var(--orbit-px),var(--orbit-py),0);transition:transform .35s cubic-bezier(.2,.7,.2,1)}
-.dn-universe--kinetic[data-paused="true"] .dn-orbit-scene{transform:none}
-.dn-orbit-nebula{position:absolute;inset:2%;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse at 27% 25%,#a675ff2b,transparent 37%),radial-gradient(ellipse at 77% 68%,#31c4ff20,transparent 34%),radial-gradient(ellipse at 35% 80%,#e057c31a,transparent 38%);animation:dn-nebula-drift 18s linear infinite}
+/* Orbital field v2 — independent projected 3D trajectories. Hero only. */
+.dn-universe--orbital3d{--orbit-light-x:50%;--orbit-light-y:50%;max-width:610px;isolation:isolate;overflow:visible}
+.dn-universe--orbital3d .dn-orbit-scene{position:absolute;inset:0;display:grid;place-items:center;isolation:isolate}
+.dn-orbit-nodes{position:absolute;inset:0;z-index:3;pointer-events:none}
+.dn-universe--orbital3d .dn-satellite{pointer-events:auto}
+.dn-universe--orbital3d:is([data-offscreen="true"],[data-hidden="true"]) *,.dn-universe--orbital3d:is([data-offscreen="true"],[data-hidden="true"]) .dn-core::before{animation-play-state:paused!important}
+.dn-universe--orbital3d .dn-orbit-scene{position:absolute;inset:0;display:grid;place-items:center;isolation:isolate;}
+.dn-orbit-nebula{position:absolute;inset:2%;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse at 27% 25%,#a675ff2b,transparent 37%),radial-gradient(ellipse at 77% 68%,#31c4ff20,transparent 34%),radial-gradient(ellipse at 35% 80%,#e057c31a,transparent 38%);animation:dn-nebula-drift 17s ease-in-out infinite alternate}
 .dn-orbit-spotlight{position:absolute;inset:0;pointer-events:none;border-radius:50%;background:radial-gradient(circle at var(--orbit-light-x) var(--orbit-light-y),color-mix(in srgb,var(--orbit-active) 18%,transparent),transparent 35%);opacity:.35;transition:opacity .4s}
-.dn-universe--kinetic:hover .dn-orbit-spotlight,.dn-universe--kinetic[data-engaged="true"] .dn-orbit-spotlight{opacity:1}
-.dn-orbit-particles{position:absolute;inset:0;pointer-events:none;animation:dn-orbit-spin 72s linear infinite reverse}
+.dn-universe--orbital3d:hover .dn-orbit-spotlight,.dn-universe--orbital3d[data-engaged="true"] .dn-orbit-spotlight{opacity:1}
+.dn-orbit-particles{position:absolute;inset:0;pointer-events:none;animation:dn-star-drift 21s ease-in-out infinite alternate}
 .dn-orbit-particle{position:absolute;left:var(--star-x);top:var(--star-y);width:var(--star-size);height:var(--star-size);border-radius:50%;background:var(--star-color);box-shadow:0 0 6px var(--star-color),0 0 13px var(--star-color);opacity:.45;animation:dn-star-spark var(--star-duration) var(--star-delay) ease-in-out infinite}
-.dn-universe--kinetic .dn-ring--one{inset:5%;border:1px dashed #c6b1ff39;animation:dn-orbit-spin 35s linear infinite reverse}
-.dn-universe--kinetic .dn-ring--two{inset:17%;border-color:#bfa5ff35;animation:dn-orbit-spin 14s linear infinite}
-.dn-universe--kinetic .dn-ring--three{inset:29%;border-color:#bfa5ff25;animation:dn-orbit-bloom 4s ease-in-out infinite}
-.dn-orbit-scan{position:absolute;inset:9%;border-radius:50%;pointer-events:none;background:conic-gradient(from 0deg,transparent 0deg,#9375ff08 25deg,#9375ff22 62deg,#b8a3ff44 68deg,transparent 69deg);mask-image:radial-gradient(circle,transparent 0 35%,#000 43% 67%,transparent 72%);animation:dn-orbit-spin 12s linear infinite}
 .dn-orbit-track{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .dn-orbit-comets{animation:dn-comet-travel 8s linear infinite}
-.dn-orbit-rotor{position:absolute;inset:0;z-index:2;animation:dn-orbit-spin var(--orbit-period) linear infinite}
-.dn-universe--kinetic .dn-orbit-lines{z-index:0;overflow:visible}
+.dn-universe--orbital3d .dn-orbit-lines{z-index:1;overflow:visible}
 .dn-orbit-beam line{stroke:var(--accent);stroke-linecap:round;transition:stroke-opacity .22s}
 .dn-beam-base{stroke-width:.17;stroke-opacity:.22}
 .dn-beam-halo{stroke-width:1.1;stroke-opacity:0}
@@ -24,35 +22,34 @@
 .dn-orbit-beam--active .dn-beam-halo{stroke-opacity:.23}
 .dn-orbit-beam--active .dn-beam-base{stroke-width:.32;stroke-opacity:.95}
 .dn-orbit-beam--active .dn-beam-pulse{stroke-width:.75;stroke-opacity:1;stroke-dasharray:10 90}
-.dn-universe--kinetic .dn-satellite{position:absolute;left:var(--x);top:var(--y);width:12.6%;aspect-ratio:1;display:block;transform:translate(-50%,-50%);animation:none;border:0;background:none;box-shadow:none;border-radius:22%;transition:none;z-index:2}
-.dn-universe--kinetic .dn-satellite:is(:hover,:focus-visible){transform:translate(-50%,-50%);background:none;box-shadow:none;z-index:5;outline:none}
-.dn-node-counter{display:block;width:100%;height:100%;animation:dn-orbit-counter var(--orbit-period) linear infinite}
+.dn-universe--orbital3d .dn-satellite{position:absolute;left:var(--x);top:var(--y);width:12%;aspect-ratio:1;display:block;transform:translate(-50%,-50%) scale(var(--node-scale,1)) rotate(var(--node-tilt,0deg));opacity:var(--node-opacity,1);animation:none;border:0;background:none;box-shadow:none;border-radius:22%;transition:none;z-index:var(--node-depth,1)}
+.dn-universe--orbital3d .dn-satellite:is(:hover,:focus-visible){transform:translate(-50%,-50%) scale(var(--node-scale,1));background:none;box-shadow:none;z-index:100;opacity:1;outline:none}
 .dn-node-face{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;gap:clamp(2px,.45vw,5px);border-radius:24%;border:1px solid color-mix(in srgb,var(--accent) 43%,#34364c);background:linear-gradient(150deg,color-mix(in srgb,var(--accent) 19%,#23243b),#10121f 73%);box-shadow:0 8px 22px #0007,inset 0 1px 0 #ffffff28;transition:transform .26s cubic-bezier(.2,.8,.2,1),box-shadow .26s,border-color .26s;isolation:isolate}
 .dn-satellite--planned .dn-node-face{border-style:dashed}
 .dn-node-aura{position:absolute;inset:-17%;border-radius:35%;background:radial-gradient(ellipse,color-mix(in srgb,var(--accent) 50%,transparent),transparent 72%);opacity:0;z-index:-1;pointer-events:none;transition:opacity .25s}
-.dn-universe--kinetic .dn-satellite .dn-logo{width:56%;height:auto;aspect-ratio:1;object-fit:contain;border-radius:19%;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
-.dn-universe--kinetic .dn-satellite .dn-logo-fallback{font-size:clamp(.8rem,2.5vw,1.8rem)}
+.dn-universe--orbital3d .dn-satellite .dn-logo{width:56%;height:auto;aspect-ratio:1;object-fit:contain;border-radius:19%;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.dn-universe--orbital3d .dn-satellite .dn-logo-fallback{font-size:clamp(.8rem,2.5vw,1.8rem)}
 .dn-node-name{max-width:100%;font-size:clamp(.47rem,1.05vw,.76rem);line-height:1.12;font-weight:750;white-space:nowrap;color:#f5f1ff}
-.dn-universe--kinetic .dn-satellite:is(:hover,:focus-visible) .dn-node-face{transform:scale(1.16);border-color:var(--accent);box-shadow:0 12px 30px #0009,0 0 22px color-mix(in srgb,var(--accent) 55%,transparent),inset 0 1px 0 #ffffff50}
-.dn-universe--kinetic .dn-satellite:is(:hover,:focus-visible) .dn-node-aura{opacity:1}
-.dn-universe--kinetic .dn-satellite:is(:hover,:focus-visible) .dn-logo{transform:scale(1.08) rotate(-6deg)}
-.dn-universe--kinetic .dn-satellite:focus-visible .dn-node-face{outline:2px solid #fff;outline-offset:3px}
-.dn-universe--kinetic[data-engaged="true"] .dn-orbit-rotor,.dn-universe--kinetic[data-engaged="true"] .dn-node-counter,.dn-orbit-rotor:focus-within,.dn-orbit-rotor:focus-within .dn-node-counter{animation-play-state:paused}
-.dn-universe--kinetic .dn-core{position:relative;z-index:3;pointer-events:none;width:40%;border-color:color-mix(in srgb,var(--orbit-active) 65%,#c4aeff);animation:dn-kinetic-core 4.5s ease-in-out infinite;transition:border-color .25s;overflow:hidden}
-.dn-universe--kinetic .dn-core::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(125deg,transparent 25%,#d9c5ff14 48%,transparent 70%);transform:translateX(-110%);animation:dn-core-sheen 7s ease-in-out infinite}
-.dn-universe--kinetic .dn-core>strong{position:relative}
-.dn-universe--kinetic .dn-core-selection{position:absolute;bottom:10%;left:0;right:0;opacity:0;transform:translateY(4px);color:#fff;font-size:clamp(.48rem,1.15vw,.8rem);letter-spacing:.09em;transition:opacity .2s,transform .2s;pointer-events:none}
-.dn-universe--kinetic .dn-core-selection[data-visible="true"]{opacity:1;transform:translateY(0)}
-.dn-universe--kinetic[data-paused="true"] .dn-core::before{animation-play-state:paused}
-@keyframes dn-orbit-counter{to{transform:rotate(-360deg)}}
-@keyframes dn-nebula-drift{to{transform:rotate(360deg)}}
+.dn-universe--orbital3d .dn-satellite:is(:hover,:focus-visible) .dn-node-face{transform:scale(1.16);border-color:var(--accent);box-shadow:0 12px 30px #0009,0 0 22px color-mix(in srgb,var(--accent) 55%,transparent),inset 0 1px 0 #ffffff50}
+.dn-universe--orbital3d .dn-satellite:is(:hover,:focus-visible) .dn-node-aura{opacity:1}
+.dn-universe--orbital3d .dn-satellite:is(:hover,:focus-visible) .dn-logo{transform:scale(1.08) rotate(-6deg)}
+.dn-universe--orbital3d .dn-satellite:focus-visible .dn-node-face{outline:2px solid #fff;outline-offset:3px}
+.dn-universe--orbital3d .dn-core{position:relative;z-index:2;pointer-events:none;width:37%;border-color:color-mix(in srgb,var(--orbit-active) 65%,#c4aeff);animation:dn-kinetic-core 4.5s ease-in-out infinite;transition:border-color .25s;overflow:hidden}
+.dn-universe--orbital3d .dn-core::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(125deg,transparent 25%,#d9c5ff14 48%,transparent 70%);transform:translateX(-110%);animation:dn-core-sheen 7s ease-in-out infinite}
+.dn-universe--orbital3d .dn-core>strong{position:relative}
+.dn-universe--orbital3d .dn-core-selection{position:absolute;bottom:10%;left:0;right:0;opacity:0;transform:translateY(4px);color:#fff;font-size:clamp(.48rem,1.15vw,.8rem);letter-spacing:.09em;transition:opacity .2s,transform .2s;pointer-events:none}
+.dn-universe--orbital3d .dn-core-selection[data-visible="true"]{opacity:1;transform:translateY(0)}
+@keyframes dn-nebula-drift{to{transform:translate3d(5px,-7px,0) scale(1.08) rotate(9deg)}}
 @keyframes dn-star-spark{0%,100%{opacity:.22;transform:scale(.65)}45%{opacity:.95;transform:scale(1.35)}}
-@keyframes dn-comet-travel{to{stroke-dashoffset:-26.39}}
+@keyframes dn-comet-travel{to{stroke-dashoffset:-25}}
 @keyframes dn-beam-travel{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
-@keyframes dn-orbit-bloom{0%,100%{opacity:.5;transform:scale(.99)}50%{opacity:1;transform:scale(1.035)}}
 @keyframes dn-kinetic-core{0%,100%{box-shadow:0 20px 64px #05020e99,0 0 26px #9d79ff20,inset 0 1px 0 #f3e4ff55}50%{box-shadow:0 20px 64px #05020e99,0 0 45px #9d79ff48,inset 0 1px 0 #f3e4ff70}}
 @keyframes dn-core-sheen{0%,55%{transform:translateX(-110%)}85%,100%{transform:translateX(110%)}}
-@media(max-width:760px){.dn-universe--kinetic{max-width:510px}.dn-node-name{font-size:clamp(.47rem,1.65vw,.76rem)}}
-@media(max-width:420px){.dn-universe--kinetic .dn-satellite{width:13.2%}.dn-node-name{font-size:clamp(.43rem,1.6vw,.62rem)}.dn-universe--kinetic .dn-core strong{font-size:clamp(1.55rem,7.5vw,2.6rem)}.dn-universe--kinetic .dn-core>span{font-size:.42rem}.dn-universe--kinetic .dn-core>div{font-size:.7rem}}
-@media(hover:none){.dn-universe--kinetic{--orbit-period:38s}}
-@media(prefers-reduced-motion:reduce){.dn-universe--kinetic *,.dn-universe--kinetic .dn-core::before{animation:none!important;transition:none!important}.dn-universe--kinetic .dn-orbit-scene{transform:none}.dn-universe--kinetic .dn-satellite:is(:hover,:focus-visible) .dn-node-face,.dn-universe--kinetic .dn-satellite:is(:hover,:focus-visible) .dn-logo{transform:none}}
+@media(max-width:760px){.dn-universe--orbital3d{max-width:510px}.dn-node-name{font-size:clamp(.47rem,1.65vw,.76rem)}}
+@media(max-width:420px){.dn-universe--orbital3d .dn-satellite{width:12%}.dn-node-name{font-size:clamp(.43rem,1.6vw,.62rem)}.dn-universe--orbital3d .dn-core strong{font-size:clamp(1.55rem,7.5vw,2.6rem)}.dn-universe--orbital3d .dn-core>span{font-size:.42rem}.dn-universe--orbital3d .dn-core>div{font-size:.7rem}}
+@media(prefers-reduced-motion:reduce){.dn-universe--orbital3d *,.dn-universe--orbital3d .dn-core::before{animation:none!important;transition:none!important}.dn-universe--orbital3d .dn-satellite:is(:hover,:focus-visible) .dn-node-face,.dn-universe--orbital3d .dn-satellite:is(:hover,:focus-visible) .dn-logo{transform:none}}
+
+@keyframes dn-star-drift{from{transform:translate3d(-3px,4px,0)}to{transform:translate3d(6px,-5px,0)}}
+.dn-universe--orbital3d .dn-node-face{box-shadow:0 10px 24px #0008,0 0 13px color-mix(in srgb,var(--accent) 10%,transparent),inset 0 1px 0 #ffffff28}
+.dn-universe--orbital3d .dn-node-name{font-size:clamp(.43rem,1.05vw,.76rem)}
+@media(max-width:760px){.dn-universe--orbital3d .dn-node-name{font-size:clamp(.43rem,1.6vw,.76rem)}}

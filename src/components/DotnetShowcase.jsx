@@ -9,6 +9,7 @@ import ProductArt from "./DotnetProductArt.jsx";
 import "./styles/DotnetShowcase.css";
 import "./styles/DotnetCompact.css";
 import "./styles/DotnetOrbit.css";
+import {sampleOrbitalField} from "../dotnet-orbital-field.js";
 
 function Logo({product,className=""}){
  const [failed,setFailed]=useState(0);
@@ -56,40 +57,86 @@ function ProductCard({product,t,downloads,language}){
  </article>;
 }
 
-// Evenly spaced nodes share one rotor, so their order and spacing never drift.
-const ORBIT_NODES=ecosystemPackages.map((product,i)=>{
- const angle=i*2*Math.PI/ecosystemPackages.length-Math.PI/2;
- return {product,x:50+42*Math.cos(angle),y:50+42*Math.sin(angle)};
-});
-const ORBIT_PARTICLES=Array.from({length:48},(_,i)=>{
+// Independent satellite trajectories are sampled without React rerenders.
+const ORBIT_PARTICLES=Array.from({length:56},(_,i)=>{
  const angle=i*2.399963229728653;
- const radius=27+((i*19)%23);
- return {x:50+Math.cos(angle)*radius,y:50+Math.sin(angle)*radius,size:1+(i%5)*.55,delay:-(i%13)*.57,duration:3.4+(i%7)*.72,color:["#c8acff","#8bdfff","#f7d0ff","#ffffff"][i%4]};
+ const radius=24+((i*19)%26);
+ return {x:50+Math.cos(angle)*radius,y:50+Math.sin(angle)*radius,size:1+(i%5)*.6,delay:-(i%13)*.57,duration:3.4+(i%7)*.72,color:["#c8acff","#8bdfff","#f7d0ff","#ffffff"][i%4]};
 });
-function EcosystemOrbit({t,motionPaused,setMotionPaused}){
+const ORBIT_NODES=ecosystemPackages.map((product,i)=>({product,...sampleOrbitalField(0,ecosystemPackages.length)[i]}));
+function EcosystemOrbit({t}){
+ const scene=useRef(null),pointer=useRef({x:0,y:0}),engaged=useRef(false);
  const [hovered,setHovered]=useState(null);
  const [focused,setFocused]=useState(null);
  const active=focused||hovered;
  const selected=active?ecosystemPackages.find(p=>p.name===active):null;
+ useEffect(()=>{engaged.current=!!active;},[active]);
+ useEffect(()=>{
+  const root=scene.current;
+  if(!root)return;
+  const nodes=Array.from(root.querySelectorAll(".dn-satellite"));
+  const beams=Array.from(root.querySelectorAll(".dn-orbit-beam"));
+  const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
+  const coarse=window.matchMedia("(pointer: coarse)");
+  let visible=true,frame=0,last=null,time=0,px=0,py=0;
+  const paint=()=>{
+   const points=sampleOrbitalField(time,nodes.length,px,py);
+   points.forEach((p,i)=>{
+    const node=nodes[i];
+    node.style.setProperty("--x",(p.x*100).toFixed(3)+"%");
+    node.style.setProperty("--y",(p.y*100).toFixed(3)+"%");
+    node.style.setProperty("--node-scale",p.scale.toFixed(3));
+    node.style.setProperty("--node-tilt",p.tilt.toFixed(2)+"deg");
+    node.style.setProperty("--node-opacity",p.opacity.toFixed(3));
+    node.style.setProperty("--node-depth",String(Math.round((p.depth+.16)*100)));
+    for(const line of beams[i].children){line.setAttribute("x2",(p.x*100).toFixed(3));line.setAttribute("y2",(p.y*100).toFixed(3));}
+   });
+  };
+  const tick=now=>{
+   frame=0;
+   if(!visible||document.hidden||reduced.matches){last=null;return;}
+   const dt=last===null?0:Math.min((now-last)/1000,.05);
+   last=now;
+   if(!engaged.current){
+    time+=dt*(coarse.matches?.65:1);
+    const blend=1-Math.exp(-dt*4);
+    px+=(pointer.current.x-px)*blend;py+=(pointer.current.y-py)*blend;
+    paint();
+   }
+   frame=requestAnimationFrame(tick);
+  };
+  const sync=()=>{
+   if(frame)cancelAnimationFrame(frame);
+   frame=0;last=null;
+   if(reduced.matches){time=0;px=0;py=0;paint();return;}
+   if(visible&&!document.hidden)frame=requestAnimationFrame(tick);
+  };
+  const observer=typeof IntersectionObserver==="function"?new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;root.dataset.offscreen=String(!visible);sync();}):null;
+  observer?.observe(root);
+  const visibility=()=>{root.dataset.hidden=String(document.hidden);sync();};
+  reduced.addEventListener("change",sync);
+  document.addEventListener("visibilitychange",visibility);
+  paint();sync();
+  return ()=>{if(frame)cancelAnimationFrame(frame);observer?.disconnect();reduced.removeEventListener("change",sync);document.removeEventListener("visibilitychange",visibility);};
+ },[]);
  const resetPointer=event=>{
+  pointer.current={x:0,y:0};
   const style=event.currentTarget.style;
-  style.setProperty("--orbit-px","0px");style.setProperty("--orbit-py","0px");
   style.setProperty("--orbit-light-x","50%");style.setProperty("--orbit-light-y","50%");
  };
  const movePointer=event=>{
-  if(motionPaused||event.pointerType!=="mouse"||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  if(event.pointerType!=="mouse"||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
   const bounds=event.currentTarget.getBoundingClientRect();
   if(!bounds.width||!bounds.height)return;
   const x=Math.max(0,Math.min(1,(event.clientX-bounds.left)/bounds.width));
   const y=Math.max(0,Math.min(1,(event.clientY-bounds.top)/bounds.height));
+  pointer.current={x:x*2-1,y:y*2-1};
   const style=event.currentTarget.style;
-  style.setProperty("--orbit-px",((x-.5)*13).toFixed(2)+"px");
-  style.setProperty("--orbit-py",((y-.5)*13).toFixed(2)+"px");
   style.setProperty("--orbit-light-x",(x*100).toFixed(1)+"%");
   style.setProperty("--orbit-light-y",(y*100).toFixed(1)+"%");
  };
  return <div className="dn-orbit-wrap">
-  <div className="dn-universe dn-universe--kinetic" dir="ltr" data-paused={motionPaused} data-engaged={!!active} onPointerMove={movePointer} onPointerLeave={resetPointer} style={{"--orbit-active":selected?.color||"#bba0ff"}}>
+  <div ref={scene} className="dn-universe dn-universe--orbital3d" dir="ltr" data-engaged={!!active} onPointerMove={movePointer} onPointerLeave={resetPointer} style={{"--orbit-active":selected?.color||"#bba0ff"}}>
    <div className="dn-orbit-nebula" aria-hidden="true"/>
    <div className="dn-orbit-spotlight" aria-hidden="true"/>
    <div className="dn-universe-grid" aria-hidden="true"/>
@@ -97,36 +144,33 @@ function EcosystemOrbit({t,motionPaused,setMotionPaused}){
     {ORBIT_PARTICLES.map((p,i)=><span key={i} className="dn-orbit-particle" style={{"--star-x":p.x+"%","--star-y":p.y+"%","--star-size":p.size+"px","--star-delay":p.delay+"s","--star-duration":p.duration+"s","--star-color":p.color}}/>)}
    </div>
    <div className="dn-orbit-scene">
-    <div className="dn-ring dn-ring--one" aria-hidden="true"/><div className="dn-ring dn-ring--two" aria-hidden="true"/><div className="dn-ring dn-ring--three" aria-hidden="true"/>
-    <div className="dn-orbit-scan" aria-hidden="true"/>
     <svg className="dn-orbit-track" viewBox="0 0 100 100" aria-hidden="true">
-     <circle cx="50" cy="50" r="42" fill="none" stroke="#bba0ff" strokeOpacity=".26" strokeWidth=".18"/>
-     <circle cx="50" cy="50" r="38" fill="none" stroke="#a58aff" strokeOpacity=".15" strokeWidth=".12" strokeDasharray=".35 1.5"/>
-     <circle className="dn-orbit-comets" cx="50" cy="50" r="42" fill="none" stroke="#d8caff" strokeWidth=".38" strokeLinecap="round" strokeDasharray="2 24.39" strokeDashoffset="0"/>
+     <ellipse cx="50" cy="50" rx="43" ry="29" transform="rotate(-32 50 50)" fill="none" stroke="#bba0ff" strokeOpacity=".19" strokeWidth=".18"/>
+     <ellipse cx="50" cy="50" rx="44" ry="32" transform="rotate(47 50 50)" fill="none" stroke="#8bdfff" strokeOpacity=".18" strokeWidth=".16" strokeDasharray="1 2.5"/>
+     <ellipse cx="50" cy="50" rx="40" ry="24" transform="rotate(84 50 50)" fill="none" stroke="#e5b2ff" strokeOpacity=".16" strokeWidth=".16"/>
+     <ellipse className="dn-orbit-comets" cx="50" cy="50" rx="43" ry="29" transform="rotate(-32 50 50)" fill="none" stroke="#d8caff" strokeWidth=".32" strokeLinecap="round" pathLength="100" strokeDasharray="1.4 23.6"/>
     </svg>
-    <div className="dn-orbit-rotor">
-     <svg className="dn-orbit-lines" viewBox="0 0 100 100" aria-hidden="true">
-      {ORBIT_NODES.map(({product:p,x,y})=><g key={p.name} className={"dn-orbit-beam"+(active===p.name?" dn-orbit-beam--active":"")} style={{"--accent":p.color}}>
-       <line className="dn-beam-halo" x1="50" y1="50" x2={x} y2={y}/>
-       <line className="dn-beam-base" x1="50" y1="50" x2={x} y2={y}/>
-       <line className="dn-beam-pulse" x1="50" y1="50" x2={x} y2={y} pathLength="100"/>
-      </g>)}
-     </svg>
-     {ORBIT_NODES.map(({product:p,x,y},i)=><a className={"dn-satellite"+(p.published?"":" dn-satellite--planned")} key={p.name} href={"#product-"+p.name.toLowerCase()} aria-label={"Sunmeat."+p.name+(p.published?"":" · "+t.development)} style={{"--x":x+"%","--y":y+"%","--delay":(-i*.43)+"s","--accent":p.color}} onPointerEnter={e=>{if(e.pointerType!=="touch")setHovered(p.name);}} onPointerLeave={()=>setHovered(v=>v===p.name?null:v)} onFocus={()=>setFocused(p.name)} onBlur={()=>setFocused(v=>v===p.name?null:v)}>
-      <span className="dn-node-counter"><span className="dn-node-face"><span className="dn-node-aura" aria-hidden="true"/><Logo product={p}/><span className="dn-node-name">{p.name}</span></span></span>
+    <svg className="dn-orbit-lines" viewBox="0 0 100 100" aria-hidden="true">
+     {ORBIT_NODES.map(({product:p,x,y})=><g key={p.name} className={"dn-orbit-beam"+(active===p.name?" dn-orbit-beam--active":"")} style={{"--accent":p.color}}>
+      <line className="dn-beam-halo" x1="50" y1="50" x2={x*100} y2={y*100}/>
+      <line className="dn-beam-base" x1="50" y1="50" x2={x*100} y2={y*100}/>
+      <line className="dn-beam-pulse" x1="50" y1="50" x2={x*100} y2={y*100} pathLength="100"/>
+     </g>)}
+    </svg>
+    <div className="dn-orbit-nodes">
+     {ORBIT_NODES.map(({product:p,x,y,scale,tilt,opacity,depth})=><a className={"dn-satellite"+(p.published?"":" dn-satellite--planned")} key={p.name} href={"#product-"+p.name.toLowerCase()} aria-label={"Sunmeat."+p.name+(p.published?"":" · "+t.development)} style={{"--x":x*100+"%","--y":y*100+"%","--node-scale":scale,"--node-tilt":tilt+"deg","--node-opacity":opacity,"--node-depth":Math.round((depth+.16)*100),"--accent":p.color}} onPointerEnter={e=>{if(e.pointerType!=="touch")setHovered(p.name);}} onPointerLeave={()=>setHovered(v=>v===p.name?null:v)} onFocus={()=>setFocused(p.name)} onBlur={()=>setFocused(v=>v===p.name?null:v)}>
+      <span className="dn-node-face"><span className="dn-node-aura" aria-hidden="true"/><Logo product={p}/><span className="dn-node-name">{p.name}</span></span>
      </a>)}
     </div>
     <div className="dn-core"><span>SUNMEAT</span><strong>.NET<span>11</span></strong><div>C# 15</div><span className="dn-core-selection" aria-hidden="true" data-visible={!!selected}>{selected?.name||" "}</span></div>
    </div>
   </div>
-  <button type="button" className="dn-orbit-control" onClick={()=>setMotionPaused(v=>!v)}>{motionPaused?"▶":"Ⅱ"} <span>{motionPaused?t.play:t.pause}</span></button>
  </div>;
 }
 
 export default function DotnetShowcase(){
  const {language}=useLanguage(), t=showcaseCopy(language);
  const downloads=useNugetDownloads();
- const [motionPaused,setMotionPaused]=useState(false);
  return <main className="dotnet-showcase" id="top">
    <div className="dn-shell dn-topline"><a className="dn-back" href={getLanguagePath(language)}><span aria-hidden="true">←</span> {t.home}</a></div>
    <section className="dn-hero dn-shell">
@@ -136,7 +180,7 @@ export default function DotnetShowcase(){
        <div className="dn-hero-actions"><a className="dn-primary" href="#packages">{t.explore} <span aria-hidden="true">↓</span></a><Mono>{t.donate}</Mono></div>
        <div className="dn-stack" dir="ltr"><span>.NET 11</span><span>C# 15</span><span>MIT</span><span>.NET 8–11</span></div>
      </div>
-     <EcosystemOrbit t={t} motionPaused={motionPaused} setMotionPaused={setMotionPaused}/>
+     <EcosystemOrbit t={t}/>
    </section>
    <div className="dn-shell"><div className="dn-metrics" dir="ltr"><div><strong>{ecosystemPackages.length.toString().padStart(2,"0")}</strong><span>{t.libraryLabel}</span></div><div><strong>{featuredPackages.length}</strong><span>NuGet</span></div><div><strong>8—11</strong><span>.NET</span></div><div><strong>MIT</strong><span>{t.open}</span></div></div>
    <section id="packages" className="dn-catalog" aria-label={t.explore}>
