@@ -7,6 +7,9 @@ export function mountPlanetScene(root,canvas,anchors,products) {
  const coarse=matchMedia("(pointer: coarse)");
  const mobile=coarse.matches||innerWidth<=700;
  const styles=anchors.map(()=>({}));
+ const order=anchors.map((_,i)=>i);
+ const occupied=[],labels=[];
+ let labelMetrics=[];
  const mouse={x:0,y:0};
  let scene=null, intersection=null, frame=0, last=null, generation=0;
  let visible=false,disposed=false,loading=false,contextLost=false,failed=false;
@@ -21,10 +24,10 @@ export function mountPlanetScene(root,canvas,anchors,products) {
   if(!scene)return;
   const selected=focused??hovered;
   const positions=scene.draw(seconds,{grabbed:gesture?.target,selected,mouse,reduced:reduced.matches});
-  const sorted=positions.map((p,i)=>({p,i})).sort((a,b)=>b.p.z-a.p.z);
-  const occupied=[];
-  for(const {p,i} of sorted){
-   const anchor=anchors[i];
+  order.sort((a,b)=>positions[b].z-positions[a].z);
+  occupied.length=0;labels.length=0;
+  for(const i of order){
+   const p=positions[i], anchor=anchors[i];
    if(!anchor)continue;
    const overlapped=occupied.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<(p.w+q.w)*.43);
    const hidden=!p.visible||overlapped;
@@ -40,6 +43,19 @@ export function mountPlanetScene(root,canvas,anchors,products) {
    }
    const layer=Math.round(30+p.z*4);
    if(old.layer!==layer){old.layer=layer;anchor.style.zIndex=String(layer);}
+  }
+  for(const i of order){
+   const p=positions[i], anchor=anchors[i], old=styles[i];
+   const name=labelMetrics[i];
+   if(!anchor||!name||old.hidden)continue;
+   const y=p.y+p.w*.54;
+   const covered=labels.some(q=>Math.abs(q.x-p.x)<(q.w+name.w)*.5&&Math.abs(q.y-y)<(q.h+name.h)*.55)
+    || occupied.some(q=>q!==p&&Math.abs(q.x-p.x)<(q.w+name.w)*.45&&Math.abs(q.y-y-name.h*.5)<q.w*.40);
+   if(old.crowded!==covered){anchor.dataset.crowded=String(covered);old.crowded=covered;}
+   if(!covered){
+    name.x=p.x;name.y=y;
+    labels.push(name);
+   }
   }
  }
  function tick(now){
@@ -60,8 +76,17 @@ export function mountPlanetScene(root,canvas,anchors,products) {
   if(reduced.matches)paint(0);
   else frame=requestAnimationFrame(tick);
  }
+ function sizeLabels(){
+  const width=root.getBoundingClientRect().width;
+  if(!width)return;
+  labelMetrics=anchors.map(anchor=>{
+   const rect=anchor?.querySelector(".dn-moon-name")?.getBoundingClientRect();
+   return rect?{w:(rect.width+3)*100/width,h:rect.height*100/width,x:0,y:0}:null;
+  });
+ }
  function resize(){
   if(!scene)return;
+  sizeLabels();
   scene.resize();
   if(live()&&reduced.matches)paint(0);
  }
@@ -72,6 +97,7 @@ export function mountPlanetScene(root,canvas,anchors,products) {
    for(const prop of ["left","top","width","z-index"])anchor.style.removeProperty(prop);
    anchor.dataset.occluded="false";
    anchor.dataset.intact="true";
+   delete anchor.dataset.crowded;
    styles[i]={};
   });
  }
@@ -91,7 +117,7 @@ export function mountPlanetScene(root,canvas,anchors,products) {
    if(current!==generation||disposed)return;
    const created=await createPlanetRenderer(canvas,products,mobile);
    if(current!==generation||disposed){created.dispose();return;}
-   scene=created;scene.resize();
+   scene=created;scene.resize();sizeLabels();
    if(live())paint(0);
    root.dataset.webgl="true";
    sync();
@@ -183,6 +209,7 @@ export function mountPlanetScene(root,canvas,anchors,products) {
  });
  const size=typeof ResizeObserver==="function"?new ResizeObserver(resize):null;
  size?.observe(root);
+ document.fonts?.ready.then(()=>{if(!disposed&&scene){sizeLabels();if(live()&&reduced.matches)paint(0);}});
  if(!size)on(window,"resize",resize);
  if(typeof IntersectionObserver==="function"){
   intersection=new IntersectionObserver(([entry])=>{
