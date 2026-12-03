@@ -34,6 +34,18 @@ export default function ProductArt({name}){
  case "Signal":
   art=<>{panel(30,59,106,62)}<path d="M43 75h80v30H43zM43 75l40 23 40-23" stroke="currentColor" fill="none" strokeWidth="2"/>{[45,90,135].map(y=><g key={y}><path d={"M136 90h36L224 "+y+"H249"} stroke={line} strokeWidth="2"/>{panel(249,y-14,77,28,7)}<path d={"m271 "+y+" 5 5 9-10"} stroke="currentColor" strokeWidth="2"/></g>)}</>;
   break;
+ case "Portal":
+  art=<>{panel(24,34,92,108,14)}{panel(244,34,92,108,14)}{[0,1,2].map(i=><g key={i}><rect x="36" y={48+i*27} width="68" height="16" rx="4" fill="currentColor" fillOpacity=".15" stroke="currentColor" strokeOpacity=".55"/><rect x="256" y={48+i*27} width="68" height="16" rx="4" fill="currentColor" fillOpacity=".15" stroke="currentColor" strokeOpacity=".55"/></g>)}<circle cx="180" cy="88" r="43" fill={fill} stroke="currentColor"/><circle cx="180" cy="88" r="31" fill="none" stroke="currentColor" strokeDasharray="4 6"/><path d="M116 88H157M203 88H244M148 81l9 7-9 7M235 81l9 7-9 7" stroke="currentColor" strokeWidth="2"/><path d="m168 88 9 9 16-19" stroke="#e2f9ff" strokeWidth="3" strokeLinecap="round"/></>;
+  break;
+ case "Scribe":
+  art=<>{[0,1,2].map(i=><g key={i} transform={"translate("+(70+i*55)+" "+(34+i*8)+")"}>{panel(0,0,92,110,8)}<path d="M15 25H76M15 37H61M15 56H75M15 70H63M15 84H70" stroke="currentColor" strokeWidth="3" strokeOpacity=".6" strokeLinecap="round"/></g>)}<path d="M42 138H318" stroke={line} strokeDasharray="4 6"/></>;
+  break;
+ case "Flux":
+  art=<>{[[45,45],[45,135],[315,45],[315,135]].map(([x,y],i)=><g key={i}><path d={"M"+x+" "+y+"Q180 "+y+" 180 90"} stroke={line} strokeWidth="2" strokeDasharray={i%2?"4 5":undefined}/><circle cx={x} cy={y} r="15" fill={fill} stroke="currentColor"/></g>)}<circle cx="180" cy="90" r="39" fill={fill} stroke="currentColor"/><path d="M159 83H201l-8-8M201 97H159l8 8" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></>;
+  break;
+ case "Synapse":
+  art=<>{[[55,50],[55,130],[135,28],[135,152],[225,28],[225,152],[305,50],[305,130]].map(([x,y],i)=><g key={i}><path d={"M180 90L"+x+" "+y} stroke={line} strokeWidth="1.5"/><circle cx={x} cy={y} r={i%2?9:13} fill={fill} stroke="currentColor"/></g>)}<circle cx="180" cy="90" r="43" fill={fill} stroke="currentColor"/><circle cx="180" cy="90" r="27" stroke="currentColor" strokeDasharray="3 4"/><path d="M180 73v34M163 90h34M168 78l24 24M192 78l-24 24" stroke="#eafff7" strokeWidth="2"/></>;
+  break;
  case "Lens":
  default:
   art=<>{[[180,57,84,38],[32,118,90,38],[238,118,90,38]].map(([x,y,w,h],i)=><g key={i}>{panel(x-w/2*(i===0?1:0),y-30,w,h)}<path d={"M"+(i===0?147:x+12)+" "+(y-6)+"h"+(w-24)} stroke="currentColor" strokeOpacity=".6" strokeWidth="2"/></g>)}<path d="M180 65V94H77V88M180 94H283V88" fill="none" stroke={line} strokeWidth="2"/><circle cx="180" cy="94" r="4" fill="currentColor"/>{text(180,43,"Type",10)}{text(77,105,"Class",10)}{text(283,105,"Interface",10)}<path d="M77 128V151H283V128" stroke="currentColor" strokeOpacity=".35" strokeDasharray="4 4" fill="none"/></>;

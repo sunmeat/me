@@ -1,28 +1,33 @@
-import {packages,dotnetCopy} from "./dotnet-copy.js";
+import {packages,dotnetCopy,ecosystemExtra} from "./dotnet-copy.js";
 
 // Editorial order: featured libraries first, then the remaining tools.
-export const featuredNames=["Prism","Pulse","Nexus","Lens","Guard","Vault","Morph","Forge","Diff","Signal"];
-const samples={
- Prism:["var json = Prism.ToJson(person);","JSON · XML · YAML · TOML · CBOR · Binary"],
- Guard:['Guard.NotWhiteSpace("Ada");',"Guard clauses · Fluent validation · Documents"],
- Pulse:['Pulse.Info("Application started");',"Console · Files · Structured events"],
- Nexus:['var users = await Nexus.GetAsync<User[]>("https://api.example.com/users");',"GET · POST · PUT · PATCH · DELETE · JSON · Retry"],
- Morph:["var dto = Morph.Map<MemberView>(source);","DTO · Deep clone · Merge · Partial update"],
- Forge:["var row = Forge.Generate<Customer>();","Seed · Locale · Fixtures · Datasets"],
- Diff:["var result = Diff.Compare(before, after);","Objects · JSON · Patches · Reports"],
- Vault:["var encrypted = Vault.Encrypt(\"Hello\", key);","AES-GCM · Argon2id · Secrets"],
- Lens:["Lens.Uml<Person>().Save(\"person.svg\");","Reflection · UML"],
- Signal:['await Signal.SendAsync("Hello, world!");',"Routing · Scheduling · SQLite"]
+export const featuredNames=["Prism","Pulse","Nexus","Lens","Guard","Vault","Morph","Forge","Diff","Signal","Portal"];
+const features={
+ Prism:"JSON · XML · YAML · TOML · CBOR",
+ Pulse:"Console · Files · Structured events",
+ Nexus:"HTTP · WebSocket · SSE · GraphQL",
+ Lens:"Reflection · UML · API",
+ Guard:"Guard clauses · Fluent API",
+ Vault:"AES-GCM · Argon2id · ChaCha20",
+ Morph:"DTO · Mapping · Deep clone",
+ Forge:"Seed · Fixtures · Datasets",
+ Diff:"JSON · XML · Patches",
+ Signal:"Routing · Scheduling · SQLite",
+ Portal:"Streams · SHA-256 · Backup"
 };
-export const featuredPackages=featuredNames.map(name=> {
+export const featuredPackages=featuredNames.map(name=>{
  const index=packages.findIndex(p=>p[0]===name);
  const [id,repo,version,icon,color]=packages[index];
- const published=true;
- const fallback="https://raw.githubusercontent.com/sunmeat/"+repo+"/main/docs/"+repo+".png";
- return {name:id,repo,version,icon,color,index,published,sample:samples[id][0],features:samples[id][1],
- logo:published?"https://api.nuget.org/v3-flatcontainer/sunmeat."+id.toLowerCase()+"/"+version+"/icon":fallback,
- fallback};
+ return {name:id,repo,version,icon,color,index,published:true,features:features[id],
+ logo:"https://api.nuget.org/v3-flatcontainer/sunmeat."+id.toLowerCase()+"/"+version+"/icon",
+ fallback:"https://raw.githubusercontent.com/sunmeat/"+repo+"/main/docs/"+repo+".png"};
 });
+export const roadmapPackages=[
+ {name:"Scribe",repo:"scribe",icon:"▤",color:"#e5a76c",features:"PDF · DOCX · XLSX",roadmapIndex:1,published:false},
+ {name:"Flux",repo:"flux",icon:"⇋",color:"#bc8cff",features:"Mediator · CQRS · Event Bus",roadmapIndex:2,published:false},
+ {name:"Synapse",repo:"synapse",icon:"✳",color:"#76e3ba",features:"AI · Models · Routing",roadmapIndex:3,published:false}
+];
+export const ecosystemPackages=[...featuredPackages,...roadmapPackages];
 // UI strings, including donation and footer, for every selectable language.
 const ui={
  en:["Built with","Support financially","Independent software. Shared with everyone.","If these tools help you build, a contribution helps keep them growing and available to everyone.","Copy install command","Copied","Extensions","Start building","Open source"],
@@ -40,7 +45,9 @@ const ui={
  qya:["Carna as","Á anta Sunmeat","Carmar latya ilquenna.","Á resta i carmar. Support helps keep the libraries open to everyone.","Copy","Copied","Extensions","Á carë","Open source"]
 };
 const libraryLabels={en:"Libraries",uk:"Бібліотеки",fr:"Bibliothèques",de:"Bibliotheken",es:"Bibliotecas","pt-BR":"Bibliotecas",zh:"类库",ja:"ライブラリ","ko-KP":"라이브러리",ar:"مكتبات",sa:"ग्रन्थालयाः",hv:"Dārys",qya:"Carmar"};
+const ecosystemTitles={"en":"The Sunmeat ecosystem for .NET","uk":"Екосистема Sunmeat для .NET","fr":"L’écosystème Sunmeat pour .NET","de":"Das Sunmeat-Ökosystem für .NET","es":"El ecosistema Sunmeat para .NET","pt-BR":"O ecossistema Sunmeat para .NET","zh":"面向 .NET 的 Sunmeat 生态系统","ja":".NET のための Sunmeat エコシステム","ko-KP":".NET을 위한 Sunmeat 생태계","ar":"منظومة Sunmeat لمنصة ‎.NET","sa":".NET कृते Sunmeat तन्त्रसमूहः","hv":"Sunmeat · .NET","qya":"Sunmeat · .NET"};
 export function showcaseCopy(language){
  const [built,donate,supportTitle,supportText,copy,copied,extensions,start,open]=ui[language]||ui.en;
- return {...dotnetCopy(language),libraryLabel:libraryLabels[language]||libraryLabels.en,built,donate,supportTitle,supportText,copy,copied,extensions,start,open};
+ const additional=ecosystemExtra[language]||ecosystemExtra.en;
+ return {...dotnetCopy(language),title:ecosystemTitles[language]||ecosystemTitles.en,roadmapItems:additional.slice(1,4).map(s=>s.split("|")),development:additional[4],roadmap:additional[5],pause:additional[6],play:additional[7],libraryLabel:libraryLabels[language]||libraryLabels.en,built,donate,supportTitle,supportText,copy,copied,extensions,start,open};
 }
