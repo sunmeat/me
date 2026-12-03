@@ -31,7 +31,15 @@ export function createBloom(scene, resources){
  return (color,opacity)=>{
   const material=resources(new T.ShaderMaterial({...additive,
    uniforms:{tint:{value:color},opacity:{value:opacity}},
-   vertexShader:`varying vec2 offset; void main(){offset=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   vertexShader:`
+    varying vec2 offset;
+    void main(){
+     offset=position.xy;
+     vec4 center=modelViewMatrix*vec4(0.,0.,0.,1.);
+     vec2 scale=vec2(length(modelViewMatrix[0].xyz),length(modelViewMatrix[1].xyz));
+     center.xy+=offset*scale;
+     gl_Position=projectionMatrix*center;
+    }`,
    fragmentShader:`
     varying vec2 offset;
     uniform vec3 tint;
