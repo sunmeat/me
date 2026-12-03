@@ -310,7 +310,7 @@ export const ecosystemExtra = {
   "चलचित्रं चालयतु"
  ],
  "hv": [
-  "Storage|Local, temporary and memory storage; synchronization previews, SHA-256 backup verification and restore.",
+  "Dārys|Local, temporary se memory storage. Synchronization gīmigon, SHA-256 backup gīmigon se restore.",
   "Documents|Planned document generation, processing and conversion.",
   "Messaging · CQRS|Planned typed in-process mediator and event bus.",
   "AI|Planned unified model API and capability-aware routing.",
@@ -320,7 +320,7 @@ export const ecosystemExtra = {
   "Play animation"
  ],
  "qya": [
-  "Storage|Local, temporary and memory storage; synchronization previews, SHA-256 backup verification and restore.",
+  "Varyassë|Á varya tengwar local, temporary ar memory storage-ssë. Á cenë synchronization, á cesta backup SHA-256-nen ar á envinyata tengwar.",
   "Documents|Planned document generation, processing and conversion.",
   "Messaging · CQRS|Planned typed in-process mediator and event bus.",
   "AI|Planned unified model API and capability-aware routing.",
