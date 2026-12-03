@@ -63,7 +63,8 @@ const ORBIT_PARTICLES=Array.from({length:56},(_,i)=>{
  const radius=24+((i*19)%26);
  return {x:50+Math.cos(angle)*radius,y:50+Math.sin(angle)*radius,size:1+(i%5)*.6,delay:-(i%13)*.57,duration:3.4+(i%7)*.72,color:["#c8acff","#8bdfff","#f7d0ff","#ffffff"][i%4]};
 });
-const ORBIT_NODES=ecosystemPackages.map((product,i)=>({product,...sampleOrbitalField(0,ecosystemPackages.length)[i]}));
+const initialOrbitalPositions=sampleOrbitalField(0,ecosystemPackages.length);
+const ORBIT_NODES=ecosystemPackages.map((product,i)=>({product,...initialOrbitalPositions[i]}));
 function EcosystemOrbit({t}){
  const scene=useRef(null),pointer=useRef({x:0,y:0}),engaged=useRef(false);
  const [hovered,setHovered]=useState(null);
@@ -98,7 +99,7 @@ function EcosystemOrbit({t}){
    const dt=last===null?0:Math.min((now-last)/1000,.05);
    last=now;
    if(!engaged.current){
-    time+=dt*(coarse.matches?.65:1);
+    time+=dt*(coarse.matches ? .65 : 1);
     const blend=1-Math.exp(-dt*4);
     px+=(pointer.current.x-px)*blend;py+=(pointer.current.y-py)*blend;
     paint();

@@ -118,7 +118,7 @@ test("orbital field has independently moving satellites and bounded perspective"
   const points=sampleOrbitalField(t,ORBIT_COUNT,1,-1);
   for(const p of points){
    assert.ok([p.x,p.y,p.depth,p.scale,p.tilt,p.opacity].every(Number.isFinite));
-   assert.ok(p.scale>0&&p.scale<=1.14);
+   assert.ok(p.scale>=.65&&p.scale<=1.14);
    assert.ok(p.x>=.065&&p.x<=.935&&p.y>=.065&&p.y<=.935);
   }
   for(let i=0;i<points.length;i++)for(let j=i+1;j<points.length;j++){

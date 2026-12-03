@@ -4,7 +4,6 @@
 .dn-orbit-nodes{position:absolute;inset:0;z-index:3;pointer-events:none}
 .dn-universe--orbital3d .dn-satellite{pointer-events:auto}
 .dn-universe--orbital3d:is([data-offscreen="true"],[data-hidden="true"]) *,.dn-universe--orbital3d:is([data-offscreen="true"],[data-hidden="true"]) .dn-core::before{animation-play-state:paused!important}
-.dn-universe--orbital3d .dn-orbit-scene{position:absolute;inset:0;display:grid;place-items:center;isolation:isolate;}
 .dn-orbit-nebula{position:absolute;inset:2%;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse at 27% 25%,#a675ff2b,transparent 37%),radial-gradient(ellipse at 77% 68%,#31c4ff20,transparent 34%),radial-gradient(ellipse at 35% 80%,#e057c31a,transparent 38%);animation:dn-nebula-drift 17s ease-in-out infinite alternate}
 .dn-orbit-spotlight{position:absolute;inset:0;pointer-events:none;border-radius:50%;background:radial-gradient(circle at var(--orbit-light-x) var(--orbit-light-y),color-mix(in srgb,var(--orbit-active) 18%,transparent),transparent 35%);opacity:.35;transition:opacity .4s}
 .dn-universe--orbital3d:hover .dn-orbit-spotlight,.dn-universe--orbital3d[data-engaged="true"] .dn-orbit-spotlight{opacity:1}
@@ -22,7 +21,7 @@
 .dn-orbit-beam--active .dn-beam-halo{stroke-opacity:.23}
 .dn-orbit-beam--active .dn-beam-base{stroke-width:.32;stroke-opacity:.95}
 .dn-orbit-beam--active .dn-beam-pulse{stroke-width:.75;stroke-opacity:1;stroke-dasharray:10 90}
-.dn-universe--orbital3d .dn-satellite{position:absolute;left:var(--x);top:var(--y);width:12%;aspect-ratio:1;display:block;transform:translate(-50%,-50%) scale(var(--node-scale,1)) rotate(var(--node-tilt,0deg));opacity:var(--node-opacity,1);animation:none;border:0;background:none;box-shadow:none;border-radius:22%;transition:none;z-index:var(--node-depth,1)}
+.dn-universe--orbital3d .dn-satellite{position:absolute;left:var(--x);top:var(--y);width:11.5%;aspect-ratio:1;display:block;transform:translate(-50%,-50%) scale(var(--node-scale,1)) rotate(var(--node-tilt,0deg));opacity:var(--node-opacity,1);animation:none;border:0;background:none;box-shadow:none;border-radius:22%;transition:none;z-index:var(--node-depth,1)}
 .dn-universe--orbital3d .dn-satellite:is(:hover,:focus-visible){transform:translate(-50%,-50%) scale(var(--node-scale,1));background:none;box-shadow:none;z-index:100;opacity:1;outline:none}
 .dn-node-face{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;gap:clamp(2px,.45vw,5px);border-radius:24%;border:1px solid color-mix(in srgb,var(--accent) 43%,#34364c);background:linear-gradient(150deg,color-mix(in srgb,var(--accent) 19%,#23243b),#10121f 73%);box-shadow:0 8px 22px #0007,inset 0 1px 0 #ffffff28;transition:transform .26s cubic-bezier(.2,.8,.2,1),box-shadow .26s,border-color .26s;isolation:isolate}
 .dn-satellite--planned .dn-node-face{border-style:dashed}
@@ -46,7 +45,7 @@
 @keyframes dn-kinetic-core{0%,100%{box-shadow:0 20px 64px #05020e99,0 0 26px #9d79ff20,inset 0 1px 0 #f3e4ff55}50%{box-shadow:0 20px 64px #05020e99,0 0 45px #9d79ff48,inset 0 1px 0 #f3e4ff70}}
 @keyframes dn-core-sheen{0%,55%{transform:translateX(-110%)}85%,100%{transform:translateX(110%)}}
 @media(max-width:760px){.dn-universe--orbital3d{max-width:510px}.dn-node-name{font-size:clamp(.47rem,1.65vw,.76rem)}}
-@media(max-width:420px){.dn-universe--orbital3d .dn-satellite{width:12%}.dn-node-name{font-size:clamp(.43rem,1.6vw,.62rem)}.dn-universe--orbital3d .dn-core strong{font-size:clamp(1.55rem,7.5vw,2.6rem)}.dn-universe--orbital3d .dn-core>span{font-size:.42rem}.dn-universe--orbital3d .dn-core>div{font-size:.7rem}}
+@media(max-width:420px){.dn-universe--orbital3d .dn-satellite{width:11.5%}.dn-node-name{font-size:clamp(.43rem,1.6vw,.62rem)}.dn-universe--orbital3d .dn-core strong{font-size:clamp(1.55rem,7.5vw,2.6rem)}.dn-universe--orbital3d .dn-core>span{font-size:.42rem}.dn-universe--orbital3d .dn-core>div{font-size:.7rem}}
 @media(prefers-reduced-motion:reduce){.dn-universe--orbital3d *,.dn-universe--orbital3d .dn-core::before{animation:none!important;transition:none!important}.dn-universe--orbital3d .dn-satellite:is(:hover,:focus-visible) .dn-node-face,.dn-universe--orbital3d .dn-satellite:is(:hover,:focus-visible) .dn-logo{transform:none}}
 
 @keyframes dn-star-drift{from{transform:translate3d(-3px,4px,0)}to{transform:translate3d(6px,-5px,0)}}
