@@ -97,14 +97,13 @@ void main(){
  float waves=0.;
  if(detail>.02){
   waves=(noise3(local*216.+vec3(cloudOffset*90.))-.5)*detail;
-  float ridges=terrainHeight(local), fine=noise3(local*322.);
+  float ridges=terrainHeight(local), fine=noise3(local*372.);
   float rock=detail*(1.-water)*smoothstep(.01,.06,height);
-  pigment*=1.+rock*((ridges-.64)*.52+(fine-.5)*.20);
+  pigment*=1.+rock*((ridges-.64)*.58+(fine-.5)*.25);
   height+=(ridges-.64)*rock*.0026+waves*water*.00048;
  }
  // Derivatives of the sampled elevation preserve valleys smaller than a mesh triangle.
- vec3 base=vWorld/(1.+${reliefAmplitude}*heightAt(vUv));
- vec3 detailed=base*(1.+height);
+ vec3 detailed=normalize(vWorld)*(1.+height);
  vec3 surfaceNormal=normalize(cross(dFdx(detailed),dFdy(detailed)));
  vec3 roughNormal=normalize(mix(n,surfaceNormal,.91));
  float day=dot(n,sun);
