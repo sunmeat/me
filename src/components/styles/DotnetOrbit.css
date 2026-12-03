@@ -15,9 +15,12 @@
 }
 .dn-planet-canvas {
  position:absolute;
- inset:0;
- width:100%;
- height:100%;
+ left:var(--dn-stage-left,0);
+ top:50%;
+ transform:translateY(-50%);
+ width:var(--dn-stage-width,100%);
+ height:max(122%,min(91svh,850px));
+ mask-image:linear-gradient(transparent,#000 4%,#000 95%,transparent);
  display:block;
  visibility:hidden;
  z-index:2;
@@ -28,6 +31,33 @@
 .dn-planet-universe[data-dragging="true"] .dn-planet-canvas {cursor:grabbing}
 .dn-planet-universe[data-webgl="true"] .dn-planet-canvas {visibility:visible}
 .dn-planet-canvas:focus-visible {outline:1px solid #a3bfff;outline-offset:-4px;border-radius:10px}
+.dn-hero-copy,.dn-topline {position:relative;z-index:5}
+.dn-hero-copy {text-shadow:0 2px 12px #090a10,0 0 24px #090a10}
+.dn-hero-copy::before {
+ content:"";
+ position:absolute;
+ z-index:-1;
+ inset:-28px -24px;
+ pointer-events:none;
+ background:radial-gradient(ellipse at 28% 50%,#090a10bf,transparent 75%);
+}
+.dn-geography {position:absolute;inset:0;z-index:3;pointer-events:none}
+.dn-geography span {
+ position:absolute;
+ top:0;
+ left:0;
+ white-space:nowrap;
+ color:#fff5e5;
+ font:650 .79rem/1.15 system-ui,sans-serif;
+ text-shadow:0 1px 2px #080e19,0 0 4px #080e19,0 0 9px #080e19;
+}
+.dn-geography span[data-kind="0"] {font:700 .99rem/1.15 Georgia,serif}
+.dn-geography span[data-kind="2"] {color:#d5f3ff;font:italic 700 .91rem/1.15 Georgia,serif}
+@media(max-width:760px){
+ .dn-planet-canvas {height:119%}
+ .dn-geography span {font-size:.72rem}
+ .dn-geography span[data-kind="0"],.dn-geography span[data-kind="2"] {font-size:.82rem}
+}
 .dn-planet-fallback {
  position:absolute;
  left:50%;

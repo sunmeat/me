@@ -1,6 +1,6 @@
 import * as T from "three";
 import {IMPACT_END, PLANET_RADIUS, MoonState, RECOVERY_TIME, moonStateAt, randomGenerator, reconstructionWeight} from "./dotnet-planet-model.js";
-import {moonFragment,noise} from "./dotnet-planet-shaders.js";
+import {noise} from "./dotnet-planet-shaders.js";
 
 const additive = {transparent:true, depthWrite:false, blending:T.AdditiveBlending};
 const pointVertex = `
@@ -205,45 +205,47 @@ export function createSpace(scene, resources, mobile, nebulaMap) {
  return {update,setQuality};
 }
 
-const wedgeVertex = `
-attribute vec3 aa,ab,ac,acentre;
-varying vec3 vWorld,vNormal,vLocal;
-varying vec2 vUv;
+const fragmentVertex = `
+varying vec3 rock,world;
 void main(){
- vec3 p=position.x<.5?aa:position.x<1.5?ab:position.x<2.5?ac:acentre*position.z;
- vLocal=p;
- vUv=vec2(position.y,0.);
- vec4 world=modelMatrix*instanceMatrix*vec4(p-acentre,1.);
- vWorld=world.xyz; vNormal=vec3(0.,0.,1.);
- gl_Position=projectionMatrix*viewMatrix*world;
+ rock=position;
+ vec4 p=modelMatrix*instanceMatrix*vec4(position,1.);
+ world=p.xyz;
+ gl_Position=projectionMatrix*viewMatrix*p;
+}
+`;
+const fragmentFragment = `
+${noise}
+uniform vec3 sun,stone;
+uniform float heat;
+varying vec3 rock,world;
+void main(){
+ vec3 p=normalize(rock), eye=normalize(cameraPosition-world);
+ vec3 n=normalize(cross(dFdx(world),dFdy(world)));
+ float lit=max(0.,dot(n,sun));
+ float grain=fbm(p*17.);
+ float fractures=pow(1.-abs(2.*noise3(p*7.+vec3(grain))-1.),10.);
+ float glow=heat*(fractures*.95+smoothstep(.58,.82,grain)*.46);
+ float edge=pow(1.-max(0.,dot(n,eye)),2.);
+ vec3 base=mix(vec3(.030,.022,.019),stone,.23)*(.35+grain*.65);
+ vec3 color=base*(.14+lit*1.6)+(vec3(1.9,.26,.026)*glow+vec3(.64,.07,.016)*heat*edge);
+ gl_FragColor=vec4(color,1.);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
 }
 `;
 
-function wedgeGeometry(resources, mobile) {
- const geometry=resources(new T.InstancedBufferGeometry());
- // Each triangle of a staggered geodesic patch becomes the outer face of a wedge.
- geometry.setAttribute("position",new T.Float32BufferAttribute([
-  0,0,0,1,0,0,2,0,0, 0,1,0,3,1,.33,1,1,0, 1,1,0,3,1,.33,2,1,0, 2,1,0,3,1,.33,0,1,0,
- ],3));
- const random=randomGenerator(24891), columns=mobile?8:13, bands=mobile?4:6;
- const rows=Array.from({length:bands+1},(_,row)=>Array.from({length:columns},(_,col)=>{
-  const polar=(row+(row===0||row===bands?0:(random()-.5)*.40))*Math.PI/bands;
-  const longitude=(col+row*.31+(random()-.5)*.43)*Math.PI*2/columns;
-  return new T.Vector3(Math.sin(polar)*Math.cos(longitude), Math.cos(polar), Math.sin(polar)*Math.sin(longitude));
- }));
- const faces=[];
- for(let row=0;row<bands;row++){
-  for(let col=0;col<columns;col++){
-   const next=(col+1)%columns;
-   if(row>0)faces.push([rows[row][col],rows[row][next],rows[row+1][col]]);
-   if(row<bands-1)faces.push([rows[row][next],rows[row+1][next],rows[row+1][col]]);
-  }
+function fragmentGeometry(resources,mobile){
+ const geometry=resources(new T.SphereGeometry(1,mobile?10:14,mobile?7:10));
+ const vertices=geometry.getAttribute("position"), p=new T.Vector3();
+ for(let i=0;i<vertices.count;i++){
+  p.fromBufferAttribute(vertices,i);
+  const lobe=.86+.17*Math.sin(p.x*6+p.y*3+p.z*2)+.11*Math.cos(p.y*9-p.z*5);
+  const chip=1.-.27*Math.exp(-4*(1-p.x*.69+p.y*.54+p.z*.45));
+  p.multiplyScalar(lobe*chip);
+  vertices.setXYZ(i,p.x,p.y,p.z);
  }
- const centers=faces.map(([a,b,c])=>a.clone().add(b).add(c).multiplyScalar(1/3));
- for(let k=0;k<3;k++) geometry.setAttribute(["aa","ab","ac"][k],
-  new T.InstancedBufferAttribute(Float32Array.from(faces.flatMap(face=>face[k].toArray())),3));
- geometry.setAttribute("acentre",new T.InstancedBufferAttribute(Float32Array.from(centers.flatMap(center=>center.toArray())),3));
- return {geometry,centers};
+ return geometry;
 }
 
 const plumeVertex = `
@@ -265,36 +267,42 @@ ${noise}
 void main(){
  vec3 p=normalize(local), ray=normalize(p-eye);
  float lengthInside=max(0.,-2.*dot(p,ray));
- float opacity=0.;
+ float opacity=0.,radiant=0.;
  for(int i=0;i<6;i++){
   vec3 q=p+ray*(float(i)+.5)*(lengthInside/6.);
   float radius=length(q);
-  float filaments=fbm(q*4.-vec3(age*1.1));
-  float density=smoothstep(.22,.72,filaments+.20)*(1.-smoothstep(.42,.98,radius));
-  opacity+=density;
+  float filaments=fbm(q*5.4-vec3(age*1.45));
+  float edge=radius-.63+(filaments-.5)*.31;
+  float shell=exp(-31.36*edge*edge);
+  float density=smoothstep(.21,.77,filaments+.20)*(1.-smoothstep(.48,.99,radius));
+  opacity+=density*(.63+.75*shell);
+  radiant+=density*exp(-radius*2.2);
  }
- gl_FragColor=vec4(tint,(1.-exp(-opacity*lengthInside*.32))*strength);
+ vec3 hue=mix(tint*.62,vec3(1.,.69,.31),clamp(radiant*.79*exp(-age*2.15),0.,1.));
+ gl_FragColor=vec4(hue,(1.-exp(-opacity*lengthInside*.39))*strength);
  #include <colorspace_fragment>
 }
 `;
 
 function impactVisual(scene,resources,mobile,sphere,bloom,seed){
  const random=randomGenerator(seed);
- const shock=makePoints(resources,mobile?92:208,random,0);
+ const shock=makePoints(resources,mobile?260:580,random,0);
  shock.geometry.getAttribute("tint").setUsage(T.DynamicDrawUsage);
  shock.points.frustumCulled=false;
+ shock.material.vertexShader=pointVertex.replace("12.);","24.);");
+ shock.material.fragmentShader=pointFragment.replace("exp(-r*r*5.)","(.64*exp(-r*r*9.)+.36*exp(-r*r*2.8))");
  scene.add(shock.points);
  const sparks=Array.from({length:shock.data.size.length},(_,i)=>{
   const vector=new T.Vector3(random()-.5,random()-.5,random()-.5).normalize();
-  shock.data.size[i]=.35+random()**2*1.55;
-  return {vector,speed:.16+random()**1.75*2.85};
+  shock.data.size[i]=.24+random()**3*2.28;
+  return {vector,speed:.19+random()**1.6*4.2,life:.54+random()**2*3.5,delay:random()**2*.26};
  });
  const trailsGeometry=resources(new T.BufferGeometry());
  const trailPositions=new Float32Array(sparks.length*6), trailColors=new Float32Array(sparks.length*6);
  for(const [name,array] of [["position",trailPositions],["color",trailColors]]){
   trailsGeometry.setAttribute(name,new T.BufferAttribute(array,3).setUsage(T.DynamicDrawUsage));
  }
- const trails=new T.LineSegments(trailsGeometry,resources(new T.LineBasicMaterial({...additive,vertexColors:true,opacity:.56})));
+ const trails=new T.LineSegments(trailsGeometry,resources(new T.LineBasicMaterial({...additive,vertexColors:true,opacity:.77})));
  trails.frustumCulled=false;scene.add(trails);
  const tint=new T.Color();
  const uniforms={tint:{value:tint},strength:{value:0},age:{value:0}};
@@ -302,7 +310,8 @@ function impactVisual(scene,resources,mobile,sphere,bloom,seed){
   fragmentShader:plumeFragment,uniforms})));
  plume.renderOrder=5;
  scene.add(plume);
- const flash=bloom(tint,0);
+ const flash=bloom(new T.Color(0xfff6df),0);
+ const halo=bloom(new T.Color(0xff7224),0);
  const origin=new T.Vector3(), normal=new T.Vector3(), drift=new T.Vector3();
  const launch=new T.Vector3(), position=new T.Vector3();
  const hot=new T.Color(0xffdfb6), cool=new T.Color(0xe35c1c);
@@ -319,20 +328,26 @@ function impactVisual(scene,resources,mobile,sphere,bloom,seed){
   shock.points.visible=active;
   trails.visible=active&&age<1.6;
   plume.visible=active&&shattered&&age<3.9;
-  flash.visible=active&&age<.46;
+  flash.visible=active&&age<.48;
+  halo.visible=active&&shattered&&age<1.32;
   if(!active)return;
   const power=.16+.84*event.severity;
   tint.copy(hot).lerp(cool,1-Math.exp(-age*1.66));
+  if(halo.visible){
+   halo.position.copy(origin).addScaledVector(drift,age*.65);
+   halo.scale.setScalar(.31+power*.54+age*1.28);
+   halo.material.uniforms.opacity.value=Math.exp(-age*4.3)*power*.77;
+  }
   if(flash.visible){
    flash.position.copy(origin);
-   flash.scale.setScalar(.16+power*.37+age*.69);
-   flash.material.uniforms.opacity.value=Math.exp(-age*11)*(.38+power*.95);
+   flash.scale.setScalar(.23+power*.56+age*.94);
+   flash.material.uniforms.opacity.value=Math.exp(-age*9)*(.58+power*1.28);
   }
   if(plume.visible){
    plume.position.copy(origin).addScaledVector(drift,age);
-   const width=.095+age*(.42+power*.70);
+   const width=.16+age*(.55+power*.98);
    plume.scale.set(width,width*(.39+age*.063),width*.89);
-   uniforms.strength.value=Math.exp(-age*1.14)*power*.86;
+   uniforms.strength.value=Math.exp(-age*.97)*power*1.44;
    uniforms.age.value=age;
   }
   const count=Math.floor(sparks.length*quality*(shattered?1:.34));
@@ -340,19 +355,22 @@ function impactVisual(scene,resources,mobile,sphere,bloom,seed){
   trailsGeometry.setDrawRange(0,count*2);
   shock.material.uniforms.pixelRatio.value=pixelRatio;
   for(let i=0;i<count;i++){
-   const {vector,speed}=sparks[i];
-   launch.copy(vector).addScaledVector(normal,-vector.dot(normal)*.72)
+   const {vector,speed,delay,life}=sparks[i];
+   const flight=Math.max(0,age-delay);
+   const ignite=T.MathUtils.smoothstep(age,delay,delay+.035);
+   const survive=1.-T.MathUtils.smoothstep(flight,life*.55,life);
+   launch.copy(vector).addScaledVector(normal,-vector.dot(normal)*.61)
     .multiplyScalar(speed*(.18+power*.72)).add(drift);
-   position.copy(origin).addScaledVector(launch,age);
+   position.copy(origin).addScaledVector(launch,flight);
    position.addScaledVector(origin,-.016*age*age/Math.max(1,origin.lengthSq()));
    position.toArray(shock.data.position,i*3);
-   const heat=Math.exp(-age*(.83+speed*.81))*(.30+power*.78);
+   const heat=Math.exp(-flight*(.59+speed*.53))*(.55+power*1.20)*ignite*survive;
    const r=tint.r*heat,g=tint.g*heat,b=tint.b*heat;
    shock.data.tint.set([r,g,b],i*3);
    if(trails.visible){
     const offset=i*6;
     position.toArray(trailPositions,offset);
-    position.addScaledVector(launch,-Math.min(age,.027+speed*.060)).toArray(trailPositions,offset+3);
+    position.addScaledVector(launch,-Math.min(flight,.042+speed*.081)).toArray(trailPositions,offset+3);
     trailColors.set([r,g,b,r*.015,g*.015,b*.015],offset);
    }
   }
@@ -364,26 +382,31 @@ function impactVisual(scene,resources,mobile,sphere,bloom,seed){
 }
 
 export function createDebris(scene, resources, moons, mobile, sphere, bloom) {
- const {geometry,centers}=wedgeGeometry(resources,mobile);
+ const geometry=fragmentGeometry(resources,mobile);
  const random=randomGenerator(38721);
  const dummy=new T.Object3D(), scratch=new T.Vector3(), settled=new T.Vector3();
  const spin=new T.Quaternion(), direction=new T.Vector3(), axis=new T.Vector3();
- const origin=new T.Vector3();
+ const origin=new T.Vector3(), worldImpact=new T.Vector3();
  const active=new Set(), visuals=new Set(), available=[];
  for(const moon of moons){
-  const material=resources(new T.ShaderMaterial({vertexShader:wedgeVertex,fragmentShader:moonFragment,side:T.DoubleSide,
-   uniforms:{...moon.mesh.material.uniforms,shattered:{value:1}}}));
-  const mesh=new T.InstancedMesh(geometry,material,centers.length);
+  const count=mobile?68:126;
+  const heat={value:0};
+  const material=resources(new T.ShaderMaterial({vertexShader:fragmentVertex,fragmentShader:fragmentFragment,
+   uniforms:{sun:moon.mesh.material.uniforms.sun,stone:{value:moon.color},heat}}));
+  const mesh=new T.InstancedMesh(geometry,material,count);
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   mesh.frustumCulled=false;mesh.visible=false;scene.add(mesh);
-  const fragments=centers.map(center=>({
-   center,
-   velocity:center.clone().normalize().multiplyScalar(.10+random()*.54)
-    .add(new T.Vector3(random()-.5,random()-.5,random()-.5).multiplyScalar(.41)),
-   axis:new T.Vector3(random()-.5,random()-.5,random()-.5).normalize(),
-   spin:(random()-.5)*5.8,
-   position:new T.Vector3(), flight:new T.Vector3(), absorbed:false,
-  }));
+  const fragments=Array.from({length:count},()=>{
+   const center=new T.Vector3(random()-.5,random()-.5,random()-.5).normalize().multiplyScalar(.47+random()*.42);
+   const size=.030+random()**2.7*.255;
+   return {center,size,shape:new T.Vector3(.56+random()*.75,.51+random()*.77,.56+random()*.79),
+    velocity:center.clone().normalize().multiplyScalar(.15+random()*.76)
+     .add(new T.Vector3(random()-.5,random()-.5,random()-.5).multiplyScalar(.54)),
+    axis:new T.Vector3(random()-.5,random()-.5,random()-.5).normalize(),
+    spin:(random()-.5)*7.3,
+    position:new T.Vector3(),flight:new T.Vector3(),absorbed:false,
+   };
+  });
   moon.debris={mesh,fragments,origin:new T.Vector3(),pose:new T.Quaternion(),outgoing:new T.Vector3(),elapsed:0};
  }
 
@@ -473,14 +496,15 @@ export function createDebris(scene, resources, moons, mobile, sphere, bloom) {
    dummy.quaternion.copy(spin).multiply(debris.pose).slerp(moon.mesh.quaternion,assembly);
    settled.copy(fragment.center).multiplyScalar(radius).applyQuaternion(moon.mesh.quaternion).add(moon.mesh.position);
    dummy.position.copy(fragment.position).lerp(settled,assembly);
-   dummy.scale.setScalar(radius*(fragment.absorbed?assembly:1));
+   dummy.scale.copy(fragment.shape).multiplyScalar(radius*fragment.size*(fragment.absorbed?assembly:1));
    dummy.updateMatrix();
    debris.mesh.setMatrixAt(i,dummy.matrix);
   }
   debris.mesh.instanceMatrix.needsUpdate=true;
  }
 
- function update(time,quality,pixelRatio){
+ function update(time,quality,pixelRatio,cameraPosition,worldMatrix){
+  let shake=0;
   for(const entry of visuals){
    if(time>=entry.end){
     entry.visual.stop();
@@ -490,6 +514,12 @@ export function createDebris(scene, resources, moons, mobile, sphere, bloom) {
   }
   for(const event of active){
    const shattered=event.kind==="fragment";
+   const age=time-event.at;
+   if(age>=0&&age<1.39){
+    worldImpact.copy(event.contact).applyMatrix4(worldMatrix);
+    const proximity=1/(1+worldImpact.distanceTo(cameraPosition)*.085);
+    shake=Math.max(shake,Math.exp(-age*4.1)*(.045+event.severity*.16)*proximity*(shattered?1:.36));
+   }
    const duration=shattered?RECOVERY_TIME:4.1;
    for(const moon of event.bodies.keys()){
     const age=time-moon.debris.started;
@@ -500,11 +530,12 @@ export function createDebris(scene, resources, moons, mobile, sphere, bloom) {
      continue;
     }
     moon.impactHeat=(.14+event.severity*1.15)*Math.exp(-age*(shattered?.88:3.8));
-    if(shattered)updateFragments(moon,age);
+    if(shattered){moon.debris.mesh.material.uniforms.heat.value=Math.exp(-age*.82)*(.42+event.severity*1.26);updateFragments(moon,age);}
     else updateIntact(moon,age,event);
    }
    if(!event.bodies.size)active.delete(event);
   }
+  return shake;
  }
  function finish(time){
   for(const event of active)for(const moon of event.bodies.keys())settle(moon,time);
