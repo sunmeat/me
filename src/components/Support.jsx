@@ -167,9 +167,20 @@ export default function Support() {
     const [heart, setHeart] = useState(false);
     useEffect(() => {
         document.title = t.primary + " · sunmeat.dev";
+        const url = "https://sunmeat.dev" + getSupportPath(language);
+        document.querySelector('link[rel="canonical"]')?.setAttribute("href", url);
+        for (const [selector, content] of [
+            ['meta[property="og:url"]', url],
+            ['meta[name="twitter:url"]', url],
+            ['meta[property="og:title"]', document.title],
+            ['meta[name="twitter:title"]', document.title],
+            ['meta[name="description"]', t.intro],
+            ['meta[property="og:description"]', t.intro],
+            ['meta[name="twitter:description"]', t.intro],
+        ]) document.querySelector(selector)?.setAttribute("content", content);
         document.documentElement.lang = language;
         document.documentElement.dir = direction;
-    }, [language, direction, t.primary]);
+    }, [language, direction, t.primary, t.intro]);
     const changeLanguage = next => {
         setLanguage(next);
         const url = new URL(window.location.href);

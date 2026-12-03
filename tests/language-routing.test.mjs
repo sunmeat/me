@@ -2,11 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES, getLanguageFromPath, getLanguagePath} from "../src/language-routing.js";
 
-test("root is always Ukrainian", () => {
-  assert.equal(DEFAULT_LANGUAGE, "uk");
-  assert.equal(getLanguageFromPath("/"), "uk");
-  assert.equal(getLanguageFromPath(""), "uk");
-  assert.equal(getLanguagePath("uk"), "/");
+test("root is English", () => {
+  assert.equal(DEFAULT_LANGUAGE, "en");
+  assert.equal(getLanguageFromPath("/"), "en");
+  assert.equal(getLanguageFromPath(""), "en");
+  assert.equal(getLanguagePath("uk"), "/uk");
 });
 test("all selectable languages have stable, shareable URLs", () => {
   assert.equal(SUPPORTED_LANGUAGES.length, 13);
@@ -20,13 +20,15 @@ test("example and themed routes resolve correctly", () => {
     assert.equal(getLanguageFromPath("/" + code), code);
   }
 });
-test("Ukrainian alias canonicalizes to root", () => {
+test("English alias canonicalizes to root and Ukrainian has its own path", () => {
   assert.equal(getLanguageFromPath("/uk"), "uk");
-  assert.equal(getLanguagePath("uk"), "/");
+  assert.equal(getLanguageFromPath("/en"), "en");
+  assert.equal(getLanguagePath("en"), "/");
+  assert.equal(getLanguagePath("uk"), "/uk");
 });
 test("unknown paths do not override the default", () => {
-  assert.equal(getLanguageFromPath("/invalid"), "uk");
-  assert.equal(getLanguageFromPath("/en/other"), "uk");
+  assert.equal(getLanguageFromPath("/invalid"), "en");
+  assert.equal(getLanguageFromPath("/en/other"), "en");
   assert.equal(getLanguagePath("unknown"), "/");
 });
 

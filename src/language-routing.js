@@ -1,10 +1,12 @@
-// The URL determines the language. Ukrainian is always the unprefixed default.
-export const DEFAULT_LANGUAGE = "uk";
+// The URL determines the language.
+export const DEFAULT_LANGUAGE = "en";
 export const SUPPORTED_LANGUAGES = ["en","uk","fr","pt-BR","es","zh","ko-KP","ar","sa","de","ja","hv","qya"];
 
 export function getLanguageFromPath(pathname) {
-    const path = (pathname || "/").replace(/^\/+|\/+$/g, "").replace(/^dotnet(?:\/|$)/, "");
-    return SUPPORTED_LANGUAGES.includes(path) ? path : DEFAULT_LANGUAGE;
+    const path = (pathname || "/").replace(/^\/+|\/+$/g, "");
+    const dotnet = path === "dotnet" || path.startsWith("dotnet/");
+    const code = dotnet ? path.slice("dotnet/".length) : path;
+    return SUPPORTED_LANGUAGES.includes(code) ? code : dotnet ? "uk" : DEFAULT_LANGUAGE;
 }
 
 export function getLanguagePath(language) {
@@ -12,7 +14,6 @@ export function getLanguagePath(language) {
         ? `/${language}` : "/";
 }
 
-// Support has its own English default, independent of the portfolio's Ukrainian root.
 export function getSupportPath(language) {
     return SUPPORTED_LANGUAGES.includes(language) && language !== "en" ? "/support/" + language : "/support";
 }
@@ -32,4 +33,7 @@ export function getSupportLanguage(pathname, search = "") {
 }
 
 export function isDotnetPath(pathname) { return /^\/dotnet(?:\/[^/]+)?\/?$/.test(pathname || ""); }
-export function getDotnetPath(language) { const suffix=getLanguagePath(language); return "/dotnet"+(suffix==="/"?"":suffix); }
+// Preserve the published URLs of the Ukrainian-first .NET catalog.
+export function getDotnetPath(language) {
+    return language !== "uk" && SUPPORTED_LANGUAGES.includes(language) ? "/dotnet/" + language : "/dotnet";
+}

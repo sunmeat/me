@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {useLanguage} from "../i18n.jsx";
-import {getLanguagePath,getDotnetPath,SUPPORTED_LANGUAGES} from "../language-routing.js";
+import {getLanguagePath} from "../language-routing.js";
 import {featuredPackages,showcaseCopy} from "../dotnet-showcase-data.js";
 import {COFFEE_URL} from "../data.js";
 import ProductArt from "./DotnetProductArt.jsx";
@@ -53,20 +53,6 @@ function ProductCard({product,t}){
 
 export default function DotnetShowcase(){
  const {language}=useLanguage(), t=showcaseCopy(language);
- useEffect(()=>{
-   const title="Sunmeat .NET | "+t.title;
-   document.title=title;
-   const meta=(selector,attr,value)=>document.querySelector(selector)?.setAttribute(attr,value);
-   const url=location.origin+getDotnetPath(language);
-   meta('link[rel="canonical"]','href',url);
-   for(const key of ['og:title','twitter:title'])meta('meta[property="'+key+'"],meta[name="'+key+'"]','content',title);
-   for(const key of ['og:description','twitter:description','description'])meta('meta[property="'+key+'"],meta[name="'+key+'"]','content',t.intro);
-   for(const key of ['og:url','twitter:url'])meta('meta[property="'+key+'"],meta[name="'+key+'"]','content',url);
-   const links=[...document.querySelectorAll('link[rel="alternate"][hreflang]')];
-   const old=links.map(link=>link.href);
-   for(const link of links){const code=link.hreflang;link.href=location.origin+getDotnetPath(SUPPORTED_LANGUAGES.includes(code)?code:'uk');}
-   return()=>links.forEach((link,i)=>link.href=old[i]);
- },[language,t.title,t.intro]);
  return <main className="dotnet-showcase" id="top">
    <div className="dn-shell dn-topline"><a className="dn-back" href={getLanguagePath(language)}><span aria-hidden="true">←</span> {t.home}</a></div>
    <section className="dn-hero dn-shell">
