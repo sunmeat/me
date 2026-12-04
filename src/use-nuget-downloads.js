@@ -1,6 +1,6 @@
 import {useEffect, useState} from "react";
 
-// One request per mounted page; the server caches NuGet's published totals.
+// Fetch once when the page opens; never poll while it stays open.
 export function useNugetDownloads() {
     const [downloads, setDownloads] = useState({});
     useEffect(() => {
@@ -14,8 +14,7 @@ export function useNugetDownloads() {
             } catch { /* Unavailable totals are displayed as a dash, not zero. */ }
         };
         load();
-        const timer = setInterval(load, 60 * 1000);
-        return () => {controller.abort(); clearInterval(timer);};
+        return () => controller.abort();
     }, []);
     return downloads;
 }
