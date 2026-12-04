@@ -29,9 +29,14 @@ export const ORBITS = [
  [3.85,.09,1.26,2.66,75,.925,1], [3.55,.1,.69,-2.58,64,.58,-1],
  [3.85,.14,1.03,-.97,73,.71,1], [3.16,.08,.99,-.89,61,.49,1],
  [3.54,.14,.88,.79,57,.04,-1], [3.89,.1,1.2,1.7,78,.36,-1],
-].map(([axis, eccentricity, tilt, node, period, phase, direction], i) => ({
- axis, eccentricity, tilt, node, period, phase, direction, radius: .73 * [.32,.27,.33,.29,.31,.26,.28,.33,.28,.29,.31,.27,.26,.29][i],
-}));
+].map(([axis, eccentricity, tilt, node, period, phase, direction], i) => {
+ const radius=.73*[.32,.27,.33,.29,.31,.26,.28,.33,.28,.29,.31,.27,.26,.29][i];
+ const apoapsis=axis*(1+eccentricity);
+ // Low passes clear the outer aurora, including the moon's own radius.
+ const periapsis=PLANET_RADIUS*1.113+radius+.055+(i%4)*.045;
+ return {axis:(apoapsis+periapsis)/2,eccentricity:(apoapsis-periapsis)/(apoapsis+periapsis),
+  tilt,node,period,phase,direction,radius};
+});
 
 // Solve Kepler's equation so close passes are faster than distant ones.
 export function orbitPosition(orbit, time, out) {
