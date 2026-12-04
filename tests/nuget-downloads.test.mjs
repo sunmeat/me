@@ -26,3 +26,11 @@ test("all language versions use localized totals instead of NuGet paths",()=>{
  assert.match(readFileSync("src/components/Sitecard.jsx","utf8"),/formatNugetDownloads\(downloads\?\.\[site.name.toLowerCase\(\)\],language\)/);
  assert.match(readFileSync("src/components/Websites.jsx","utf8"),/useNugetDownloads\(\)/);
 });
+
+test("partial primary NuGet response is supplemented by the secondary replica",async()=>{
+ const responses=[{data:[{id:"Sunmeat.Nexus",totalDownloads:12}]},{data:[{id:"Sunmeat.Nexus",totalDownloads:11},{id:"Sunmeat.Flux",totalDownloads:9}]}];
+ let calls=0;
+ const result=await loadDownloads(async()=>({ok:true,json:async()=>responses[calls++]}));
+ assert.equal(calls,2);
+ assert.deepEqual(result,{"sunmeat.nexus":12,"sunmeat.flux":9});
+});
