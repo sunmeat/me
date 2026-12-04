@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {extractDownloads,loadDownloads} from "../api/nuget-downloads.js";
+import {extractDownloads,loadDownloads,extractGalleryTotal,loadVerifiedDownloads} from "../api/nuget-downloads.js";
 import {formatNugetDownloads,DOWNLOAD_LABELS} from "../src/nuget-downloads.js";
 import {SUPPORTED_LANGUAGES} from "../src/language-routing.js";
 import {SITES} from "../src/data.js";
@@ -33,4 +33,24 @@ test("partial primary NuGet response is supplemented by the secondary replica",a
  const result=await loadDownloads(async()=>({ok:true,json:async()=>responses[calls++]}));
  assert.equal(calls,2);
  assert.deepEqual(result,{"sunmeat.nexus":12,"sunmeat.flux":9});
+});
+
+test("Gallery parser accepts exact totals only, not rounded values or per-version counts",()=>{
+ const html=value=>'<span class="download-info-header">Total</span>\n<span class="download-info-content">'+value+'</span>';
+ assert.equal(extractGalleryTotal(html("123")),123);
+ assert.equal(extractGalleryTotal(html("1,234")),1234);
+ assert.equal(extractGalleryTotal(html("1.2K")),undefined);
+ assert.equal(extractGalleryTotal(html("0")),0);
+ assert.equal(extractGalleryTotal(html("123").replace("Total","Current version")),undefined);
+});
+test("public Gallery totals correct stale search values and report their provenance",async()=>{
+ const result=await loadVerifiedDownloads(async url=>{
+  if(url.hostname==="www.nuget.org"){
+   return url.pathname.endsWith("sunmeat.nexus")?{ok:true,text:async()=>'<span class="download-info-header">Total</span><span class="download-info-content">91</span>'}:{ok:false};
+  }
+  return {ok:true,json:async()=>({data:[{id:"Sunmeat.Nexus",totalDownloads:0},{id:"Sunmeat.Prism",totalDownloads:275}]})};
+ });
+ assert.deepEqual(result.downloads,{"sunmeat.nexus":91,"sunmeat.prism":275});
+ assert.deepEqual(result.sources,{"sunmeat.nexus":"gallery","sunmeat.prism":"search"});
+ assert.ok(Number.isFinite(Date.parse(result.checkedAt)));
 });
