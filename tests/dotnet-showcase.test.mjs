@@ -125,7 +125,8 @@ test("fourteen independent tilted orbits obey their periods and clear the globe"
   const points=Array.from({length:100},(_,i)=>orbitPosition(orbit,orbit.period*i/100,{}));
   assert.ok(points.some(p=>p.z>1)&&points.some(p=>p.z< -1));
   const distance=points.map(p=>Math.hypot(p.x,p.y,p.z));
-  assert.ok(Math.min(...distance)>PLANET_RADIUS+orbit.radius);
+  assert.ok(Math.min(...distance)>PLANET_RADIUS*1.113+orbit.radius);
+  assert.ok(orbit.axis*(1-orbit.eccentricity)-orbit.radius-PLANET_RADIUS*1.113<.20);
   assert.ok(Math.max(...distance)-Math.min(...distance)>orbit.axis*orbit.eccentricity);
  }
 });
@@ -156,13 +157,13 @@ test("natural contacts skip grabbed, recovering and cooling moons",async()=>{
 test("near-simultaneous orbital contacts can shatter three moons in one event",async()=>{
  const {ORBITS,findOrbitalImpact,MoonState}=await import("../src/dotnet-planet-model.js");
  const moons=ORBITS.map(({radius},id)=>({id,radius,state:MoonState.ORBITING,cooldown:0}));
- assert.equal(findOrbitalImpact(moons,104.95,104.98),null);
- const event=findOrbitalImpact(moons,104.98,105.02);
+ assert.equal(findOrbitalImpact(moons,508.56,508.60),null);
+ const event=findOrbitalImpact(moons,508.60,508.64);
  assert.equal(event.kind,"fragment");
- assert.deepEqual([...event.bodies.keys()].map(moon=>moon.id),[3,11,2]);
- assert.ok(event.chain[0].at<=105.02);
- assert.ok(event.chain[1].at>105.02);
- assert.equal(event.bodies.get(moons[2]),event.chain[1]);
+ assert.deepEqual([...event.bodies.keys()].map(moon=>moon.id),[7,13,5]);
+ assert.ok(event.chain[0].at<=508.64);
+ assert.ok(event.chain[1].at>508.64);
+ assert.equal(event.bodies.get(moons[5]),event.chain[1]);
 });
 
 test("impact response distinguishes angle and energy and preserves normal momentum",async()=>{
@@ -324,4 +325,18 @@ test("scene loader is localized, fades only on real WebGL readiness and handles 
  assert.ok(css.includes('transition:opacity .7s ease,visibility 0s .7s'));
  assert.ok(css.includes('[data-scene-error="true"] .dn-loader-error'));
  assert.ok(css.includes('@media(prefers-reduced-motion:reduce)'));
+});
+
+test("selection never changes a moon material and landing projection stays centered",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const renderer=readFileSync("src/dotnet-planet-renderer.js","utf8");
+ assert.match(renderer,/uniforms\.energy\.value=moon\.impactHeat\?\?0/);
+ assert.doesNotMatch(renderer,/moon\.highlight/);
+ assert.match(renderer,/landingAim\.copy\(destination\)\.negate\(\)\.normalize\(\);/);
+ assert.match(renderer,/\(anchorHeight-stageWidth\)\*\.5,framingShift/);
+ assert.match(renderer,/createVolcano\(globe,own,mobile\)/);
+ const {ATLAS}=await import("../src/dotnet-planet-texture.js");
+ assert.ok(ATLAS.some(([name])=>name==="RyuJIT"));
+ assert.ok(ATLAS.some(([name])=>name==="Roslyn Volcano"));
+ assert.ok(!ATLAS.some(([name])=>name==="Orleans"));
 });
