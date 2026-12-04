@@ -300,7 +300,28 @@ test("planet scene hides placeholder and moon labels until the first rendered fr
  const css=readFileSync("src/components/styles/DotnetOrbit.css","utf8");
  const controls=readFileSync("src/dotnet-planet-controls.js","utf8");
  assert.ok(!page.includes('className="dn-planet-fallback"'));
- assert.ok(css.includes('.dn-moon-labels {position:absolute;inset:0;z-index:4;pointer-events:none;visibility:hidden}'));
- assert.ok(css.includes('[data-webgl="true"] .dn-moon-labels {visibility:visible}'));
+ assert.match(css,/\.dn-moon-labels \{[^}]*visibility:hidden/);
+ assert.match(css,/\[data-webgl="true"\] \.dn-moon-labels \{[^}]*visibility:visible/);
  assert.ok(controls.includes('paint(0);\n   root.dataset.webgl="true";'));
+});
+
+test("scene loader is localized, fades only on real WebGL readiness and handles failure",async()=>{
+ const {sceneLoaderCopy,showcaseCopy}=await import("../src/dotnet-showcase-data.js");
+ const {readFileSync}=await import("node:fs");
+ assert.deepEqual(Object.keys(sceneLoaderCopy).sort(),[...SUPPORTED_LANGUAGES].sort());
+ for(const lang of SUPPORTED_LANGUAGES){
+  const t=showcaseCopy(lang);
+  assert.ok(t.loadingTitle&&t.loadingText&&t.loadingError,lang);
+ }
+ const page=readFileSync("src/components/DotnetShowcase.jsx","utf8");
+ const css=readFileSync("src/components/styles/DotnetOrbit.css","utf8");
+ const controls=readFileSync("src/dotnet-planet-controls.js","utf8");
+ assert.ok(page.includes("<ScenePreloader t={t}/>"));
+ assert.ok(page.includes('role="status"'));
+ assert.ok(page.includes('root.current.dataset.sceneError="true"'));
+ assert.ok(controls.includes('root.dataset.sceneError="true"'));
+ assert.ok(css.includes('[data-webgl="true"] .dn-scene-loader'));
+ assert.ok(css.includes('transition:opacity .7s ease,visibility 0s .7s'));
+ assert.ok(css.includes('[data-scene-error="true"] .dn-loader-error'));
+ assert.ok(css.includes('@media(prefers-reduced-motion:reduce)'));
 });

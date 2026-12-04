@@ -46,8 +46,77 @@ const ui={
 };
 const libraryLabels={en:"Libraries",uk:"Бібліотеки",fr:"Bibliothèques",de:"Bibliotheken",es:"Bibliotecas","pt-BR":"Bibliotecas",zh:"类库",ja:"ライブラリ","ko-KP":"라이브러리",ar:"مكتبات",sa:"ग्रन्थालयाः",hv:"Dārys",qya:"Carmar"};
 const ecosystemTitles={"en":"The Sunmeat ecosystem for .NET","uk":"Екосистема Sunmeat для .NET","fr":"L’écosystème Sunmeat pour .NET","de":"Das Sunmeat-Ökosystem für .NET","es":"El ecosistema Sunmeat para .NET","pt-BR":"O ecossistema Sunmeat para .NET","zh":"面向 .NET 的 Sunmeat 生态系统","ja":".NET のための Sunmeat エコシステム","ko-KP":".NET을 위한 Sunmeat 생태계","ar":"منظومة Sunmeat لمنصة ‎.NET","sa":".NET कृते Sunmeat तन्त्रसमूहः","hv":"Sunmeat · .NET","qya":"Sunmeat · .NET"};
+// Constructed-language editions retain experimental technical vocabulary.
+export const sceneLoaderCopy={
+ "en": [
+  "Preparing Sunmeatia…",
+  "Loading textures, clouds and orbits",
+  "3D scene unavailable"
+ ],
+ "uk": [
+  "Готуємо Sunmeatia…",
+  "Завантажуємо текстури, хмари й орбіти",
+  "3D-сцена недоступна"
+ ],
+ "fr": [
+  "Préparation de Sunmeatia…",
+  "Chargement des textures, nuages et orbites",
+  "Scène 3D indisponible"
+ ],
+ "de": [
+  "Sunmeatia wird vorbereitet…",
+  "Texturen, Wolken und Umlaufbahnen werden geladen",
+  "3D-Szene nicht verfügbar"
+ ],
+ "es": [
+  "Preparando Sunmeatia…",
+  "Cargando texturas, nubes y órbitas",
+  "Escena 3D no disponible"
+ ],
+ "pt-BR": [
+  "Preparando Sunmeatia…",
+  "Carregando texturas, nuvens e órbitas",
+  "Cena 3D indisponível"
+ ],
+ "zh": [
+  "正在准备 Sunmeatia…",
+  "正在加载纹理、云层和轨道",
+  "3D 场景不可用"
+ ],
+ "ja": [
+  "Sunmeatia を準備中…",
+  "テクスチャ、雲、軌道を読み込み中",
+  "3D シーンを表示できません"
+ ],
+ "ko-KP": [
+  "Sunmeatia 준비중…",
+  "질감, 구름과 궤도를 불러오는 중",
+  "3D 장면을 표시할수 없습니다"
+ ],
+ "ar": [
+  "جارٍ تجهيز Sunmeatia…",
+  "جارٍ تحميل الخامات والسحب والمدارات",
+  "المشهد ثلاثي الأبعاد غير متاح"
+ ],
+ "sa": [
+  "Sunmeatia सज्जीक्रियते…",
+  "पृष्ठरूपाणि मेघाः कक्षाश्च लोड् भवन्ति",
+  "त्रिविमदृश्यं नोपलभ्यते"
+ ],
+ "hv": [
+  "Sunmeatia, sōvegon…",
+  "Textures, clouds se orbits",
+  "3D scene unavailable"
+ ],
+ "qya": [
+  "Sunmeatia, á lelya…",
+  "Cantannar, fanyar ar orbits",
+  "3D scene unavailable"
+ ]
+};
 export function showcaseCopy(language){
+ const [loadingTitle,loadingText,loadingError]=sceneLoaderCopy[language]||sceneLoaderCopy.en;
  const [built,donate,supportTitle,supportText,copy,copied,extensions,start,open]=ui[language]||ui.en;
  const additional=ecosystemExtra[language]||ecosystemExtra.en;
- return {...dotnetCopy(language),title:ecosystemTitles[language]||ecosystemTitles.en,roadmapItems:[additional[1],additional[3]].map(s=>s.split("|")),development:additional[4],roadmap:additional[5],pause:additional[6],play:additional[7],libraryLabel:libraryLabels[language]||libraryLabels.en,built,donate,supportTitle,supportText,copy,copied,extensions,start,open};
+ return {...dotnetCopy(language),title:ecosystemTitles[language]||ecosystemTitles.en,roadmapItems:[additional[1],additional[3]].map(s=>s.split("|")),development:additional[4],roadmap:additional[5],pause:additional[6],play:additional[7],libraryLabel:libraryLabels[language]||libraryLabels.en,loadingTitle,loadingText,loadingError,built,donate,supportTitle,supportText,copy,copied,extensions,start,open};
 }

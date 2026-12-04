@@ -62,6 +62,30 @@ const moonArt=ecosystemPackages.map(product=>product.published?{
  logo:product.name==="Flux"?product.logo:(existingMoonLogos.has(product.name)?"/nuget-logos/":"/dotnet-universe/")+product.name.toLowerCase()+".webp",
 }:product);
 
+function ScenePreloader({t}){
+ return <div className="dn-scene-loader">
+  <div className="dn-loader-system" aria-hidden="true">
+   <div className="dn-loader-stars"/>
+   <div className="dn-loader-aura"/>
+   <div className="dn-loader-orbit dn-loader-orbit--outer"><span/></div>
+   <div className="dn-loader-orbit dn-loader-orbit--middle"><span/></div>
+   <div className="dn-loader-planet"><span>.NET</span></div>
+   <div className="dn-loader-orbit dn-loader-orbit--inner"><span/></div>
+  </div>
+  <div className="dn-loader-copy" dir="auto" role="status">
+   <div className="dn-loader-pending">
+    <strong>{t.loadingTitle}</strong>
+    <span>{t.loadingText}</span>
+    <div className="dn-loader-track" aria-hidden="true"><i/></div>
+   </div>
+   <div className="dn-loader-error">
+    <strong>{t.loadingError}</strong>
+    <a href="#packages">{t.explore} <span aria-hidden="true">↓</span></a>
+   </div>
+  </div>
+ </div>;
+}
+
 // The universe animation loop runs outside React.
 function EcosystemOrbit({t}){
  const root=useRef(null),canvas=useRef(null),anchors=useRef([]);
@@ -69,11 +93,14 @@ function EcosystemOrbit({t}){
   let cleanup,active=true;
   import("../dotnet-planet-controls.js").then(({mountPlanetScene})=>{
    if(active)cleanup=mountPlanetScene(root.current,canvas.current,anchors.current,ecosystemPackages);
-  }).catch(()=>{});
+  }).catch(()=>{
+   if(active&&root.current)root.current.dataset.sceneError="true";
+  });
   return ()=>{active=false;cleanup?.();};
  },[]);
  return <div className="dn-orbit-wrap">
   <div className="dn-universe dn-planet-universe" ref={root} dir="ltr" data-webgl="false">
+   <ScenePreloader t={t}/>
    <canvas ref={canvas} className="dn-planet-canvas" tabIndex={0} aria-label={t.title} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown + = - 0 Escape"/>
    <button className="dn-moon-view" type="button" hidden aria-pressed="true">
     <span aria-hidden="true">←</span> <span/>

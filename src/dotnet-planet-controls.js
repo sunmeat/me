@@ -140,6 +140,7 @@ export function mountPlanetScene(root,canvas,anchors,products) {
   suspend();
   scene?.dispose();scene=null;loading=false;
   root.dataset.webgl="false";
+  delete root.dataset.sceneError;
   setView(null);
   resetLinks();
   geography.replaceChildren();mapLabels=[];
@@ -170,7 +171,7 @@ export function mountPlanetScene(root,canvas,anchors,products) {
    root.dataset.webgl="true";
    sync();
   }catch {
-   if(current===generation){failed=true;drop();}
+   if(current===generation){failed=true;drop();root.dataset.sceneError="true";}
   }finally{
    if(current===generation)loading=false;
   }
