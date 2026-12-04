@@ -1,7 +1,7 @@
 import {packages,dotnetCopy,ecosystemExtra} from "./dotnet-copy.js";
 
 // Editorial order: featured libraries first, then the remaining tools.
-export const featuredNames=["Prism","Pulse","Nexus","Lens","Guard","Vault","Morph","Forge","Diff","Signal","Portal"];
+export const featuredNames=["Prism","Pulse","Nexus","Lens","Guard","Vault","Morph","Forge","Diff","Signal","Portal","Flux"];
 const features={
  Prism:"JSON · XML · YAML · TOML · CBOR",
  Pulse:"Console · Files · Structured events",
@@ -13,7 +13,8 @@ const features={
  Forge:"Seed · Fixtures · Datasets",
  Diff:"JSON · XML · Patches",
  Signal:"Routing · Scheduling · SQLite",
- Portal:"Streams · SHA-256 · Backup"
+ Portal:"Streams · SHA-256 · Backup",
+ Flux:"Mediator · CQRS · Event Bus"
 };
 export const featuredPackages=featuredNames.map(name=>{
  const index=packages.findIndex(p=>p[0]===name);
@@ -24,8 +25,7 @@ export const featuredPackages=featuredNames.map(name=>{
 });
 export const roadmapPackages=[
  {name:"Scribe",repo:"scribe",icon:"▤",color:"#e5a76c",features:"PDF · DOCX · XLSX",roadmapIndex:1,published:false},
- {name:"Flux",repo:"flux",icon:"⇋",color:"#bc8cff",features:"Mediator · CQRS · Event Bus",roadmapIndex:2,published:false},
- {name:"Synapse",repo:"synapse",icon:"✳",color:"#76e3ba",features:"AI · Models · Routing",roadmapIndex:3,published:false}
+ {name:"Synapse",repo:"synapse",icon:"✳",color:"#76e3ba",features:"AI · Models · Routing",roadmapIndex:2,published:false}
 ];
 export const ecosystemPackages=[...featuredPackages,...roadmapPackages];
 // UI strings, including donation and footer, for every selectable language.
@@ -49,5 +49,5 @@ const ecosystemTitles={"en":"The Sunmeat ecosystem for .NET","uk":"Екосис�
 export function showcaseCopy(language){
  const [built,donate,supportTitle,supportText,copy,copied,extensions,start,open]=ui[language]||ui.en;
  const additional=ecosystemExtra[language]||ecosystemExtra.en;
- return {...dotnetCopy(language),title:ecosystemTitles[language]||ecosystemTitles.en,roadmapItems:additional.slice(1,4).map(s=>s.split("|")),development:additional[4],roadmap:additional[5],pause:additional[6],play:additional[7],libraryLabel:libraryLabels[language]||libraryLabels.en,built,donate,supportTitle,supportText,copy,copied,extensions,start,open};
+ return {...dotnetCopy(language),title:ecosystemTitles[language]||ecosystemTitles.en,roadmapItems:[additional[1],additional[3]].map(s=>s.split("|")),development:additional[4],roadmap:additional[5],pause:additional[6],play:additional[7],libraryLabel:libraryLabels[language]||libraryLabels.en,built,donate,supportTitle,supportText,copy,copied,extensions,start,open};
 }

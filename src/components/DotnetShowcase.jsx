@@ -59,7 +59,7 @@ function ProductCard({product,t,downloads,language}){
 const existingMoonLogos=new Set(["Prism","Pulse","Guard","Morph","Diff"]);
 const moonArt=ecosystemPackages.map(product=>product.published?{
  ...product,
- logo:(existingMoonLogos.has(product.name)?"/nuget-logos/":"/dotnet-universe/")+product.name.toLowerCase()+".webp",
+ logo:product.name==="Flux"?product.logo:(existingMoonLogos.has(product.name)?"/nuget-logos/":"/dotnet-universe/")+product.name.toLowerCase()+".webp",
 }:product);
 
 // The universe animation loop runs outside React.
@@ -74,7 +74,6 @@ function EcosystemOrbit({t}){
  },[]);
  return <div className="dn-orbit-wrap">
   <div className="dn-universe dn-planet-universe" ref={root} dir="ltr" data-webgl="false">
-   <div className="dn-planet-fallback" aria-hidden="true"><strong>.NET</strong><small>Sunmeatia</small></div>
    <canvas ref={canvas} className="dn-planet-canvas" tabIndex={0} aria-label={t.title} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown + = - 0 Escape"/>
    <button className="dn-moon-view" type="button" hidden aria-pressed="true">
     <span aria-hidden="true">←</span> <span/>

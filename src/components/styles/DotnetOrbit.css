@@ -79,7 +79,8 @@
 .dn-planet-fallback strong {font-size:7cqw;line-height:1}
 .dn-planet-fallback small {font-size:2.6cqw;color:#d7d7f9}
 .dn-planet-universe[data-webgl="true"] .dn-planet-fallback {display:none}
-.dn-moon-labels {position:absolute;inset:0;z-index:4;pointer-events:none}
+.dn-moon-labels {position:absolute;inset:0;z-index:4;pointer-events:none;visibility:hidden}
+.dn-planet-universe[data-webgl="true"] .dn-moon-labels {visibility:visible}
 .dn-moon-link {
  position:absolute;
  left:var(--fallback-x);

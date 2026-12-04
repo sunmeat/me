@@ -13,7 +13,8 @@ export const packages = [
  ["Signal","signal","1.0.0","↗","#c49a39"],
  ["Vault","vault","1.0.0","▣","#26a7a0"],
  ["Nexus","nexus","1.0.0","↔","#398fdb"],
- ["Portal","portal","1.0.0","▱","#38bdf8"]
+ ["Portal","portal","1.0.0","▱","#38bdf8"],
+ ["Flux","flux","1.0.0","⇋","#bc8cff"]
 ];
 const copy = {
  en: [
@@ -331,6 +332,22 @@ export const ecosystemExtra = {
  ]
 };
 
+export const fluxCopy = {
+ "en": "Messaging and CQRS|Dispatch typed commands and queries, stream results, and publish local events through a single .NET API with pipeline behaviors and dependency injection.",
+ "uk": "Обмін повідомленнями та CQRS|Передавайте типізовані команди й запити, отримуйте результати потоком і публікуйте локальні події через єдиний API .NET з конвеєром обробки та впровадженням залежностей.",
+ "fr": "Messagerie et CQRS|Distribuez des commandes et requêtes typées, recevez les résultats en flux et publiez des événements locaux via une API .NET unique avec pipeline de traitement et injection de dépendances.",
+ "de": "Messaging und CQRS|Verarbeiten Sie typisierte Befehle und Abfragen, streamen Sie Ergebnisse und veröffentlichen Sie lokale Ereignisse über eine einheitliche .NET-API mit Verarbeitungspipeline und Dependency Injection.",
+ "es": "Mensajería y CQRS|Envía comandos y consultas tipados, recibe resultados en flujo y publica eventos locales mediante una API .NET unificada con canalización de procesamiento e inyección de dependencias.",
+ "pt-BR": "Mensageria e CQRS|Envie comandos e consultas tipados, receba resultados em fluxo e publique eventos locais por uma API .NET unificada com pipeline de processamento e injeção de dependências.",
+ "zh": "消息传递与 CQRS|通过统一的 .NET API 分发类型安全的命令和查询、流式接收结果并发布本地事件，支持处理管道和依赖注入。",
+ "ja": "メッセージングと CQRS|統一された .NET API で型付きコマンドとクエリを処理し、結果をストリーミングしてローカルイベントを発行します。処理パイプラインと依存性注入に対応。",
+ "ko-KP": "메쎄지전송과 CQRS|통일된 .NET API로 형식안전한 명령과 질의를 전달하고 결과를 흐름으로 받으며 국부 사건을 발행합니다. 처리흐름과 의존성주입을 지원합니다.",
+ "ar": "المراسلة وCQRS|أرسل الأوامر والاستعلامات محددة الأنواع، واستقبل النتائج تدفقيًا، وانشر الأحداث المحلية عبر واجهة .NET موحدة تدعم مسار المعالجة وحقن التبعيات.",
+ "sa": "सन्देशप्रेषणं CQRS च|एकेन .NET API द्वारा प्रकारनिर्दिष्टान् आदेशान् प्रश्नांश्च प्रेषयतु, फलानि प्रवाहरूपेण प्राप्नोतु, स्थानीयघटनाः प्रकाशयतु। प्रक्रियाशृङ्खला निर्भरताप्रवेशनं च समर्थिते।",
+ "hv": "Udir se CQRS|Mēre .NET API: typed commands se queries, streaming results se local events. Pipeline behaviors se dependency injection.",
+ "qya": "Tengwar ar CQRS|Minë .NET API: á menta typed commands ar queries, á cama streaming results ar á nyarna local events. Pipeline behaviors ar dependency injection."
+};
+
 export function dotnetCopy(language) {
  const entries = copy[language] || copy.en;
  const [title,tagline,intro,explore,install,source,home,summary] = entries[0].split("|");
@@ -338,7 +355,8 @@ export function dotnetCopy(language) {
   Signal: signalCopy[language] || signalCopy.en,
   Vault: vaultCopy[language] || vaultCopy.en,
   Nexus: nexusCopy[language] || nexusCopy.en,
-  Portal: (ecosystemExtra[language] || ecosystemExtra.en)[0]
+  Portal: (ecosystemExtra[language] || ecosystemExtra.en)[0],
+  Flux: fluxCopy[language] || fluxCopy.en
  };
  if (language === "hv") extra.Lens = "Gīmigon|.NET vēzos gīmigon, public API ūndegon se UML dārys tegon.";
  if (language === "qya") extra.Lens = "Carmangolë|Á cenda .NET cantannar ar latya API. Á carë UML cantannar ar tengwar.";

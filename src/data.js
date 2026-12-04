@@ -363,6 +363,16 @@ export const SITES = [
         desc: "Stream files across local, temporary and memory stores. Preview synchronization, verify backups with SHA-256 and restore data.",
     },
     {
+        id: "sunmeat-flux",
+        name: "Sunmeat.Flux",
+        url: "https://www.nuget.org/packages/Sunmeat.Flux/1.0.0",
+        domain: "nuget.org/packages/Sunmeat.Flux",
+        mono: "⇋",
+        tag: ".NET Library",
+        status: "live",
+        desc: "Type-safe in-process messaging, CQRS, streaming and local events through one .NET API.",
+    },
+    {
         id: "tykho-poruch",
         name: "Тихо поруч",
         url: "https://tyho.vercel.app/",

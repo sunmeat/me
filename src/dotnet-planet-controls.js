@@ -165,7 +165,8 @@ export function mountPlanetScene(root,canvas,anchors,products) {
    });
    geography.replaceChildren(...mapLabels);
    alignCanvas();scene.resize();sizeLabels();
-   if(live())paint(0);
+   // Reveal the canvas and labels only after textures and the first frame are ready.
+   paint(0);
    root.dataset.webgl="true";
    sync();
   }catch {

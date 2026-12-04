@@ -10,21 +10,21 @@ test("all supported languages round-trip through the catalog",()=>{
   assert.equal(getLanguageFromPath(getLanguagePath(lang)),lang);
   const copy=dotnetCopy(lang);
   assert.ok(copy.title&&copy.intro&&copy.home&&copy.explore);
-  assert.equal(copy.items.length,13);
+  assert.equal(copy.items.length,14);
   for(const item of copy.items)assert.ok(item[0]&&item[1]);
  }
 });
 test("all catalog packages appear exactly once",()=>{
- assert.deepEqual(packages.map(p=>p[0]),["Diff","Forge","Guard","Lens","Lens.Raster","Lens.Roslyn","Morph","Prism","Pulse","Signal","Vault","Nexus","Portal"]);
+ assert.deepEqual(packages.map(p=>p[0]),["Diff","Forge","Guard","Lens","Lens.Raster","Lens.Roslyn","Morph","Prism","Pulse","Signal","Vault","Nexus","Portal","Flux"]);
  assert.equal(packages.find(p=>p[0]==="Prism")[2],"1.0.2");
  assert.equal(isDotnetPath("/dotnet/en/extra"),false);
  assert.equal(isDotnetPath("/en"),false);
 });
 
-test("showcase ranks eleven published products without extension cards",async()=>{
+test("showcase ranks twelve published products without extension cards",async()=>{
  const {featuredNames,featuredPackages,showcaseCopy}=await import("../src/dotnet-showcase-data.js");
- assert.deepEqual(featuredNames,["Prism","Pulse","Nexus","Lens","Guard","Vault","Morph","Forge","Diff","Signal","Portal"]);
- assert.equal(featuredPackages.length,11);
+ assert.deepEqual(featuredNames,["Prism","Pulse","Nexus","Lens","Guard","Vault","Morph","Forge","Diff","Signal","Portal","Flux"]);
+ assert.equal(featuredPackages.length,12);
  for(const p of featuredPackages){
   assert.equal(packages[p.index][0],p.name);
   assert.equal(p.published,true);
@@ -103,11 +103,11 @@ test("Nexus is localized and follows Pulse on the homepage and catalog",async()=
 
  test("roadmap is separate from published NuGet packages and localized",async()=>{
  const {roadmapPackages,ecosystemPackages,featuredPackages,showcaseCopy}=await import("../src/dotnet-showcase-data.js");
- assert.deepEqual(roadmapPackages.map(p=>p.name),["Scribe","Flux","Synapse"]);
+ assert.deepEqual(roadmapPackages.map(p=>p.name),["Scribe","Synapse"]);
  assert.ok(roadmapPackages.every(p=>!p.published&&!p.version));
  assert.equal(ecosystemPackages.length,14);
- assert.equal(featuredPackages.length,11);
- for(const language of SUPPORTED_LANGUAGES){const t=showcaseCopy(language);assert.equal(t.roadmapItems.length,3);assert.ok(t.roadmapItems.every(p=>p[0]&&p[1]));assert.ok(t.development&&t.pause&&t.play&&t.roadmap);}
+ assert.equal(featuredPackages.length,12);
+ for(const language of SUPPORTED_LANGUAGES){const t=showcaseCopy(language);assert.equal(t.roadmapItems.length,2);assert.ok(t.roadmapItems.every(p=>p[0]&&p[1]));assert.ok(t.development&&t.pause&&t.play&&t.roadmap);}
  });
 
 
@@ -277,4 +277,30 @@ test("one orbital rig moves moons and fragments across real scene depth",async()
  world.rotateX(Math.PI/2);
  const tilted=moon.getWorldPosition(new Vector3());
  assert.ok(Math.abs(tilted.y)>3 && Math.abs(tilted.z)<1e-9);
+});
+
+
+test("Flux is published and localized on both pages",async()=>{
+ const {SITES}=await import("../src/data.js");
+ const {featuredPackages,roadmapPackages,ecosystemPackages}=await import("../src/dotnet-showcase-data.js");
+ const {readFileSync}=await import("node:fs");
+ const flux=featuredPackages.find(p=>p.name==="Flux");
+ assert.ok(flux.published);
+ assert.equal(flux.version,"1.0.0");
+ assert.equal(ecosystemPackages.filter(p=>p.name==="Flux").length,1);
+ assert.ok(!roadmapPackages.some(p=>p.name==="Flux"));
+ assert.equal(SITES.filter(p=>p.id==="sunmeat-flux").length,1);
+ assert.equal(SITES.find(p=>p.id==="sunmeat-flux").url,"https://www.nuget.org/packages/Sunmeat.Flux/1.0.0");
+ assert.equal(new Set(SUPPORTED_LANGUAGES.map(lang=>dotnetCopy(lang).items[flux.index][1])).size,13);
+ assert.match(readFileSync("src/components/Sitecard.jsx","utf8"),/"sunmeat-flux":"Flux"/);
+});
+test("planet scene hides placeholder and moon labels until the first rendered frame",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const page=readFileSync("src/components/DotnetShowcase.jsx","utf8");
+ const css=readFileSync("src/components/styles/DotnetOrbit.css","utf8");
+ const controls=readFileSync("src/dotnet-planet-controls.js","utf8");
+ assert.ok(!page.includes('className="dn-planet-fallback"'));
+ assert.ok(css.includes('.dn-moon-labels {position:absolute;inset:0;z-index:4;pointer-events:none;visibility:hidden}'));
+ assert.ok(css.includes('[data-webgl="true"] .dn-moon-labels {visibility:visible}'));
+ assert.ok(controls.includes('paint(0);\n   root.dataset.webgl="true";'));
 });
