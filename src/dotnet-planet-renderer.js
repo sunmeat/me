@@ -2,7 +2,7 @@ import * as T from "three";
 import {CAMERA_Z, PLANET_RADIUS, MoonState, ORBITS, findOrbitalImpact, orbitPosition, trackballPoint, zoomDistance} from "./dotnet-planet-model.js";
 import {ATLAS, loadAtlas,promoteSurfaceAtlas} from "./dotnet-planet-texture.js";
 import {atmosphereFragment, auroraFragment, cloudFragment, moonFragment, moonGroundFragment, moonGroundVertex, planetFragment, shellVertex, sphereVertex, terrainVertex} from "./dotnet-planet-shaders.js";
-import {createBloom, createDebris, createSpace} from "./dotnet-planet-effects.js";
+import {createBloom, createDebris, createSpace, createVolcano} from "./dotnet-planet-effects.js";
 
 export function createResourcePool() {
  const resources=new Set();
@@ -57,7 +57,7 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
  renderer.toneMapping=T.ACESFilmicToneMapping;
  renderer.toneMappingExposure=1.17;
  const scene=new T.Scene();
- const overviewFov=49, landingFov=104;
+ const overviewFov=49, landingFov=74;
  const camera=new T.PerspectiveCamera(overviewFov,1,.002,112);
  camera.position.z=CAMERA_Z;
  let targetDistance=CAMERA_Z, overviewDistance=CAMERA_Z, viewFov=landingFov,targetViewFov=landingFov;
@@ -112,6 +112,7 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
  const atmosphere=mesh(sphere,material(atmosphereFragment,{strength:{value:1.35}},additive),PLANET_RADIUS*1.063,axis);
  const aurora=mesh(sphere,material(auroraFragment,{time:{value:0}},{...additive,vertexShader:shellVertex}),PLANET_RADIUS*1.113,axis);
  planet.renderOrder=1;clouds.renderOrder=2;aurora.renderOrder=3;atmosphere.renderOrder=4;
+ const volcano=createVolcano(globe,own,mobile);
  const angular=(id,mesh,yaw=0,pitch=0)=>({id,mesh,yaw,pitch,vx:0,vy:0,ramp:1});
  world.rotation.set(-.17,-1.30,0,"YXZ");
  // Start with the first major collision on the near side of the globe.
@@ -192,10 +193,11 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   space.setQuality(quality,pixelRatio);
  }
  function updateFraming(){
-  const overhang=(anchorWidth*.5-offsetX)-stageWidth*.66;
-  const shift=mobile?0:Math.max(0,overhang)*framingShift;
-  camera.setViewOffset(anchorHeight,anchorHeight,(anchorHeight-anchorWidth)*.5+offsetX+shift,
-   offsetY,stageWidth,stageHeight);
+  // One pixel scale in both axes; center the optical axis in landing mode.
+  // Off-axis wide-angle projection made the globe look elliptical.
+  const x=T.MathUtils.lerp((anchorHeight-anchorWidth)*.5+offsetX,(anchorHeight-stageWidth)*.5,framingShift);
+  const y=T.MathUtils.lerp(offsetY,(anchorHeight-stageHeight)*.5,framingShift);
+  camera.setViewOffset(anchorHeight,anchorHeight,x,y,stageWidth,stageHeight);
  }
  function adapt(seconds) {
   if(!seconds)return;
@@ -322,7 +324,7 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
  }
  function zoom(amount,reset=false,point){
   if(tracked!==null){
-   const next=reset?landingFov:T.MathUtils.clamp(targetViewFov*Math.exp(amount),34,114);
+   const next=reset?landingFov:T.MathUtils.clamp(targetViewFov*Math.exp(amount),34,90);
    if(next===targetViewFov)return false;
    targetViewFov=next;
    return true;
@@ -369,7 +371,7 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
    worldUp.addScaledVector(polar,-worldUp.dot(polar)).normalize();
    landingUp.copy(worldUp).multiplyScalar(.754).addScaledVector(polar,-.657).normalize();
    destination.copy(landingCenter).addScaledVector(landingUp,moon.mesh.scale.x*1.019);
-   landingAim.copy(destination).negate().normalize().addScaledVector(landingUp,-.21);
+   landingAim.copy(destination).negate().normalize();
    cameraAim.lookAt(destination,labelPosition.copy(destination).add(landingAim),landingUp);
    arrival.setFromRotationMatrix(cameraAim);
    ground.position.copy(landingCenter);
@@ -447,8 +449,6 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
    orbitPosition(ORBITS[moon.id],time,moon.mesh.position);
    const uniforms=moon.mesh.material.uniforms;
    uniforms.time.value=time;
-   const aim=moon.id===selected||moon.id===grabbed?1:0;
-   moon.highlight=reduced?aim:T.MathUtils.lerp(moon.highlight??0,aim,1-Math.exp(-dt*12));
    advance(moon,dt,grabbed,reduced);
   }
   if(reduced&&!reducedLast)debris.finish(time);
@@ -492,14 +492,14 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   }
   aurora.material.uniforms.time.value=time;
   for(const moon of moons){
-   moon.mesh.material.uniforms.energy.value=moon.highlight+(moon.impactHeat??0);
+   moon.mesh.material.uniforms.energy.value=moon.impactHeat??0;
    moonCenter.copy(moon.mesh.position).applyQuaternion(orbiters.quaternion).applyQuaternion(world.quaternion);
    moon.mesh.geometry=quality<.68||moonCenter.distanceTo(camera.position)>8.5?distant:satellite;
    if(!moon.bloom)continue;
    moon.bloom.visible=moon.mesh.visible;
    moon.bloom.position.copy(moon.mesh.position);
    moon.bloom.scale.setScalar(moon.mesh.scale.x*2.15);
-   moon.bloom.material.uniforms.opacity.value=.21+moon.highlight*.22;
+   moon.bloom.material.uniforms.opacity.value=.21;
   }
 
   if(ground.visible){
@@ -507,7 +507,8 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
    if(moons[tracked].bloom)moons[tracked].bloom.visible=false;
   }
   const focused=tracked===null?(moons[grabbed]??moons[selected]):null;
-  moonGlow.visible=beam.visible=!!focused?.mesh.visible;
+  moonGlow.visible=false;
+  beam.visible=!!focused?.mesh.visible;
   if(focused?.mesh.visible){
    moonGlow.position.copy(focused.mesh.position);moonGlow.scale.setScalar(focused.radius*1.10);
    beamMaterial.uniforms.tint.value.copy(focused.color);
@@ -523,6 +524,7 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   }
   motion.set(mouse.x,mouse.y);
   space.update(time,motion,scroll,reduced,quality,camera);
+  volcano.update(time,quality,pixelRatio,reduced);
   renderer.render(scene,camera);
   if(ground.visible)moons[tracked].mesh.visible=true;
   placeGeography(close);
