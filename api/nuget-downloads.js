@@ -79,7 +79,9 @@ export default async function handler(req, res) {
     }
     try {
         const result = await loadVerifiedDownloads();
-        res.setHeader("Cache-Control","public, s-maxage=60, stale-while-revalidate=60");
+        // Shared CDN cache is populated on demand, never by a scheduled job.
+        res.setHeader("Cache-Control","public, max-age=0, must-revalidate");
+        res.setHeader("Vercel-CDN-Cache-Control","public, s-maxage=300");
         return res.status(200).json(result);
     } catch {
         res.setHeader("Cache-Control","no-store");
