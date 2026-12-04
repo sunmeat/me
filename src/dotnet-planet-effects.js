@@ -545,3 +545,75 @@ export function createDebris(scene, resources, moons, mobile, sphere, bloom) {
  }
  return {impact,update,finish};
 }
+
+
+// A surface-attached volcanic cone, glowing lava and GPU animated ash/embers.
+// All coordinates are local to the spinning globe; no extra asset downloads.
+export function createVolcano(globe, resources, mobile) {
+ const vent=new T.Group();
+ const latitude=.277*Math.PI, longitude=.445*2*Math.PI;
+ const normal=new T.Vector3(-Math.cos(longitude)*Math.sin(latitude),Math.cos(latitude),Math.sin(longitude)*Math.sin(latitude));
+ vent.position.copy(normal).multiplyScalar(PLANET_RADIUS*1.017);
+ vent.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),normal);
+ globe.add(vent);
+ const profile=[[0,0],[.24,0],[.19,.044],[.13,.092],[.072,.165],[.051,.178],[.036,.168],[.021,.13],[0,.13]];
+ const mountain=new T.Mesh(resources(new T.LatheGeometry(profile.map(([x,y])=>new T.Vector2(x,y)),mobile?32:64)),resources(new T.MeshStandardMaterial({color:0x38282a,roughness:1,side:T.DoubleSide})));
+ vent.add(mountain);
+ const lava=new T.Mesh(resources(new T.CircleGeometry(.037,32)),resources(new T.MeshBasicMaterial({color:0xff6620,toneMapped:false})));
+ lava.rotation.x=-Math.PI/2; lava.position.y=.169; vent.add(lava);
+ const lavaMaterial=resources(new T.MeshBasicMaterial({color:0xff4b08,toneMapped:false}));
+ for(let k=0;k<5;k++){
+  const angle=k*2.39996;
+  const points=Array.from({length:12},(_,i)=>{
+   const t=i/11,r=.055+.17*t,a=angle+Math.sin(t*8+k)*.17;
+   return new T.Vector3(Math.cos(a)*r,.168*(1-t)+.012,Math.sin(a)*r);
+  });
+  vent.add(new T.Mesh(resources(new T.TubeGeometry(new T.CatmullRomCurve3(points),16,.0045,5,false)),lavaMaterial));
+ }
+ const glow=createBloom(vent,resources)(new T.Color(0xff5a12),.72);
+ glow.position.y=.185;glow.scale.setScalar(.18);
+ const count=mobile?100:220,random=randomGenerator(47211);
+ const geometry=resources(new T.BufferGeometry());
+ const seeds=new Float32Array(count*4), positions=new Float32Array(count*3);
+ for(let i=0;i<count;i++)for(let j=0;j<4;j++)seeds[i*4+j]=random();
+ geometry.setAttribute("position",new T.BufferAttribute(positions,3));
+ geometry.setAttribute("seed",new T.BufferAttribute(seeds,4));
+ const shader=resources(new T.ShaderMaterial({
+  transparent:true,depthWrite:false,uniforms:{time:{value:0},pixelRatio:{value:1}},
+  vertexShader:`
+   attribute vec4 seed;
+   uniform float time,pixelRatio;
+   varying float age,ash,burst;
+   void main(){
+    ash=step(.48,seed.w);
+    float lifetime=mix(1.7,5.5,ash);
+    age=fract(time/lifetime+seed.x);
+    float angle=seed.y*6.2831853;
+    burst=.72+.28*sin((time-age*lifetime)*2.4);
+    float radius=mix(.19*age,.30*age,ash)*(.35+seed.z);
+    float rise=mix(.16+.62*age-.55*age*age,.17+.65*age,ash);
+    vec3 p=vec3(cos(angle)*radius+.10*age*age*ash,rise,sin(angle)*radius);
+    vec4 view=modelViewMatrix*vec4(p,1.);
+    gl_Position=projectionMatrix*view;
+    float size=mix(3.5,11.+20.*age,ash)*(.6+seed.z*.8);
+    gl_PointSize=clamp(size*pixelRatio*3./max(.35,-view.z),1.,48.);
+   }`,
+  fragmentShader:`
+   varying float age,ash,burst;
+   void main(){
+    float r=length(gl_PointCoord-.5)*2.;
+    float fade=(1.-smoothstep(.65,1.,age))*smoothstep(0.,.06,age);
+    float alpha=exp(-r*r*4.)*fade*mix(.95,.38,ash)*burst;
+    vec3 color=mix(mix(vec3(1.,.94,.42),vec3(1.,.12,.018),age),mix(vec3(.22,.17,.16),vec3(.36,.34,.33),age),ash);
+    gl_FragColor=vec4(color,alpha);
+    #include <colorspace_fragment>
+   }`
+ }));
+ const plume=new T.Points(geometry,shader);plume.frustumCulled=false;plume.renderOrder=6;vent.add(plume);
+ return {update(time,quality,pixelRatio,reduced){
+  shader.uniforms.time.value=reduced?1.7:time;
+  shader.uniforms.pixelRatio.value=pixelRatio;
+  geometry.setDrawRange(0,Math.max(40,Math.floor(count*quality)));
+  glow.material.uniforms.opacity.value=reduced?.6:.55+.23*Math.sin(time*3.7);
+ }};
+}
