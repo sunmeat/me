@@ -19,6 +19,7 @@ export function extractDownloads(data) {
 }
 
 export async function loadDownloads(fetcher = fetch) {
+    const totals = {};
     for (const endpoint of endpoints) {
         try {
             const url = new URL(endpoint);
@@ -26,9 +27,14 @@ export async function loadDownloads(fetcher = fetch) {
             const response = await fetcher(url, {signal:AbortSignal.timeout(3500),headers:{Accept:"application/json"}});
             if (!response.ok) continue;
             const downloads = extractDownloads(await response.json());
-            if (Object.keys(downloads).length) return downloads;
+            // A healthy search replica can still omit newly indexed packages.
+            for (const [id, count] of Object.entries(downloads)) {
+                if (!Object.hasOwn(totals, id)) totals[id] = count;
+            }
+            if (Object.keys(totals).length === ids.size) return totals;
         } catch { /* Try NuGet's secondary search endpoint. */ }
     }
+    if (Object.keys(totals).length) return totals;
     throw new Error("NuGet download totals unavailable");
 }
 
@@ -39,7 +45,7 @@ export default async function handler(req, res) {
     }
     try {
         const downloads = await loadDownloads();
-        res.setHeader("Cache-Control","public, s-maxage=300, stale-while-revalidate=600");
+        res.setHeader("Cache-Control","public, s-maxage=60, stale-while-revalidate=60");
         return res.status(200).json({downloads});
     } catch {
         res.setHeader("Cache-Control","no-store");
