@@ -2,30 +2,169 @@ import {useLanguage, withTranslation} from "../i18n.jsx";
 import {arabizeVisibleText} from "../arabic-localization.js";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 
-const TOPICS = [
-    "Kotlin", "Kotlin Coroutines", "Kotlin Flow", "Jetpack Compose",
-    "Jetpack Compose Architecture", "Material 3", "Adaptive Layouts",
-    "Jetpack Navigation", "ViewModel", "Hilt / Dagger",
-    "DataStore", "WorkManager", "Paging 3",
-    "Clean Architecture", "MVVM", "MVI", "Modularization",
-    "Kotlin Multiplatform", "Compose Multiplatform",
-    "Ktor", "Spring Boot", "Firebase", "Supabase",
-    "GraphQL", "REST API", "gRPC", "OAuth2 JWT",
-    "Google Cloud / Firebase", "AWS Amplify", "CI/CD",
-    "Gradle", "Kotlin DSL", "App Distribution", "Play Console",
-    "AI Machine Learning", "ML Kit", "Gemini Nano", "TensorFlow Lite",
-    "Vertex AI", "Google AI Studio", "LLM Integration in Apps",
-    "Performance Optimization", "Baseline Profiles", "App Startup",
-    "Memory Profiling", "Benchmarking", "Compose Compiler",
-    "JUnit5", "Compose Testing", "Espresso", "MockK",
-    "UI Testing", "Screenshot Testing",
-    "Flutter", "React Native",
-    "Wear OS", "Android TV / Auto", "Foldables & Large Screens",
-    "App Security", "Biometric Authentication", "Privacy Sandbox",
-    "Media3", "Location & Maps", "Offline-First"
+const TOPIC_GROUPS = [
+    {
+        "name": "Companies",
+        "tags": [
+            "OpenAI",
+            "Anthropic",
+            "Google AI & DeepMind",
+            "Microsoft AI",
+            "xAI",
+            "Meta AI",
+            "NVIDIA",
+            "Mistral AI",
+            "DeepSeek",
+            "Alibaba Qwen",
+            "Hugging Face",
+            "SpaceX"
+        ]
+    },
+    {
+        "name": "AI Models",
+        "tags": [
+            "Large Language Models",
+            "Reasoning Models",
+            "Multimodal AI",
+            "Open-Weight Models",
+            "Local AI & LLMs",
+            "AI Inference",
+            "AI Training & Fine-Tuning",
+            "AI Benchmarks",
+            "AI Hardware",
+            "AI Research",
+            "AI Safety & Alignment",
+            "AI APIs & SDKs"
+        ]
+    },
+    {
+        "name": "AI Agents",
+        "tags": [
+            "AI Agents",
+            "Harness Engineering",
+            "Agentic Coding",
+            "Model Context Protocol (MCP)",
+            "Multi-Agent Systems & A2A",
+            "RAG & Vector Search",
+            "AI Workflows & Automation",
+            "Context Engineering",
+            "Computer Use",
+            "AI Observability & Evals"
+        ]
+    },
+    {
+        "name": "Generative AI",
+        "tags": [
+            "AI Image Generation",
+            "AI Video Generation",
+            "AI Music Generation",
+            "AI Voice & Speech",
+            "AI Avatars",
+            "AI 3D Generation",
+            "World Models",
+            "AI Creative Tools"
+        ]
+    },
+    {
+        "name": "Mobile",
+        "tags": [
+            "Android Development",
+            "Kotlin & Multiplatform",
+            "Jetpack Compose",
+            "iOS & SwiftUI",
+            "Flutter",
+            "React Native",
+            "On-Device AI"
+        ]
+    },
+    {
+        "name": "Frontend",
+        "tags": [
+            "JavaScript & TypeScript",
+            "React & Next.js",
+            "Vue & Nuxt",
+            "Web Platform & PWA",
+            "UI/UX & Design Systems"
+        ]
+    },
+    {
+        "name": "Backend",
+        "tags": [
+            "Python & Django & FastAPI",
+            "Node.js & Bun",
+            "Java & Spring Boot",
+            ".NET & C#",
+            "Databases & PostgreSQL",
+            "API & Software Architecture"
+        ]
+    },
+    {
+        "name": "Cloud",
+        "tags": [
+            "Firebase & Supabase",
+            "Cloud & Serverless",
+            "DevOps & CI/CD",
+            "Cybersecurity"
+        ]
+    }
 ];
-
-const ITEMS_PER_TOPIC = 7;
+const TOPICS = TOPIC_GROUPS.flatMap(group => group.tags);
+const TOPIC_QUERIES = {
+    "OpenAI": "OpenAI (ChatGPT OR GPT OR Codex OR API OR model OR agents)",
+    "Anthropic": "Anthropic (Claude OR model OR API OR agents)",
+    "Google AI & DeepMind": "(\"Google AI\" OR DeepMind OR Gemini) (model OR AI OR release OR research)",
+    "Microsoft AI": "(\"Microsoft AI\" OR Copilot OR \"Azure AI\") (model OR release OR developer OR agents)",
+    "xAI": "xAI (Grok OR model OR API OR agents)",
+    "Meta AI": "(\"Meta AI\" OR Llama) (model OR AI OR research OR release)",
+    "NVIDIA": "NVIDIA (AI OR GPU OR CUDA OR inference OR robotics)",
+    "Alibaba Qwen": "Qwen (AI OR model OR LLM)",
+    "SpaceX": "SpaceX (Starship OR Falcon OR Starlink OR launch OR satellite OR technology) -politics -election",
+    "Large Language Models": "(\"large language model\" OR LLM) AI",
+    "Open-Weight Models": "(\"open-weight model\" OR \"open source LLM\")",
+    "Local AI & LLMs": "(\"local LLM\" OR \"local AI\" OR Ollama OR llama.cpp OR \"LM Studio\")",
+    "AI Training & Fine-Tuning": "AI (\"model training\" OR \"fine-tuning\" OR LoRA)",
+    "AI Safety & Alignment": "AI (\"AI safety\" OR \"AI alignment\")",
+    "AI APIs & SDKs": "AI (API OR SDK) developer",
+    "Harness Engineering": "(\"harness engineering\" OR \"agent harness\" OR \"coding agent harness\") AI",
+    "Agentic Coding": "(\"agentic coding\" OR \"AI coding\" OR Codex OR \"Claude Code\" OR OpenCode OR Cursor)",
+    "Model Context Protocol (MCP)": "(\"Model Context Protocol\" OR \"MCP server\") AI",
+    "Multi-Agent Systems & A2A": "(\"multi-agent systems\" OR \"agent-to-agent\" OR \"A2A protocol\") AI",
+    "RAG & Vector Search": "(\"retrieval augmented generation\" OR RAG OR \"vector search\") AI",
+    "AI Workflows & Automation": "AI (workflow OR automation) agents",
+    "Computer Use": "(\"computer use\" OR \"browser agent\" OR \"GUI agent\") AI",
+    "AI Observability & Evals": "AI (observability OR evals OR \"agent evaluation\")",
+    "AI Image Generation": "(\"AI image generation\" OR Midjourney OR \"GPT Image\" OR FLUX OR Ideogram)",
+    "AI Video Generation": "(\"AI video generation\" OR Veo OR Sora OR Kling OR Seedance OR Runway OR Wan)",
+    "AI Music Generation": "(\"AI music generation\" OR Suno OR Udio OR \"ACE Studio\")",
+    "AI Voice & Speech": "(\"AI voice\" OR \"speech synthesis\" OR ElevenLabs OR Whisper)",
+    "AI Avatars": "(\"AI avatar\" OR HeyGen OR Synthesia)",
+    "AI 3D Generation": "(\"AI 3D generation\" OR Meshy OR Hunyuan3D OR Tripo)",
+    "World Models": "(\"world model\" OR \"world models\" OR \"spatial AI\") AI",
+    "AI Creative Tools": "(\"generative AI\" OR \"AI creative tools\") (design OR creative OR art)",
+    "Android Development": "Android (developer OR SDK OR Jetpack OR Kotlin)",
+    "Kotlin & Multiplatform": "(Kotlin OR \"Kotlin Multiplatform\" OR \"Compose Multiplatform\")",
+    "iOS & SwiftUI": "(SwiftUI OR \"iOS development\" OR Swift) Apple",
+    "Flutter": "Flutter (Dart OR SDK OR developer)",
+    "On-Device AI": "(\"on-device AI\" OR \"edge AI\" OR \"ML Kit\" OR \"Gemini Nano\")",
+    "JavaScript & TypeScript": "(JavaScript OR TypeScript) developer",
+    "React & Next.js": "(React OR Next.js) frontend",
+    "Vue & Nuxt": "(Vue.js OR Nuxt) frontend",
+    "Web Platform & PWA": "(\"web platform\" OR PWA OR \"progressive web app\") developer",
+    "UI/UX & Design Systems": "(\"UI design\" OR \"UX design\" OR \"design system\") developer",
+    "Python & Django & FastAPI": "(Python OR Django OR FastAPI) developer",
+    "Node.js & Bun": "(Node.js OR \"Bun runtime\") JavaScript",
+    "Java & Spring Boot": "(Java OR \"Spring Boot\") developer",
+    ".NET & C#": "(.NET OR C# OR dotnet) developer",
+    "Databases & PostgreSQL": "(PostgreSQL OR database) developer",
+    "API & Software Architecture": "(\"software architecture\" OR \"REST API\" OR GraphQL OR gRPC) developer",
+    "Firebase & Supabase": "(Firebase OR Supabase) developer",
+    "Cloud & Serverless": "(\"cloud computing\" OR serverless OR Vercel OR \"Google Cloud\" OR AWS) developer",
+    "DevOps & CI/CD": "(DevOps OR \"CI/CD\" OR \"GitHub Actions\" OR Kubernetes)",
+    "Cybersecurity": "cybersecurity (software OR developer OR vulnerability OR patch)"
+};
+const DESKTOP_ITEMS = 15;
+const MOBILE_ITEMS = 7;
+const MOBILE_QUERY = "(max-width: 720px)";
 const CACHE_TTL = 10 * 60 * 1000;
 
 function stripHtml(html) {
@@ -106,11 +245,26 @@ function NewsFeed() {
     const { language } = useLanguage();
     const isJapanese = language === "ja";
     const isArabic = language === "ar";
-    const [items, setItems] = useState([]);
+    const [allNews, setItems] = useState([]);
+    const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" && window.matchMedia(MOBILE_QUERY).matches);
+    const items = allNews.slice(0, isMobile ? MOBILE_ITEMS : DESKTOP_ITEMS);
     const [loading, setLoading] = useState(false);
-    const [activeTopic, setActiveTopic] = useState("AI Machine Learning");
+    const [activeTopic, setActiveTopic] = useState("OpenAI");
     const [feedError, setFeedError] = useState(null);
     const [currentIndex, setCurrentIndex] = useState(0);
+
+    const activeGroup = TOPIC_GROUPS.find(group => group.tags.includes(activeTopic)) || TOPIC_GROUPS[0];
+
+    useEffect(() => {
+        const media = window.matchMedia(MOBILE_QUERY);
+        const sync = () => {
+            setIsMobile(media.matches);
+            if (media.matches) setCurrentIndex(index => Math.min(index, MOBILE_ITEMS - 1));
+        };
+        sync();
+        media.addEventListener("change", sync);
+        return () => media.removeEventListener("change", sync);
+    }, []);
 
     const cache = useRef(new Map());
     const abortRef = useRef(null);
@@ -141,11 +295,12 @@ function NewsFeed() {
             setItems(cached.items);
             setCurrentIndex(0);
             setLoading(false);
+            window.clearTimeout(timeoutId);
             return;
         }
 
         const locale = language === "fr" ? "fr-FR" : language === "ja" ? "ja-JP" : "en-US";
-        const url = `/api/news?topic=${encodeURIComponent(topic)}&locale=${locale}`;
+        const url = `/api/news?topic=${encodeURIComponent(TOPIC_QUERIES[topic] || topic)}&locale=${locale}`;
 
         try {
             const res = await fetch(url, { signal: controller.signal });
@@ -166,6 +321,8 @@ function NewsFeed() {
             }
 
             const data = await res.json();
+            if (abortRef.current !== controller || (controller.signal.aborted && !timedOut)) return;
+            if (timedOut) throw new Error("News request timed out");
             if (data.status !== "ok" || !Array.isArray(data.items)) {
                 throw new Error(data.message || "Invalid news API response");
             }
@@ -182,7 +339,7 @@ function NewsFeed() {
                     source: getSource(it),
                 }))
                 .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-                .slice(0, ITEMS_PER_TOPIC);
+                .slice(0, DESKTOP_ITEMS);
 
             cache.current.set(cacheKey, { items: allItems, timestamp: Date.now() });
             setItems(allItems);
@@ -200,11 +357,13 @@ function NewsFeed() {
 
     useEffect(() => {
         setCurrentIndex(0);
+        setItems([]);
         fetchNews(activeTopic);
         return () => abortRef.current?.abort();
     }, [activeTopic, fetchNews]);
 
     const goNext = useCallback(() => {
+        if (loading) return;
         if (feedError) {
             setFeedError(null);
             setActiveTopic(getNextTopicIndex(activeTopic));
@@ -215,7 +374,7 @@ function NewsFeed() {
         } else {
             setActiveTopic(getNextTopicIndex(activeTopic));
         }
-    }, [feedError, currentIndex, items.length, activeTopic, getNextTopicIndex]);
+    }, [loading, feedError, currentIndex, items.length, activeTopic, getNextTopicIndex]);
 
     const goPrev = useCallback(() => currentIndex > 0 && setCurrentIndex(i => i - 1), [currentIndex]);
 
@@ -254,10 +413,25 @@ function NewsFeed() {
                 <p className="section__sub">Curated headlines from Google News. Swipe or use arrow keys.</p>
 
                 <div className="news__topics-wrap">
-                    <div className="news__topics">
-                        {TOPICS.map(t => (
+                    <div className="news__topics" role="group" aria-label="News categories" style={{ paddingBottom: 14, borderBottom: "1px solid var(--border)", marginBottom: 14 }}>
+                        {TOPIC_GROUPS.map(group => (
+                            <button
+                                key={group.name}
+                                type="button"
+                                className={`news__topic${activeGroup === group ? " is-active" : ""}`}
+                                aria-pressed={activeGroup === group}
+                                onClick={() => { if (activeGroup !== group) setActiveTopic(group.tags[0]); }}
+                            >
+                                {group.name}
+                            </button>
+                        ))}
+                    </div>
+                    <div className="news__topics" role="group" aria-label="News topics">
+                        {activeGroup.tags.map(t => (
                             <button
                                 key={t}
+                                type="button"
+                                aria-pressed={activeTopic === t}
                                 className={`news__topic${activeTopic === t ? " is-active" : ""}`}
                                 onClick={() => setActiveTopic(t)}
                                 style={activeTopic === t ? { borderColor: getTopicColor(t), color: getTopicColor(t) } : {}}
@@ -303,7 +477,7 @@ function NewsFeed() {
                         {loading && <div className="news__skeleton">{isJapanese ? "ニュースを読み込み中…" : "Loading news..."}</div>}
                     </div>
 
-                    <button className="news__arrow news__arrow--next" onClick={goNext}>→</button>
+                    <button className="news__arrow news__arrow--next" onClick={goNext} disabled={loading}>→</button>
                 </div>
 
                 {items.length > 0 && (
@@ -312,6 +486,8 @@ function NewsFeed() {
                             <button
                                 key={idx}
                                 className={`news__pager-btn ${idx === currentIndex ? "is-active" : ""}`}
+                                aria-current={idx === currentIndex ? "page" : undefined}
+                                aria-label={`Article ${idx + 1}`}
                                 onClick={() => setCurrentIndex(idx)}
                             >
                                 {idx + 1}
