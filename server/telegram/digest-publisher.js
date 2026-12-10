@@ -2,15 +2,15 @@ import { createAggregator, newsCacheKey } from "../news/aggregate.js";
 import { getTopic } from "../news/topics.js";
 import { equivalent, publicationTopic, rankArticles, rotatingTopics } from "./ranking.js";
 import { formatDigest } from "./digest-formatter.js";
+import { sourceTier } from "../news/quality.js";
 
-export const primarySource = article => article.official === true || ["official-rss", "github"].includes(article.providerId);
-const trustedMedia = /(?:^|\.)(?:reuters\.com|apnews\.com|techcrunch\.com|theverge\.com|arstechnica\.com|wired\.com|venturebeat\.com|theregister\.com|spectrum\.ieee\.org|zdnet\.com|technologyreview\.com)$/i;
+export const primarySource = article => sourceTier(article) === 2;
 export function editorialSelection(items, previous, edition, config, rejected = {}, { allowMedia = false } = {}) {
     const since = edition.at - edition.windowHours * 3600000;
     const ranked = rankArticles(items, { ...config, allowCredits: true, maxAge: edition.windowHours * 3600000 }, edition.at, rejected)
         .filter(a => {
             const reason = Date.parse(a.publishedAt) < since || Date.parse(a.publishedAt) > edition.at ? "outside_window" :
-                edition.format === "digest" && !primarySource(a) && !(allowMedia && trustedMedia.test(new URL(a.canonicalUrl).hostname)) ? "not_primary_source" :
+                edition.format === "digest" && !primarySource(a) && !(allowMedia && sourceTier(a) === 1) ? "not_primary_source" :
                 /(^|\.)sunmeat\.dev$/i.test(new URL(a.canonicalUrl).hostname) ? "self_promotion" : null;
             if (reason) rejected[reason] = (rejected[reason] || 0) + 1;
             return !reason;

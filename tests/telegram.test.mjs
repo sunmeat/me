@@ -354,3 +354,15 @@ test("community submissions are rejected before Telegram formatting or ranking",
     assert.deepEqual(rankArticles([discussion], config(), start), []);
     assert.equal(formatPublication(discussion, start), null);
 });
+
+test("Telegram excludes unverified blogs and gives significant events priority over small updates", () => {
+    const blog = item(1, { originalUrl: "https://random-ai-blog.example/story" });
+    const rejected = {};
+    assert.equal(rankArticles([blog], config(), start, rejected).length, 0);
+    assert.equal(rejected.unverified_publisher, 1);
+    const weak = item(2, { title: "OpenAI announces a minor update" });
+    assert.equal(rankArticles([weak], config(), start).length, 0);
+    const major = item(3, { title: "OpenAI launches a new frontier model" });
+    const routine = item(2, { title: "OpenAI adds a reporting feature" });
+    assert.equal(rankArticles([routine, major], config(), start)[0].id, major.id);
+});

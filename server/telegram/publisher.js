@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { articleQuality } from "../news/quality.js";
-import { createAggregator, newsCacheKey } from "../news/aggregate.js";
+import { createAggregator } from "../news/aggregate.js";
 import { FirestoreError } from "../news/store.js";
 import { getTopic } from "../news/topics.js";
 import { resolveNewsImages } from "../../src/shared/news-images.js";
@@ -17,12 +17,6 @@ const topicAt = index => getTopic(rotatingTopics[index % rotatingTopics.length],
 const replace = (entries, record) => entries.map(item => item.hash === record.hash ? record : item);
 const compact = ({ article, ...record }) => ({ ...record, topic: record.topic || publicationTopic(article || record) });
 const logEvent = event => console[event.level === "error" ? "error" : "info"](JSON.stringify(event));
-
-async function cachedArticles(store, cursor) {
-    const topics = new Set(Array.from({ length: 4 }, (_, offset) => topicAt(cursor + offset).name));
-    const entries = await Promise.all([...topics].map(topic => store.read(newsCacheKey(getTopic(topic, "en-US")))));
-    return entries.flatMap(({ value }) => value?.items || []);
-}
 
 function queueEntry(article, now) {
     return {
@@ -213,10 +207,8 @@ export function createPublisher({
                 return accepted;
             }
 
-            selected = await candidates(fallback ? fallback.items : await cachedArticles(store, state.cursor), fallback ? "cache_fallback" : "cache");
-            if (!fallback && !selected.length && !pending.length) {
-                selected = await candidates(await readTopicCache(store), "cache_fallback");
-            }
+            // Compare all cached AI topics; rotation is only for live refresh.
+            selected = await candidates(fallback ? fallback.items : await readTopicCache(store), "cache_fallback");
             const due = !(state.lastAttemptAt + config.minInterval > started);
             const hasEligible = () => [...pending, ...selected].some(item => item.nextAttemptAt <= now());
             const hasAlternative = () => [...pending, ...selected].some(item => different(item) && item.nextAttemptAt <= now());

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { enrich, mayEnrich } from "./metadata.js";
-import { articleQuality, editorialExcerpt } from "./quality.js";
+import { articleQuality, editorialExcerpt, editorialIssue, editorialImpact, sourceTier } from "./quality.js";
 import { deduplicate, normalizeArticle } from "./articles.js";
 import { afterRequest, providerStateKey, reserveOperation, reserveProvider } from "./quota.js";
 import { firestoreStore, memoryStore, update } from "./store.js";
@@ -11,15 +11,15 @@ const minute = 60000;
 const staleWindow = 7 * 86400000;
 const budget = 8500;
 const target = 12;
-const qualityVersion = 5;
+const qualityVersion = 6;
 export const newsCacheKey = topic => `feed:${topic.locale}:${topic.name}`;
 const stale = (entry, now) => entry?.items?.length && entry.savedAt + staleWindow > now ? entry : null;
-const removeLowQuality = entry => {
+const removeLowQuality = (entry, topic, now) => {
     if (!entry?.items) return entry;
-    const items = deduplicate(entry.items.filter(articleQuality).map(item => {
+    const items = deduplicate(entry.items.filter(item => articleQuality(item) && Date.parse(item.publishedAt) >= now - (topic.maxAgeDays || 30) * 86400000 && Date.parse(item.publishedAt) <= now + 3600000).map(item => {
         const excerpt = editorialExcerpt(item.title, item.excerpt || item.description, { official: item.official === true || item.providerId === "official-rss" });
         return { ...item, excerpt, description: excerpt };
-    }));
+    }), now);
     const valid = items.length || (!entry.items.length && entry.qualityVersion === qualityVersion);
     return { ...entry, items, expiresAt: valid ? entry.expiresAt : 0 };
 };
@@ -41,9 +41,13 @@ export function createAggregator({
         let credited = 0;
         let metadataAttempts = 0;
         let quotaFailures = 0;
+        const rejected = {};
         for (const provider of select(topic)) {
             const remaining = deadline - now();
-            if (signal.aborted || remaining < 250 || attempted >= 5 || items.length >= target) break;
+            if (signal.aborted || remaining < 250 || attempted >= 5) break;
+            const distinct = new Set(items.map(item => item.source)).size;
+            const substantial = items.filter(item => editorialImpact(item) >= 18 && sourceTier(item) > 0).length;
+            if (attempted >= 3 && items.length >= target && distinct >= 2 && substantial >= 6) break;
             if (provider.env && (!allowCredits || !env[provider.env] || credited >= 2)) continue;
             const reserved = await reserveProvider(activeStore, provider, now())
                 ?.catch(() => null);
@@ -60,7 +64,12 @@ export function createAggregator({
             try {
                 const results = await loadProvider(provider, activeStore, topic, context, now);
                 signal.throwIfAborted();
-                const candidates = results.slice(0, 65).map(raw => normalizeArticle(raw, topic, provider, now())).filter(Boolean);
+                const candidates = results.slice(0, 65).flatMap(raw => {
+                    const issue = editorialIssue({ title: raw.title, excerpt: raw.description, source: raw.source, originalUrl: raw.link, canonicalUrl: raw.canonical, providerId: provider.id, provider: provider.label });
+                    const item = issue ? null : normalizeArticle(raw, topic, provider, now());
+                    if (!item) { const reason = issue || "irrelevant_or_invalid"; rejected[reason] = (rejected[reason] || 0) + 1; }
+                    return item ? [item] : [];
+                });
                 const useful = candidates.filter(articleQuality);
                 if (allowCredits && useful.length + items.length < 4) {
                     for (const item of candidates) {
@@ -96,21 +105,21 @@ export function createAggregator({
         }
         const duplicates = found - items.length;
         items = items.slice(0, 15);
-        log({ topic: topic.name, found, duplicates, fallbacks: Math.max(0, attempted - 1), cacheHitRatio: metrics.cacheHits / metrics.requests });
+        log({ topic: topic.name, found, duplicates, rejected, sources: [...new Set(items.map(item => item.source))], fallbacks: Math.max(0, attempted - 1), cacheHitRatio: metrics.cacheHits / metrics.requests });
         return { items, successes, quota: attempted > 0 && attempted === quotaFailures };
     }
 
     async function fill(activeStore, key, topic, previous, signal, deadline, allowCredits, prefetch) {
         const owner = randomUUID();
         const lease = await update(activeStore, key, value => {
-            if (signal.aborted || removeLowQuality(value)?.expiresAt > now() || value?.leaseUntil > now()) return null;
-            return { ...removeLowQuality(value), owner, leaseUntil: now() + 12000 };
+            if (signal.aborted || removeLowQuality(value, topic, now())?.expiresAt > now() || value?.leaseUntil > now()) return null;
+            return { ...removeLowQuality(value, topic, now()), owner, leaseUntil: now() + 12000 };
         });
         if (!lease) {
             if (stale(previous, now())) return { ...previous, stale: true };
             for (let attempt = 0; attempt < 4 && !signal.aborted; attempt++) {
                 await sleep(250 + attempt * 200);
-                const value = removeLowQuality((await activeStore.read(key)).value);
+                const value = removeLowQuality((await activeStore.read(key)).value, topic, now());
                 if (value?.items && value.expiresAt > now()) return value;
             }
             return { items: [], expiresAt: now(), pending: true };
@@ -145,7 +154,7 @@ export function createAggregator({
     }
 
     async function cached(activeStore, key, topic, refresh, signal, deadline, allowCredits, prefetch) {
-        const value = removeLowQuality((await activeStore.read(key)).value);
+        const value = removeLowQuality((await activeStore.read(key)).value, topic, now());
         if (value?.expiresAt > now()) {
             metrics.cacheHits++;
             return value;
@@ -210,7 +219,7 @@ export function createAggregator({
         const shared = store && await store.read(key).catch(() => null);
         const { value } = shared?.value ? shared : await local.read(key);
         if (!value || value.savedAt + staleWindow <= now()) return null;
-        return value.items?.find(article => article.id === id && articleQuality(article)) || null;
+        return removeLowQuality(value, topic, now())?.items?.find(article => article.id === id) || null;
     };
     return getNews;
 }

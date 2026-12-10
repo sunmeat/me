@@ -75,9 +75,9 @@ export function getTopic(name, locale) {
         repositories: repository ? [repository] : [githubFallback[category.toLowerCase().replaceAll(" ", "-")]].filter(Boolean),
         repository: name === "SpaceX" ? undefined : repository, devTag: devTags[name],
         contextTerms, ambiguous: phrases.filter(word => ambiguousTerms.has(word.toLowerCase())),
-        search: (balanced[0] || primary[0]), googleQuery: `(${primaryQuery}) when:30d`,
-        expandedGoogleQuery: `(${expanded}) when:90d`,
-        maxAgeDays: 90,
+        search: (balanced[0] || primary[0]), googleQuery: `(${primaryQuery}) when:7d`,
+        expandedGoogleQuery: `(${expanded}) when:30d`,
+        maxAgeDays: 30,
         ttl: ["OpenAI", "Anthropic", "Google AI & DeepMind"].includes(name) ? hour * 0.75
             : ["Mobile", "Frontend", "Backend", "Cloud"].includes(category) ? hour * 4 : hour * 1.5,
     };

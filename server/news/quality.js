@@ -41,6 +41,31 @@ export function isDiscussionUrl(value) {
 const communityTitle = /^(?:(?:show|ask|tell|launch|who is hiring|who wants to be hired)\s+HN\s*[:—–-]|(?:discussion|question|help wanted|feedback wanted|request for feedback|looking for feedback|seeking advice)\s*[:—–-]|\[(?:question|discussion|help|feedback|showcase)\])/i;
 const personalOpening = /^(?:hi|hey|hello)(?:\s+(?:everyone|folks|all|guys|HN|there))?[!.,:]?\s+(?:i(?:['’]m|\s+am|\s+have|\s+was|\s+want|\s+recently|\s+built|\s+made|\s+started|\s+tried)|we(?:['’]re|\s+are|\s+have))/i;
 const solicitation = /\b(?:let me know what you(?:r)? think|what do you (?:all )?think|any (?:feedback|suggestions|advice)|looking for feedback|would love (?:your|some) feedback|can anyone help|has anyone (?:tried|used)|thanks in advance)\b/i;
+const blockedDomains = /(?:^|\.)(?:dev\.to|forem\.com|reddit\.com|redd\.it|stackoverflow\.com|stackexchange\.com|superuser\.com|serverfault\.com|quora\.com|producthunt\.com|medium\.com|hashnode\.com|hashnode\.dev|linkedin\.com|facebook\.com|twitter\.com|x\.com|tiktok\.com|youtube\.com|youtu\.be|discord\.com|discord\.gg|t\.me)$/i;
+const nonArticlePath = /\/(?:careers|jobs|vacancies|webinars?|courses|tutorials|coupons?|affiliate|sponsored|promoted|deals|login|signup)(?:\/|$)/i;
+const editorialMedia = /(?:^|\.)(?:reuters\.com|apnews\.com|techcrunch\.com|theverge\.com|arstechnica\.com|wired\.com|venturebeat\.com|theregister\.com|spectrum\.ieee\.org|zdnet\.com|technologyreview\.com|theguardian\.com|bbc\.com|bbc\.co\.uk|ft\.com|bloomberg\.com|wsj\.com|cnbc\.com|theinformation\.com|axios\.com|engadget\.com|tomshardware\.com|computerworld\.com|infoworld\.com|techradar\.com|siliconangle\.com|sdtimes\.com|infoq\.com|techxplore\.com|nature\.com|science\.org|quantamagazine\.org|lemonde\.fr|lesechos\.fr|numerama\.com|01net\.com|itmedia\.co\.jp|impress\.co\.jp|nikkei\.com)$/i;
+const primaryDomains = /(?:^|\.)(?:openai\.com|anthropic\.com|google\.com|microsoft\.com|nvidia\.com|huggingface\.co|mistral\.ai|deepseek\.com|meta\.com|x\.ai|qwenlm\.github\.io|qwen\.ai|alibabacloud\.com|perplexity\.ai|cohere\.com|ai21\.com|allenai\.org|arxiv\.org|acm\.org|ieee\.org|github\.blog|vercel\.com|cloudflare\.com|supabase\.com|jetbrains\.com|apple\.com|python\.org|djangoproject\.com|nodejs\.org|react\.dev|vuejs\.org|webkit\.org|reactnative\.dev|postgresql\.org|spring\.io|kubernetes\.io|spacex\.com|nasa\.gov|ollama\.com|cursor\.com|windsurf\.com|lovable\.dev|replit\.com|runwayml\.com|suno\.com|udio\.com|elevenlabs\.io|adobe\.com|stability\.ai|luma\.ai|fal\.ai|together\.ai|groq\.com|cerebras\.ai|fireworks\.ai|amd\.com|intel\.com|pytorch\.org|tensorflow\.org|deepmind\.google|blog\.google|ai\.google\.dev)$/i;
+export function sourceTier(article) {
+    try {
+        const host = new URL(article?.originalUrl || article?.canonicalUrl).hostname;
+        return primaryDomains.test(host) && !/^(?:news|groups|sites)\.google\.com$/i.test(host) ? 2 : editorialMedia.test(host) ? 1 : 0;
+    } catch { return 0; }
+}
+function lowValueUrl(value) {
+    try {
+        const url = new URL(value);
+        return blockedDomains.test(url.hostname) || nonArticlePath.test(decodeURIComponent(url.pathname))
+            || /^(?:groups|sites)\.google\.com$/i.test(url.hostname) || url.hostname === "sunmeat.dev" || url.hostname.endsWith(".sunmeat.dev");
+    } catch { return false; }
+}
+const lowValueHeadline = [
+    ["tutorial", /^(?:how to\b|a (?:beginner['’]s |step[- ]by[- ]step |complete |comprehensive )?guide to\b|beginner['’]s guide\b|tutorial\b|learn (?:how to|to)\b|getting started with\b|building (?:a|an|your)\b|introducing my\b|my (?:first|new|journey|experience|experiment)\b)|\b(?:step[- ]by[- ]step tutorial|tutorial for beginners|cheat sheet)\b/i],
+    ["seo_listicle", /^(?:the )?(?:top|best)\s+(?:\d+\s+)?(?:free\s+)?(?:ai |chatgpt |claude |coding )?(?:tools|apps|prompts|alternatives|websites|courses|extensions)\b|^\d+\s+(?:best|ways|tips|tricks|prompts|tools)\b|\b(?:ultimate guide|everything you need to know|you need to try|you should be using|must-have tools)\b/i],
+    ["promotion", /\b(?:affiliate links?|sponsored (?:content|article)|advertorial|promo code|coupon code|limited[- ]time offer|black friday deals|cyber monday deals|buy now|sign up today)\b/i],
+    ["rumor", /\b(?:rumou?rs?|unconfirmed|alleged leak|leaked screenshots?|reportedly leaked|speculat(?:ion|ive)|what if)\b/i],
+    ["recruitment", /\b(?:we['’]re hiring|now hiring|job openings?|job vacancies|career opportunities|call for speakers|register (?:now|today|for our)|join (?:our|us for a) webinar|free webinar|meetup invitation)\b/i],
+    ["minor_update", /\b(?:bugfix release|minor (?:update|release|fixes)|patch release|fix(?:es|ed)? (?:a |the )?(?:typo|telemetry bug|logging bug)|dependency (?:bump|changes)|maintenance (?:update|release)|release notes only)\b/i],
+];
 const technicalLabel = /(?:^|[\s•*])(?:\*{0,2})(?:api|client|internal|deps|dependencies|chore|fix|refactor|test|build|ci|docs|types|bug fixes|miscellaneous)(?:\*{0,2}):(?:\*{0,2})(?=\s|$)/gi;
 const mechanicalTitle = /^(?:[\w@./+-]+(?:\s+[\w@./+-]+){0,4}\s+)?(?:release\s+|version\s+|v\s*)?\d+(?:\.\d+){1,4}(?:[-+][\w.-]+)?(?:\s+(?:release|changelog|release notes))?$/i;
 const maintenance = /\b(?:bump(?:s|ed)? dependencies|dependency updates?|automated release|maintenance release|routine patch|minor bug fixes|typo fixes|update lockfile|changelog only)\b/i;
@@ -48,19 +73,23 @@ export function editorialIssue(article) {
     const title = String(article?.title || "").trim();
     const body = String(article?.excerpt || article?.description || "");
     if (isGitHubRelease(article)) return "github_release";
+    if (article?.providerId === "dev-community" || /^(?:DEV Community|dev\.to)$/i.test(article?.source || "") || lowValueUrl(article?.originalUrl) || lowValueUrl(article?.canonicalUrl)) return "low_value_source";
+    for (const [reason, pattern] of lowValueHeadline) if (pattern.test(title)) return reason;
     if (article?.providerId === "hacker-news" || /^(?:hacker news|github\.com|gist\.github\.com)$/i.test(article?.source || "") || isDiscussionUrl(article?.originalUrl) || isDiscussionUrl(article?.canonicalUrl)) return "community_source";
     if (communityTitle.test(title) || personalOpening.test(body.trim()) && solicitation.test(body)) return "community_post";
     if (mechanicalTitle.test(title)) return "version_only";
     if (maintenance.test(title)) return "maintenance";
+    if (/\b(?:this post contains affiliate links|this is a sponsored (?:post|article)|we may earn (?:a )?commission)\b/i.test(body)) return "promotion";
     if ((body.match(technicalLabel) || []).length >= 2) return "raw_changelog";
     if (/\b(?:sponsored post|paid partnership|you won't believe|top \d+ (?:prompts|tools|ways)|best \d+ (?:prompts|tools)|giveaway)\b/i.test(title)) return "clickbait";
     return "";
 }
 export function editorialImpact(article) {
     const title = String(article?.title || "");
-    if (/\b(?:frontier|flagship|new (?:ai |language |reasoning )?model|open[- ]weight|general availability|major release|critical vulnerability|security advisory|acquisition|acquires|funding|raises)\b/i.test(title)) return 30;
+    if (/\b(?:frontier|flagship|new (?:ai |language |reasoning )?model|open[- ]weight|general availability|major release|critical vulnerability|security advisory|acquisition|acquires|funding|raises)\b/i.test(title)) return 35;
     if (/\b(?:launch\w*|introduc\w*|unveil\w*|announc\w*|releas\w*|benchmark\w*|research|study|new feature|new tool|deprecat\w*)\b/i.test(title)) return 18;
     if (/\b(?:fix(?:es|ed)?|patch(?:es|ed)?|maintenance|changelog|dependency|telemetry)\b/i.test(title)) return -20;
+    if (/\b(?:adds?|expands?|enables?|improves?|supports?|rolls out|debuts?|ships?|integrat\w*|new capabilities|new tools|new version|pricing|availability|regulation|lawsuit|safety|security|performance|outage|discontinu\w*)\b/i.test(title)) return 12;
     return 0;
 }
 const comparable = text => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();

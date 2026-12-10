@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { editorialImage } from "../../src/shared/news-images.js";
 import { plainText } from "./rss.js";
-import { editorialExcerpt, editorialImpact, editorialIssue } from "./quality.js";
+import { editorialExcerpt, editorialImpact, editorialIssue, sourceTier } from "./quality.js";
 
 const day = 86400000;
 const incidental = /\b(?:match highlights|player transfer|box office|celebrity gossip|election polling|campaign rally|sports scores)\b/i;
@@ -104,13 +104,14 @@ export function sameStory(left, right) {
 
 export function deduplicate(articles, now = Date.now()) {
     const results = [];
-    const ranked = [...articles].sort((left, right) => (right.relevanceScore + editorialImpact(right)) - (left.relevanceScore + editorialImpact(left))
+    const merit = article => (article.relevanceScore || 0) + editorialImpact(article) * 1.5 + sourceTier(article) * 8;
+    const ranked = [...articles].sort((left, right) => merit(right) - merit(left)
         || Date.parse(right.publishedAt) - Date.parse(left.publishedAt));
     for (const article of ranked) if (!results.some(other => sameStory(article, other))) results.push(article);
     const bucket = article => {
         const age = now - Date.parse(article.publishedAt);
         return age <= day ? 0 : age <= 7 * day ? 1 : age <= 30 * day ? 2 : 3;
     };
-    return results.sort((left, right) => bucket(left) - bucket(right) || (right.relevanceScore + editorialImpact(right)) - (left.relevanceScore + editorialImpact(left))
+    return results.sort((left, right) => bucket(left) - bucket(right) || merit(right) - merit(left)
         || Date.parse(right.publishedAt) - Date.parse(left.publishedAt));
 }

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { articleQuality, editorialIssue, editorialImpact, editorialExcerpt } from "../news/quality.js";
+import { articleQuality, editorialIssue, editorialImpact, editorialExcerpt, sourceTier } from "../news/quality.js";
 import { canonicalize, sameStory } from "../news/articles.js";
 import { creditedProviders } from "../news/provider-registry.js";
 
@@ -72,6 +72,11 @@ export function rankArticles(articles, config, now, rejected = {}) {
         const issue = editorialIssue(article);
         if (issue) return reject(issue);
         if (!articleQuality(article)) return reject("quality");
+        const tier = sourceTier(article);
+        if (!tier) return reject("unverified_publisher");
+        if (!ai.test(`${title} ${excerpt}`)) return reject("not_ai_news");
+        const impact = editorialImpact(article);
+        if (impact <= 0 && !(tier === 2 && /\b(?:model|agent|platform|tool|feature|system)\b/i.test(excerpt) && /\b(?:available|released|introduced|launched|trained|published|announced|unveiled)\b/i.test(excerpt))) return reject("low_editorial_impact");
         if (noise.test(title)) return reject("editorial_noise");
         if (!looksEnglish(`${title} ${excerpt}`)) return reject("language_heuristic");
         const official = article.official === true || article.providerId === "official-rss" || officialHosts.test(new URL(url).hostname);
@@ -79,7 +84,7 @@ export function rankArticles(articles, config, now, rejected = {}) {
         return [{
             ...article, title, excerpt, canonicalUrl: url, official, normalizedTitle: normalized,
             hash: hash(url), storyHash: hash(normalized),
-            score: (official ? 12 : 0) + editorialImpact(article) + (event.test(title) ? 10 : 0) + Math.min(article.relevanceScore || 0, 85) * 0.25
+            score: tier * 8 + impact * 1.5 + (event.test(title) ? 10 : 0) + Math.min(article.relevanceScore || 0, 85) * 0.25
                 + (ai.test(`${title} ${excerpt}`) ? 5 : 0) + (event.test(excerpt) ? 5 : 0)
                 + (1 - Math.max(age, 0) / config.maxAge) * 35,
         }];

@@ -29,7 +29,7 @@ test("64 stable configurations include bounded provider queries, aliases, source
         assert.ok(spec.primary.length >= 3 && spec.synonyms.length && spec.feeds.length, topic);
         assert.ok(spec.repositories.length && spec.contextTerms.length && spec.exclude.length, topic);
         assert.match(spec.googleQuery, / OR /);
-        assert.match(spec.expandedGoogleQuery, /when:90d/);
+        assert.match(spec.expandedGoogleQuery, /when:30d/);
         assert.doesNotMatch(spec.search, / OR |when:/);
     }
     assert.equal(ids.size, 64);
@@ -41,7 +41,7 @@ test("research accepts Android aliases, each technology of merged tags, and disa
     assert.ok(normalize("AndroidX updates navigation libraries", "Android Development"));
     assert.ok(normalize("Jetpack Compose introduces a new UI toolkit", "Android Development"));
     assert.ok(normalize("Django adds a new migration feature", "Python & Django & FastAPI"));
-    assert.ok(normalize("FastAPI rolls out dependency changes", "Python & Django & FastAPI"));
+    assert.equal(normalize("FastAPI rolls out dependency changes", "Python & Django & FastAPI"), null);
     assert.ok(normalize("NextJS adds a new framework update", "React & Next.js"));
     assert.ok(normalize("RAG retrieves better evidence for an LLM", "RAG & Vector Search"));
     assert.ok(normalize("MCP adds tools for agents", "Model Context Protocol (MCP)"));
@@ -66,10 +66,10 @@ test("uses qualified cached news immediately and cleans the old cache before cou
     const local = memoryStore();
     const topic = getTopic("Android Development", "en-US");
     const old = normalizeArticle(raw("Android Studio debuts a memory debugger", {
-        publishedAt: new Date(now - 52 * day).toISOString(),
+        publishedAt: new Date(now - 12 * day).toISOString(),
     }), topic, publicProvider, now);
     assert.ok(old);
-    assert.equal(normalizeArticle(raw("Android adds another SDK", { publishedAt: new Date(now - 96 * day).toISOString() }),
+    assert.equal(normalizeArticle(raw("Android adds another SDK", { publishedAt: new Date(now - 31 * day).toISOString() }),
         topic, publicProvider, now), null);
     await update(local, newsCacheKey(topic), () => ({
         items: [{ ...old, title: "v2.1.336", excerpt: "", description: "" }], savedAt: now, expiresAt: now + day,
@@ -181,4 +181,33 @@ test("rejects Show HN, Ask HN, repository links and community questions, even fr
     const load = createAggregator({ store: null, local, now: () => now, log() {}, select: () => [{ ...publicProvider,
         load: async () => [raw("AI agents get a new orchestration platform")] }] });
     assert.deepEqual((await load(spec)).items.map(a => a.title), ["AI agents get a new orchestration platform"]);
+});
+
+test("editorial policy rejects tutorials, promotions, rumors, job listings and DEV community", () => {
+    for (const [title, reason] of [
+        ["How to build an AI agent with OpenAI", "tutorial"],
+        ["10 best prompts for ChatGPT", "seo_listicle"],
+        ["OpenAI coupon code for ChatGPT", "promotion"],
+        ["Rumors about the next OpenAI model", "rumor"],
+        ["OpenAI is now hiring engineers", "recruitment"],
+        ["OpenAI announces a minor update", "minor_update"],
+    ]) assert.equal(editorialIssue({ title, excerpt }), reason, title);
+    assert.equal(editorialIssue({ title: "OpenAI announces a new model", originalUrl: "https://dev.to/user/new-model" }), "low_value_source");
+    assert.equal(editorialIssue({ title: "OpenAI launches a new model", originalUrl: "https://openai.com/news/model" }), "");
+});
+test("compares multiple sources even after reaching the first source's card count", async () => {
+    const topic = getTopic("OpenAI", "en-US"), calls = [];
+    const load = createAggregator({ store: null, now: () => now, log() {}, select: () => [
+        { ...publicProvider, id: "first", load: async () => {
+            calls.push("first");
+            return Array.from({ length: 12 }, (_, i) => raw("OpenAI update " + ["apple","banana","cherry","date","fig","grape","lemon","mango","orange","pear","plum","kiwi"][i]));
+        }},
+        { ...publicProvider, id: "second", load: async () => {
+            calls.push("second");
+            return [raw("OpenAI unveils a new frontier model", { link: "https://openai.com/news/new-model" })];
+        }},
+    ] });
+    const result = await load(topic);
+    assert.deepEqual(calls, ["first","second"]);
+    assert.equal(result.items[0].title, "OpenAI unveils a new frontier model");
 });
