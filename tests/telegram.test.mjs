@@ -110,9 +110,9 @@ test("concurrent workers enqueue at most two and persist history, daily limit an
     now += 10 * 60000;
     assert.equal((await worker()()).status, "queued");
     assert.equal(sends, 1);
-    now += 5 * 60000;
+    now += 20 * 60000;
     assert.equal((await worker()()).status, "published");
-    now += 15 * 60000;
+    now += 30 * 60000;
     assert.equal((await worker()()).status, "limited");
     state = await publicationRepository(store).state();
     assert.equal(state.entries.filter(entry => entry.status === "published").length, 2);
@@ -206,7 +206,7 @@ test("handles 429, 401, and 403; an uncertain publication never re-enters the qu
         send: async () => { attempts++; throw Error("unknown receipt"); },
     };
     assert.equal((await createTestPublisher(options)()).status, "uncertain");
-    now += 30 * 60000;
+    now += 32 * 60000;
     assert.equal((await createTestPublisher(options)()).status, "no_news");
     assert.equal(attempts, 1);
 });

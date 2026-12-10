@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { update } from "../news/store.js";
+import { rankArticles } from "./ranking.js";
 
 const stateKey = "telegram:v1:queue";
 const receiptKey = hash => `telegram:v1:receipt:${hash}`;
@@ -7,11 +8,44 @@ const titleKey = hash => `telegram:v1:title:${hash}`;
 const week = 7 * 86400000;
 const receipt = ({ article: _article, ...fields }) => fields;
 const initial = () => ({ cursor: 0, entries: [], dailyCount: 0 });
+const dayMs = 86400000;
+const archiveKey = day => "telegram:v2:archive:" + (day % 9);
+export const eventIdentity = article => ({
+    hash: article.hash, storyHash: article.storyHash, title: article.title,
+    normalizedTitle: article.normalizedTitle, canonicalUrl: article.canonicalUrl,
+    publishedAt: article.publishedAt, tags: article.tags, source: article.source,
+});
+const archiveArticle = article => ({
+    ...eventIdentity(article), id: article.id || article.hash, originalUrl: article.originalUrl || article.canonicalUrl,
+    excerpt: String(article.excerpt || article.description || "").slice(0, 560),
+    official: article.official, language: article.language, providerId: article.providerId || "",
+    provider: article.provider || "", relevanceScore: article.relevanceScore || 0, category: article.category || "",
+});
 
 export function publicationRepository(store) {
     return {
         async state() {
             return (await store.read(stateKey)).value || initial();
+        },
+        async archive(now) {
+            const day = Math.floor(now / dayMs);
+            const records = await Promise.all(Array.from({ length: 8 }, (_, i) => store.read(archiveKey(day - i))));
+            return records.flatMap(({ value }, i) => value?.day === day - i ? value.items : []);
+        },
+        async saveArchive(items, now, config) {
+            const day = Math.floor(now / dayMs);
+            const ranked = rankArticles(items, { ...config, maxAge: week, allowCredits: true }, now);
+            if (!ranked.length) return;
+            const written = await update(store, archiveKey(day), old => {
+                const map = new Map((old?.day === day ? old.items : []).map(item => [item.hash, item]));
+                for (const item of ranked) {
+                    if (Date.parse(item.publishedAt) >= (day - 7) * dayMs) map.set(item.hash, archiveArticle(item));
+                }
+                // Ring buckets bound storage; keep a wide and recent set of source articles.
+                const items = [...map.values()].sort((a,b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)).slice(0, 180);
+                return { day, items };
+            });
+            if (!written) throw Error("archive_write_conflict");
         },
         change(owner, now, mutate) {
             return update(store, stateKey, value => value?.owner === owner && value.leaseUntil > now ? mutate(value) : null);
@@ -23,7 +57,13 @@ export function publicationRepository(store) {
                 if (value.leaseUntil > now || value.lastRunAt + 60000 > now) return null;
                 const entries = value.entries.filter(item => item.updatedAt + week > now).map(item => item.status === "reserved"
                     ? { ...item, status: "uncertain", error: "expired_reservation", updatedAt: now } : item);
-                return { ...value, entries, owner, leaseUntil: now + 90000, lastRunAt: now, day,
+                const oldEditions = value.editionHistory || [];
+                const abandoned = value.entries.some(item => item.status === "reserved") || oldEditions.some(item => item.status === "reserved");
+                const editionHistory = oldEditions.filter(e => e.at + 9 * dayMs > now)
+                    .map(e => e.status === "reserved" ? { ...e, status: "uncertain", sentAt: now } : e);
+                return { ...value, entries, editionHistory, owner, leaseUntil: now + 90000,
+                    previousRunAt: value.lastRunAt ?? now, lastRunAt: now, day,
+                    recoveryHoldAt: abandoned ? Math.max(value.recoveryHoldAt || 0, value.leaseUntil || 0, (value.lastAttemptAt || now) + 90000) : value.recoveryHoldAt || 0,
                     dailyCount: day === value.day ? value.dailyCount : 0 };
             });
         },

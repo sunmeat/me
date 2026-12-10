@@ -72,7 +72,7 @@ export function rankArticles(articles, config, now, rejected = {}) {
         if (!articleQuality(article)) return reject("quality");
         if (noise.test(title)) return reject("editorial_noise");
         if (!looksEnglish(`${title} ${excerpt}`)) return reject("language_heuristic");
-        const official = officialHosts.test(new URL(url).hostname);
+        const official = article.official === true || ["official-rss", "github"].includes(article.providerId) || officialHosts.test(new URL(url).hostname);
         const normalized = normalizedTitle(title);
         return [{
             ...article, title, excerpt, canonicalUrl: url, official, normalizedTitle: normalized,

@@ -91,3 +91,15 @@ export async function sendPublication(article, message, config, {
     }
     return send("sendMessage", { ...base, text, link_preview_options: { is_disabled: true } });
 }
+
+// Text-only editions deliberately have no keyboard, image, or link preview.
+export async function sendEdition(message, config, { fetcher = fetch, log = () => {} } = {}) {
+    const { text, parse_mode } = message;
+    const outcome = await request(config, fetcher, "sendMessage", {
+        chat_id: config.chatId, text, parse_mode, allow_paid_broadcast: false, link_preview_options: { is_disabled: true },
+    }, null, log);
+    if (outcome.status !== "ok") return outcome;
+    const messageId = outcome.result?.message_id;
+    return Number.isInteger(messageId) && messageId > 0 ? { status: "published", messageId } :
+        { status: "uncertain", error: "telegram_missing_message_id" };
+}
