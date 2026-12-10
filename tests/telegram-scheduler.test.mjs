@@ -138,17 +138,17 @@ test("a delayed ordinary message postpones the digest without losing the edition
     assert.equal(sends,1);
     assert.equal((await publicationRepository(store).state()).pendingEdition,null);
 });
-test("too few source articles skips the edition and frees the next ordinary slot", async()=>{
+test("too few source articles falls back to ordinary news in the same slot", async()=>{
     let at=ms("2026-12-13T10:00Z");
     const store=storeOf();
     await seed(store,at,1);
     const worker=()=>fixture(store,()=>at,{sendText:async()=>assert.fail("undersized weekly review")})();
-    assert.equal((await worker()).reason,"insufficient_edition_material");
-    assert.equal((await publicationRepository(store).state()).editionHistory[0].status,"skipped");
-    at+=30*60000;
     const result=await worker();
     assert.equal(result.status,"published");
     assert.equal(result.format,"breaking");
+    assert.equal((await publicationRepository(store).state()).editionHistory[0].status,"skipped");
+    at+=30*60000;
+    assert.equal((await worker()).status,"no_news");
 });
 test("digest history is separate from ordinary and weekly history", async()=>{
     let at=ms("2026-12-09T13:00Z");
@@ -163,6 +163,33 @@ test("digest history is separate from ordinary and weekly history", async()=>{
     at+=6*3600000;
     // Republishing the same URLs/headlines with new timestamps is still a duplicate.
     await update(store,newsCacheKey(getTopic("OpenAI","en-US")),()=>({items:items.map(a=>({...a,publishedAt:new Date(at-60000).toISOString()}))}));
-    assert.equal((await worker()).reason,"insufficient_edition_material");
+    assert.equal((await worker()).format,"breaking");
     assert.equal((await publicationRepository(store).state()).editionHistory.at(-1).status,"skipped");
+});
+
+test("evening digest extends its window to 24 hours and accepts trusted media", async()=>{
+    const at=ms("2026-12-10T19:00Z"),store=storeOf();
+    const titles=["OpenAI publishes robotics navigation research","Anthropic launches Claude developer platform","Google introduces Gemini video generation"];
+    const items=titles.map((title,i)=>({...article(i,at),title,publishedAt:new Date(at-10*3600000).toISOString()}));
+    items[2]={...items[2],official:false,providerId:"rss",source:"TechCrunch",originalUrl:"https://techcrunch.com/ai/test"};
+    await update(store,newsCacheKey(getTopic("OpenAI","en-US")),()=>({items}));
+    const result=await fixture(store,()=>at,{send:async()=>assert.fail("digest should be viable")})();
+    assert.equal(result.status,"published");
+    assert.equal(result.format,"digest");
+    assert.equal(result.articles,3);
+});
+test("failed refreshes cannot block ordinary slots or cause duplicate sends",async()=>{
+    let at=ms("2026-12-10T19:00Z"),sends=0;
+    const store=storeOf();
+    await seed(store,at,1);
+    const worker=()=>fixture(store,()=>at,{aggregator:async()=>{throw Error("source timeout")},sendText:async()=>assert.fail("undersized digest"),send:async()=>({status:"published",messageId:++sends})})();
+    const first=await worker();
+    assert.equal(first.status,"published");
+    assert.equal(first.format,"breaking");
+    assert.equal((await publicationRepository(store).state()).pendingEdition,null);
+    assert.equal((await publicationRepository(store).state()).editionHistory[0].status,"skipped");
+    at+=30*60000;
+    await update(store,newsCacheKey(getTopic("OpenAI","en-US")),()=>({items:[{...article(1,at),title:"Anthropic launches Claude developer platform"}]}));
+    assert.equal((await worker()).format,"breaking");
+    assert.equal(sends,2);
 });

@@ -63,7 +63,7 @@ export function createPublisher({
                 return finish("busy");
             }
             owner = config.dryRun ? null : state.owner;
-            const edition = publicationSchedule(started, config.dryRun ? { ...state, previousRunAt: started } : state);
+            let edition = publicationSchedule(started, config.dryRun ? { ...state, previousRunAt: started } : state);
             log("schedule", { format: edition.format, kind: edition.kind, slot: edition.slot,
                 kyiv: kyivClock(started), previousSuccessAt: state.lastSuccessAt || state.entries.filter(e => e.sentAt).reduce((m,e) => Math.max(m,e.sentAt), 0) || null });
             if (!config.dryRun) {
@@ -91,6 +91,7 @@ export function createPublisher({
                 }
             }
 
+            let fallback = null;
             if (edition.format !== "breaking") {
                 stage = "edition_selection";
                 const context = { edition, state, repository, store, aggregator, config, now, log };
@@ -99,64 +100,65 @@ export function createPublisher({
                 if (config.dryRun) return finish("dry_run", { format: edition.format, kind: edition.kind,
                     candidates: prepared ? prepared.articles.map(a => ({ title: a.title, source: a.source })) : [],
                     text: prepared?.message.text || null, configured: true });
-                if (!await repository.change(owner, now(), latest => ({
-                    ...latest, cursor: (latest.cursor + Math.max(1, result.advance)) % rotatingTopics.length,
-                }))) return finish("storage_unavailable", { stage });
                 if (!prepared) {
-                    // Never pad a digest with weak stories. A completed editorial skip
-                    // frees later ordinary slots; an upstream error remains retryable.
-                    if (!result.failures && !await repository.change(owner, now(), latest => ({
+                    // Finish this edition even on source errors. Reuse collected material
+                    // for one ordinary post in this slot, without another provider sweep.
+                    if (!await repository.change(owner, now(), latest => ({
                         ...latest, pendingEdition: null,
                         editionHistory: [...latest.editionHistory, { id: edition.id, at: edition.at,
                             kind: edition.kind, format: edition.format, status: "skipped", events: [] }],
                     }))) return finish("storage_unavailable", { stage: "edition_skip" });
-                    return finish(result.failures ? "news_unavailable" : "no_news", {
-                        format: edition.format, queued: 0, reason: "insufficient_edition_material",
+                    log("edition_fallback", { format: edition.format, reason: "insufficient_edition_material", refreshFailures: result.failures });
+                    fallback = result;
+                    edition = { ...edition, format: "breaking", kind: "breaking", id: "breaking:" + edition.slot, at: edition.slot };
+                } else {
+                    if (!await repository.change(owner, now(), latest => ({
+                        ...latest, cursor: (latest.cursor + Math.max(1, result.advance)) % rotatingTopics.length,
+                    }))) return finish("storage_unavailable", { stage });
+                    stage = "edition_access";
+                    access ||= await checkAccess(config, { log });
+                    if (access.status !== "ok") {
+                        if (!await repository.change(owner, now(), latest => ({ ...latest, blocked: Boolean(access.blocked),
+                            retryAt: access.retryMs ? now() + access.retryMs : 0 }))) return finish("storage_unavailable", { stage });
+                        return finish(access.retryMs ? "pending" : "telegram_unavailable", { reason: access.error, retryMs: access.retryMs });
+                    }
+                    stage = "edition_reserve";
+                    const at = now();
+                    if (utcSlot(at) !== edition.slot || edition.slot + 1800000 - at < 30000)
+                        return finish("queued", { reason: "slot_boundary", format: edition.format });
+                    const record = { id: edition.id, format: edition.format, kind: edition.kind, at: edition.at,
+                        status: "reserved", events: prepared.articles.map(eventIdentity), reservedAt: at };
+                    const locked = await repository.change(owner, at, latest => {
+                        if (publicationGate(latest, at, config) || latest.leaseUntil - at < 30000 ||
+                            latest.editionHistory.some(e => e.id === record.id)) return null;
+                        return { ...latest, lastAttemptAt: at, dailyCount: latest.dailyCount + 1,
+                            editionHistory: [...latest.editionHistory, record] };
                     });
+                    if (!locked) return finish("storage_unavailable", { stage });
+                    const before = await repository.state();
+                    if (before.owner !== owner || before.leaseUntil - now() < 30000)
+                        return finish("storage_unavailable", { stage: "edition_verify_lease" });
+                    stage = "edition_send";
+                    attempted = true;
+                    const delivery = await sendText(prepared.message, config, { log });
+                    messageId = delivery.status === "published" ? delivery.messageId : undefined;
+                    const accepted = ["published", "uncertain"].includes(delivery.status);
+                    const ended = now();
+                    stage = "edition_receipt";
+                    const saved = await repository.change(owner, ended, latest => ({
+                        ...latest, lastAttemptAt: ended, lastSuccessAt: messageId ? ended : latest.lastSuccessAt || 0,
+                        lastSlot: accepted ? edition.slot : latest.lastSlot ?? null,
+                        dailyCount: accepted ? latest.dailyCount : latest.dailyCount - 1,
+                        pendingEdition: accepted ? null : latest.pendingEdition,
+                        editionHistory: latest.editionHistory.flatMap(e => e.id !== record.id ? [e] : accepted ?
+                            [{ ...e, status: delivery.status, sentAt: ended, messageId: messageId || null }] : []),
+                        retryAt: delivery.retryMs ? ended + delivery.retryMs : 0, blocked: Boolean(delivery.blocked),
+                    }));
+                    log("delivery", { format: edition.format, status: delivery.status, message_id: messageId, reason: delivery.error });
+                    if (!saved) return finish("uncertain", { stage, message_id: messageId });
+                    return finish(delivery.status, { format: edition.format, kind: edition.kind, articles: prepared.articles.length,
+                        message_id: messageId, reason: delivery.error, retryMs: delivery.retryMs });
                 }
-                stage = "edition_access";
-                access ||= await checkAccess(config, { log });
-                if (access.status !== "ok") {
-                    if (!await repository.change(owner, now(), latest => ({ ...latest, blocked: Boolean(access.blocked),
-                        retryAt: access.retryMs ? now() + access.retryMs : 0 }))) return finish("storage_unavailable", { stage });
-                    return finish(access.retryMs ? "pending" : "telegram_unavailable", { reason: access.error, retryMs: access.retryMs });
-                }
-                stage = "edition_reserve";
-                const at = now();
-                if (utcSlot(at) !== edition.slot || edition.slot + 1800000 - at < 30000)
-                    return finish("queued", { reason: "slot_boundary", format: edition.format });
-                const record = { id: edition.id, format: edition.format, kind: edition.kind, at: edition.at,
-                    status: "reserved", events: prepared.articles.map(eventIdentity), reservedAt: at };
-                const locked = await repository.change(owner, at, latest => {
-                    if (publicationGate(latest, at, config) || latest.leaseUntil - at < 30000 ||
-                        latest.editionHistory.some(e => e.id === record.id)) return null;
-                    return { ...latest, lastAttemptAt: at, dailyCount: latest.dailyCount + 1,
-                        editionHistory: [...latest.editionHistory, record] };
-                });
-                if (!locked) return finish("storage_unavailable", { stage });
-                const before = await repository.state();
-                if (before.owner !== owner || before.leaseUntil - now() < 30000)
-                    return finish("storage_unavailable", { stage: "edition_verify_lease" });
-                stage = "edition_send";
-                attempted = true;
-                const delivery = await sendText(prepared.message, config, { log });
-                messageId = delivery.status === "published" ? delivery.messageId : undefined;
-                const accepted = ["published", "uncertain"].includes(delivery.status);
-                const ended = now();
-                stage = "edition_receipt";
-                const saved = await repository.change(owner, ended, latest => ({
-                    ...latest, lastAttemptAt: ended, lastSuccessAt: messageId ? ended : latest.lastSuccessAt || 0,
-                    lastSlot: accepted ? edition.slot : latest.lastSlot ?? null,
-                    dailyCount: accepted ? latest.dailyCount : latest.dailyCount - 1,
-                    pendingEdition: accepted ? null : latest.pendingEdition,
-                    editionHistory: latest.editionHistory.flatMap(e => e.id !== record.id ? [e] : accepted ?
-                        [{ ...e, status: delivery.status, sentAt: ended, messageId: messageId || null }] : []),
-                    retryAt: delivery.retryMs ? ended + delivery.retryMs : 0, blocked: Boolean(delivery.blocked),
-                }));
-                log("delivery", { format: edition.format, status: delivery.status, message_id: messageId, reason: delivery.error });
-                if (!saved) return finish("uncertain", { stage, message_id: messageId });
-                return finish(delivery.status, { format: edition.format, kind: edition.kind, articles: prepared.articles.length,
-                    message_id: messageId, reason: delivery.error, retryMs: delivery.retryMs });
             }
 
             stage = "selection";
@@ -176,7 +178,7 @@ export function createPublisher({
                 .sort((a, b) => (b.sentAt || b.updatedAt) - (a.sentAt || a.updatedAt))[0];
             const lastTopic = last?.topic;
             const different = item => Boolean(lastTopic && publicationTopic(item.article || item) !== lastTopic);
-            let advance = 0;
+            let advance = fallback?.advance || 0;
             let selected = [];
             let archiveItems = [];
 
@@ -206,15 +208,15 @@ export function createPublisher({
                 return accepted;
             }
 
-            selected = await candidates(await cachedArticles(store, state.cursor), "cache");
-            if (!selected.length && !pending.length) {
+            selected = await candidates(fallback ? fallback.items : await cachedArticles(store, state.cursor), fallback ? "cache_fallback" : "cache");
+            if (!fallback && !selected.length && !pending.length) {
                 selected = await candidates(await readTopicCache(store), "cache_fallback");
             }
             const due = !(state.lastAttemptAt + config.minInterval > started);
             const hasEligible = () => [...pending, ...selected].some(item => item.nextAttemptAt <= now());
             const hasAlternative = () => [...pending, ...selected].some(item => different(item) && item.nextAttemptAt <= now());
-            let refreshFailures = 0;
-            if (!config.dryRun && due) {
+            let refreshFailures = fallback?.failures || 0;
+            if (!fallback && !config.dryRun && due) {
                 const deadline = now() + 17000;
                 for (let requests = 0; requests < 3 && now() < deadline; requests++) {
                     if (hasEligible() && (!lastTopic || hasAlternative())) break;
