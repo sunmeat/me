@@ -3,6 +3,11 @@ const hour = 60 * minute;
 const bounded = (value, min, max, fallback) => /^\d+$/.test(value || "") && Number.isSafeInteger(Number(value))
     ? Math.min(max, Math.max(min, Number(value))) : fallback;
 
+export function channelUsername(value) {
+    const username = typeof value === "string" ? value.replace(/^@/, "") : "";
+    return /^[a-zA-Z][a-zA-Z0-9_]{3,31}$/.test(username) ? username : "";
+}
+
 export function telegramConfig(env = process.env) {
     const token = env.TELEGRAM_BOT_TOKEN || "";
     const chatId = env.TELEGRAM_CHAT_ID || "";

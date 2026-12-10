@@ -53,7 +53,7 @@ test("safe defaults, Kyiv publication day, English and relevance screening, and 
 test("formats escaped HTML, 900-character Unicode-safe captions, inline buttons and relevant hashtags", () => {
     const article = { ...item(), title: "OpenAI releases a new frontier model <&> for robotics", official: true,
         excerpt: ("The update adds new tools for teams & partners 🚀. ").repeat(90) + "\n\nThe second paragraph is longer." };
-    const output = formatPublication(article, start);
+    const output = formatPublication(article, start, "@fakechannel");
     assert.ok(output.text.length <= 900);
     assert.match(output.text, /&lt;&amp;&gt;/);
     assert.match(output.text, /&amp;/);
@@ -63,9 +63,9 @@ test("formats escaped HTML, 900-character Unicode-safe captions, inline buttons 
     assert.deepEqual(output.reply_markup.inline_keyboard.map(([button]) => button.url),
         [article.originalUrl, "https://t.me/+ootir0BYiSs4ZGJi"]);
     assert.equal(output.reply_markup.inline_keyboard[1][0].text, "💬 Join the discussion");
-    assert.ok(hashtags(article, start).includes("#BreakingNews"));
-    assert.ok(hashtags(article, start).includes("#Robotics"));
-    assert.equal(hashtags(article, start + 6 * 3600000).includes("#BreakingNews"), false);
+    assert.ok(hashtags(article, start, "@fakechannel").includes("#BreakingNews@fakechannel"));
+    assert.ok(hashtags(article, start, "@fakechannel").includes("#Robotics@fakechannel"));
+    assert.equal(hashtags(article, start + 6 * 3600000, "@fakechannel").includes("#BreakingNews@fakechannel"), false);
 });
 
 test("deduplicates canonical links, normalized headlines and same-event headlines", () => {
@@ -365,4 +365,41 @@ test("Telegram excludes unverified blogs and gives significant events priority o
     const major = item(3, { title: "OpenAI launches a new frontier model" });
     const routine = item(2, { title: "OpenAI adds a reporting feature" });
     assert.equal(rankArticles([routine, major], config(), start)[0].id, major.id);
+});
+
+test("channel-specific hashtags are scoped to a valid public username and never global", () => {
+    const article = item();
+    const tags = hashtags(article, start, "@sanyaGPT");
+    assert.ok(tags.includes("#OpenAI@sanyaGPT"));
+    assert.ok(tags.every(tag => tag.endsWith("@sanyaGPT")));
+    assert.deepEqual(hashtags(article, start, "-1001234567890"), []);
+    assert.deepEqual(hashtags(article, start, "bad username"), []);
+    assert.doesNotMatch(formatPublication(article, start).text, /#OpenAI|#AI/);
+    assert.match(formatPublication(article, start, "sanyaGPT").text, /#OpenAI@sanyaGPT/);
+});
+test("numeric channel ID resolves its public username through getChat", async () => {
+    const calls = [];
+    const access = await checkTelegramAccess(config({ chatId: "-1001234567890" }), { fetcher: async (url, { body }) => {
+        const method = url.split("/").at(-1);
+        calls.push([method, JSON.parse(body)]);
+        return Response.json({ ok: true, result: method === "getMe" ? { id: 123, is_bot: true } :
+            method === "getChatMember" ? { status: "administrator", can_post_messages: true } :
+            { type: "channel", username: "sanyaGPT" } });
+    } });
+    assert.deepEqual(access, { status: "ok", username: "sanyaGPT" });
+    assert.deepEqual(calls.at(-1), ["getChat", { chat_id: "-1001234567890" }]);
+});
+test("live publisher uses resolved channel username in captions", async () => {
+    const store = withStore();
+    await seed(store, [item()]);
+    const result = await createPublisher({
+        config: config({ chatId: "-1001234567890" }), store, now: () => start, logger() {},
+        checkAccess: async () => ({ status: "ok", username: "sanyaGPT" }),
+        aggregator: async () => ({ items: [] }),
+        send: async (_, message) => {
+            assert.match(message.text, /#OpenAI@sanyaGPT/);
+            return { status: "published", messageId: 99 };
+        },
+    })();
+    assert.equal(result.status, "published");
 });

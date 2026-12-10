@@ -1,3 +1,4 @@
+import { channelUsername } from "./config.js";
 import { resolveNewsImages } from "../../src/shared/news-images.js";
 import { downloadApprovedImage } from "../news/images/image-validator.js";
 
@@ -59,7 +60,14 @@ export async function checkTelegramAccess(config, { fetcher = fetch, log = () =>
     if (member.status !== "ok") return member;
     if (member.result?.status === "creator" ||
         (member.result?.status === "administrator" && member.result.can_post_messages === true)) {
-        return { status: "ok" };
+        let username = channelUsername(config.chatId);
+        if (!username) {
+            // Numeric chat IDs need a username lookup. Failure must not block a news post.
+            const chat = await request(config, fetcher, "getChat", { chat_id: config.chatId }, null, log);
+            if (chat.status === "ok" && chat.result?.type === "channel") username = channelUsername(chat.result.username);
+            if (!username) log("channel_hashtags_omitted", { reason: "public_username_unavailable" });
+        }
+        return { status: "ok", username };
     }
     return { status: "failed", error: "telegram_missing_post_permission", blocked: true };
 }

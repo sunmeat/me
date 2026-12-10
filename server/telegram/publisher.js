@@ -163,7 +163,7 @@ export function createPublisher({
                 const reason = !articleQuality(item.article) ? "quality" :
                     Date.parse(item.publishedAt) + config.maxAge <= started ? "freshness" :
                     previous.some(entry => equivalent(item, entry)) ? "duplicate" :
-                    !formatPublication(item.article, started) ? "invalid_caption" : null;
+                    !formatPublication(item.article, started, config.chatId) ? "invalid_caption" : null;
                 if (reason) rejectedPending[reason] = (rejectedPending[reason] || 0) + 1;
                 return !reason;
             }).map(item => {
@@ -193,7 +193,7 @@ export function createPublisher({
                 for (const article of ranked) {
                     if ([...previous, ...pending, ...selected, ...accepted].some(entry => equivalent(article, entry))) {
                         duplicates++;
-                    } else if (!formatPublication(article, now())) {
+                    } else if (!formatPublication(article, now(), config.chatId)) {
                         rejected.invalid_caption = (rejected.invalid_caption || 0) + 1;
                     } else if (accepted.length >= config.limitPerRun) {
                         deferred++;
@@ -242,7 +242,7 @@ export function createPublisher({
 
             if (config.dryRun) {
                 const preview = [...pending, ...selected].slice(0, config.limitPerRun).flatMap(item => {
-                    const message = formatPublication(item.article, started);
+                    const message = formatPublication(item.article, started, config.chatId);
                     if (!message) return [];
                     const options = resolveNewsImages(item.article, { format: "png" });
                     return [{
@@ -304,7 +304,7 @@ export function createPublisher({
             }
 
             stage = "reserve";
-            const message = formatPublication(candidate.article, now());
+            const message = formatPublication(candidate.article, now(), access.username || config.chatId);
             const reserved = { ...candidate, attempts: candidate.attempts + 1, status: "reserved", updatedAt: now() };
             if (utcSlot(now()) !== edition.slot || edition.slot + 1800000 - now() < 30000)
                 return finish("queued", { reason: "slot_boundary", queued });

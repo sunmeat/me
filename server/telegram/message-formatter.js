@@ -1,4 +1,5 @@
 import { publicUrl } from "../news/articles.js";
+import { channelUsername } from "./config.js";
 import { cleanNewsText, editorialIssue } from "../news/quality.js";
 
 const tagNames = {
@@ -35,7 +36,9 @@ function clip(value, limit) {
     return text ? `${text}…` : "…";
 }
 
-export function hashtags(article, now) {
+export function hashtags(article, now, username) {
+    const channel = channelUsername(username);
+    if (!channel) return []; // Never fall back to globally searchable hashtags.
     const text = `${article.title} ${article.excerpt}`;
     const tags = new Set(article.tags.map(tag => tagNames[tag]).filter(Boolean));
     if (article.category === "Generative AI") tags.add("GenerativeAI");
@@ -45,18 +48,18 @@ export function hashtags(article, now) {
         /\b(?:frontier|flagship|new model|new generation|next generation)\b/i.test(text)) tags.add("BreakingNews");
     tags.add("AI");
     if (tags.size < 2) tags.add("AINews");
-    return [...tags].slice(0, 5).map(tag => `#${tag}`);
+    return [...tags].slice(0, 5).map(tag => `#${tag}@${channel}`);
 }
 
-export function formatPublication(article, now) {
+export function formatPublication(article, now, username) {
     const url = publicUrl(article.originalUrl);
     const date = new Date(article.publishedAt);
     if (editorialIssue(article) || !url || !Number.isFinite(date.getTime())) return null;
     const title = clip(article.title, 180);
     const source = clip(article.source || new URL(url).hostname, 75);
     const dateLine = `📅 ${shortDate.format(date)}`;
-    const tagLine = hashtags(article, now).join(" ");
-    const footer = `📰 Source: ${escape(source)}\n${dateLine}\n\n${tagLine}`;
+    const tagLine = hashtags(article, now, username).join(" ");
+    const footer = `📰 Source: ${escape(source)}\n${dateLine}` + (tagLine ? `\n\n${tagLine}` : "");
     const heading = `<b>${escape(title)}</b>`;
     let budget = Math.max(0, 897 - heading.length - footer.length);
     const paragraphs = [];
