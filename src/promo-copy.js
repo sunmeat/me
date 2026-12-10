@@ -1,6 +1,9 @@
 // Authored copy for every supported portfolio edition. HV and Quenya are experimental adaptations.
 export const promoCopy = {
   "uk": {
+    "zeroWipeTitle": "ZeroWipe — контроль над вашими даними.",
+    "zeroWipeDescription": "Безкоштовна портативна утиліта для Windows 10/11. Шість режимів очищення та перевірки накопичувачів HDD і SSD. Без встановлення й телеметрії.",
+    "zeroWipeCta": "Детальніше",
     "telegram": "Приєднатися в Telegram",
     "microsoft": "Відкрити в Microsoft Store",
     "nuget": "Перейти на NuGet",
@@ -40,6 +43,9 @@ export const promoCopy = {
     "musicOff": "Вимкнути музику"
   },
   "en": {
+    "zeroWipeTitle": "ZeroWipe — take control of your data.",
+    "zeroWipeDescription": "A free, portable utility for Windows 10/11. Six modes for wiping and verifying HDDs and SSDs. No installation or telemetry.",
+    "zeroWipeCta": "Learn more",
     "telegram": "Join AI News on Telegram",
     "microsoft": "Get it on Microsoft Store",
     "nuget": "Explore on NuGet",
@@ -79,6 +85,9 @@ export const promoCopy = {
     "musicOff": "Mute music"
   },
   "fr": {
+    "zeroWipeTitle": "ZeroWipe — gardez le contrôle de vos données.",
+    "zeroWipeDescription": "Utilitaire portable et gratuit pour Windows 10/11. Six modes d’effacement et de vérification des HDD et SSD. Sans installation ni télémétrie.",
+    "zeroWipeCta": "En savoir plus",
     "telegram": "Rejoindre sur Telegram",
     "microsoft": "Voir sur Microsoft Store",
     "nuget": "Découvrir sur NuGet",
@@ -118,6 +127,9 @@ export const promoCopy = {
     "musicOff": "Couper la musique"
   },
   "pt-BR": {
+    "zeroWipeTitle": "ZeroWipe — controle seus dados.",
+    "zeroWipeDescription": "Utilitário portátil e gratuito para Windows 10/11. Seis modos de limpeza e verificação de HDDs e SSDs. Sem instalação ou telemetria.",
+    "zeroWipeCta": "Saiba mais",
     "telegram": "Entrar no Telegram",
     "microsoft": "Ver na Microsoft Store",
     "nuget": "Explorar no NuGet",
@@ -157,6 +169,9 @@ export const promoCopy = {
     "musicOff": "Silenciar música"
   },
   "es": {
+    "zeroWipeTitle": "ZeroWipe — toma el control de tus datos.",
+    "zeroWipeDescription": "Utilidad portátil y gratuita para Windows 10/11. Seis modos de borrado y verificación de HDD y SSD. Sin instalación ni telemetría.",
+    "zeroWipeCta": "Más información",
     "telegram": "Unirse en Telegram",
     "microsoft": "Ver en Microsoft Store",
     "nuget": "Explorar en NuGet",
@@ -196,6 +211,9 @@ export const promoCopy = {
     "musicOff": "Silenciar música"
   },
   "zh": {
+    "zeroWipeTitle": "ZeroWipe — 掌控您的数据。",
+    "zeroWipeDescription": "适用于 Windows 10/11 的免费便携式工具。提供六种 HDD 和 SSD 擦除及验证模式。无需安装，不收集遥测数据。",
+    "zeroWipeCta": "了解更多",
     "telegram": "加入 Telegram 频道",
     "microsoft": "在 Microsoft Store 中查看",
     "nuget": "在 NuGet 上探索",
@@ -235,6 +253,9 @@ export const promoCopy = {
     "musicOff": "关闭音乐"
   },
   "ko-KP": {
+    "zeroWipeTitle": "ZeroWipe — 자료를 직접 관리하세요.",
+    "zeroWipeDescription": "Windows 10/11용 무료 휴대형 도구. HDD와 SSD의 자료 삭제 및 검증을 위한 여섯 가지 방식. 설치와 원격측정 자료수집이 필요 없습니다.",
+    "zeroWipeCta": "자세히 보기",
     "telegram": "텔레그램 채널 가입",
     "microsoft": "Microsoft Store에서 보기",
     "nuget": "NuGet에서 보기",
@@ -274,6 +295,9 @@ export const promoCopy = {
     "musicOff": "음악 끄기"
   },
   "ar": {
+    "zeroWipeTitle": "ZeroWipe — تحكّم في بياناتك.",
+    "zeroWipeDescription": "أداة مجانية محمولة لنظام Windows 10/11. ستة أوضاع لمحو بيانات أقراص HDD وSSD والتحقق منها. دون تثبيت أو جمع بيانات القياس عن بُعد.",
+    "zeroWipeCta": "اعرف المزيد",
     "telegram": "انضم عبر تيليغرام",
     "microsoft": "عرض في Microsoft Store",
     "nuget": "استكشف على NuGet",
@@ -313,6 +337,9 @@ export const promoCopy = {
     "musicOff": "كتم الموسيقى"
   },
   "sa": {
+    "zeroWipeTitle": "ZeroWipe — स्वदत्तांशान् नियन्त्रयतु।",
+    "zeroWipeDescription": "Windows 10/11 कृते निःशुल्कं वहनीयं साधनम्। HDD तथा SSD दत्तांशानां मार्जनाय सत्यापनाय च षट् प्रकाराः। संस्थापनं दूरमापनं च नास्ति।",
+    "zeroWipeCta": "अधिकं जानातु",
     "telegram": "Telegram मध्ये सम्मिलित होऊ",
     "microsoft": "Microsoft Store मध्ये पश्यतु",
     "nuget": "NuGet मध्ये पश्यतु",
@@ -352,6 +379,9 @@ export const promoCopy = {
     "musicOff": "सङ्गीतं विरमयतु"
   },
   "de": {
+    "zeroWipeTitle": "ZeroWipe — behalten Sie die Kontrolle über Ihre Daten.",
+    "zeroWipeDescription": "Kostenloses, portables Tool für Windows 10/11. Sechs Modi zum Löschen und Überprüfen von HDDs und SSDs. Ohne Installation und Telemetrie.",
+    "zeroWipeCta": "Mehr erfahren",
     "telegram": "Auf Telegram beitreten",
     "microsoft": "Im Microsoft Store ansehen",
     "nuget": "Auf NuGet entdecken",
@@ -391,6 +421,9 @@ export const promoCopy = {
     "musicOff": "Musik ausschalten"
   },
   "ja": {
+    "zeroWipeTitle": "ZeroWipe — データを自分で管理。",
+    "zeroWipeDescription": "Windows 10/11 用の無料ポータブルツール。HDD・SSD の消去と検証に対応する6つのモード。インストールもテレメトリーも不要。",
+    "zeroWipeCta": "詳しく見る",
     "telegram": "Telegramで参加",
     "microsoft": "Microsoft Store で見る",
     "nuget": "NuGet で見る",
@@ -430,6 +463,9 @@ export const promoCopy = {
     "musicOff": "音楽をオフ"
   },
   "hv": {
+    "zeroWipeTitle": "ZeroWipe — aōha data, aōha se gīmigon.",
+    "zeroWipeDescription": "Windows 10/11 syt dārys: free, portable. Byre HDD se SSD syt wiping se verification, six modes. Daor installation, daor telemetry.",
+    "zeroWipeCta": "Tolī urnegon",
     "telegram": "AI News · Telegram",
     "microsoft": "Microsoft Store hen urnegon",
     "nuget": "NuGet hen urnegon",
@@ -469,6 +505,9 @@ export const promoCopy = {
     "musicOff": "Līr umbagon"
   },
   "qya": {
+    "zeroWipeTitle": "ZeroWipe — á turë tyëo data.",
+    "zeroWipeDescription": "Mir Windows 10/11: léra, colima. Enquë tier HDD ar SSD poitien ar sancen. Úva installation ar telemetry.",
+    "zeroWipeCta": "Á ista amba",
     "telegram": "AI News · Telegram",
     "microsoft": "Á cenë Microsoft Store-essë",
     "nuget": "Á cenë NuGet-essë",
@@ -524,6 +563,8 @@ export const NUGET_MOBILE_BANNER = NUGET_BANNER;
 export const NUGET_URL = "https://www.nuget.org/packages?q=sunmeat";
 export const TELEGRAM_BANNER = "/Gemini_Generated_Image_7m9tw77m9tw77m9t.jpeg";
 export const TELEGRAM_URL = "https://t.me/sanyaGPT";
-export const PROMO_SLIDE_COUNT = 4;
+export const ZEROWIPE_BANNER = "/zerowipe-banner.svg";
+export const ZEROWIPE_URL = "https://zerowipe.vercel.app/";
+export const PROMO_SLIDE_COUNT = 5;
 export const movePromoSlide = (index, step) => ((index + step) % PROMO_SLIDE_COUNT + PROMO_SLIDE_COUNT) % PROMO_SLIDE_COUNT;
 export const nextPromoSlide = index => movePromoSlide(index, 1);

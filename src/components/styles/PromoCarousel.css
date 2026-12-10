@@ -78,3 +78,22 @@
     .promo-telegram__cta{position:relative;inset:auto;align-self:center;margin-block:12px;width:calc(100% - 2 * var(--promo-cta-inset))}
 }
 @media(max-width:480px){.promo-telegram{min-height:290px}}
+
+/* ZeroWipe: independent advertisement; live localized text over a dark SSD illustration. */
+.promo-zerowipe{position:relative;display:flex;align-items:center;width:100%;min-width:0;min-height:300px;aspect-ratio:1024/500;max-height:420px;overflow:hidden;isolation:isolate;border:1px solid #2d8ad880;border-radius:var(--radius-l,18px);background:#041120;color:#f5faff;text-decoration:none}
+.promo-zerowipe__art{position:absolute;inset:0;z-index:-2;display:block;width:100%;height:100%;object-fit:cover;object-position:right center}
+.promo-zerowipe::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#020b16fa 0%,#020b16e8 29%,#020b1680 54%,transparent 78%);pointer-events:none}
+.promo-zerowipe__copy{box-sizing:border-box;display:grid;gap:12px;align-content:center;width:58%;padding:clamp(18px,3.3vw,44px);line-height:1.4;text-shadow:0 2px 10px #020b16;overflow-wrap:anywhere}
+.promo-zerowipe__copy strong{font-size:clamp(1.25rem,2.7vw,2.15rem);line-height:1.2;letter-spacing:-.025em}
+.promo-zerowipe__description{font-size:clamp(.86rem,1.35vw,1.05rem);color:#d4e9f7}
+.promo-zerowipe__cta{justify-self:start;margin-top:4px;border:1px solid #6bdcffaa;background:linear-gradient(125deg,#07517c,#117baa);color:#fff;text-shadow:none;box-shadow:0 5px 25px #00a9ff30;--promo-cta-hover-shadow:0 6px 28px #00adff85}
+.promo-zerowipe:focus-visible{outline:2px solid #7ddcff;outline-offset:-4px}
+.promo-zerowipe:dir(rtl)::before{background:linear-gradient(270deg,#020b16fa 0%,#020b16e8 29%,#020b1680 54%,transparent 78%)}
+.promo-zerowipe:dir(rtl) .promo-zerowipe__art{transform:scaleX(-1);object-position:left center}
+@media(max-width:760px){
+    .promo-zerowipe{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;min-height:315px;max-height:none;aspect-ratio:auto}
+    .promo-zerowipe__art{position:relative;inset:auto;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;z-index:0}
+    .promo-zerowipe::before,.promo-zerowipe:dir(rtl)::before{display:none}
+    .promo-zerowipe__copy{width:100%;padding:16px var(--promo-cta-inset) 20px;gap:8px}
+    .promo-zerowipe__cta{width:100%}
+}

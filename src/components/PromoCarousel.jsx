@@ -1,6 +1,6 @@
 import {useEffect,useState,useRef} from "react";
 import {useLanguage} from "../i18n.jsx";
-import {copyFor,gamePath,COVER,NUGET_BANNER,NUGET_MOBILE_BANNER,TELEGRAM_BANNER,TELEGRAM_URL,movePromoSlide,nextPromoSlide} from "../promo-copy.js";
+import {copyFor,gamePath,COVER,NUGET_BANNER,NUGET_MOBILE_BANNER,TELEGRAM_BANNER,TELEGRAM_URL,ZEROWIPE_BANNER,ZEROWIPE_URL,movePromoSlide,nextPromoSlide} from "../promo-copy.js";
 import {getDotnetPath} from "../language-routing.js";
 import {dotnetCopy} from "../dotnet-copy.js";
 import StarlinkOffer from "./StarlinkOffer.jsx";
@@ -79,14 +79,24 @@ export default function PromoCarousel(){
             onPointerLeave={e=>{if(gesture.current&&!e.currentTarget.hasPointerCapture(e.pointerId))end(e)}}
             onDragStart={e=>e.preventDefault()} onClickCapture={e=>{if(suppressClick.current&&e.detail!==0){e.preventDefault();e.stopPropagation();suppressClick.current=false;}}}>
             <div className={slideClass(0)} inert={!reduced&&active!==0} aria-hidden={!reduced&&active!==0?true:undefined}>
+                <a className="promo-zerowipe" href={ZEROWIPE_URL} target="_blank" rel="noopener noreferrer">
+                    <img className="promo-zerowipe__art" src={ZEROWIPE_BANNER} alt="" width="1600" height="900" decoding="async" fetchPriority="high"/>
+                    <div className="promo-zerowipe__copy">
+                        <strong>{t.zeroWipeTitle}</strong>
+                        <span className="promo-zerowipe__description">{t.zeroWipeDescription}</span>
+                        <span className="promo-zerowipe__cta promo-cta"><span>{t.zeroWipeCta}</span><span className="promo-cta__arrow" aria-hidden="true">↗</span></span>
+                    </div>
+                </a>
+            </div>
+            <div className={slideClass(1)} inert={!reduced&&active!==1} aria-hidden={!reduced&&active!==1?true:undefined}>
                 <a className="promo-game" href={gamePath(language)}>
                     <img src={COVER} alt="" width="1280" height="640"/>
                     <div className="promo-game__shade"/>
                     <div className="promo-game__copy"><span className="promo-game__eyebrow">{t.newProject} · Android</span><strong>KNOTTY PINE: Fiona in Hell</strong><span>{t.headline}</span><span className="promo-game__cta promo-cta"><span>{t.discover}</span><span className="promo-cta__arrow" aria-hidden="true">→</span></span></div>
                 </a>
             </div>
-            <div className={slideClass(1)} inert={!reduced&&active!==1} aria-hidden={!reduced&&active!==1?true:undefined}><StarlinkOffer/></div>
-            <div className={slideClass(2)} inert={!reduced&&active!==2} aria-hidden={!reduced&&active!==2?true:undefined}>
+            <div className={slideClass(2)} inert={!reduced&&active!==2} aria-hidden={!reduced&&active!==2?true:undefined}><StarlinkOffer/></div>
+            <div className={slideClass(3)} inert={!reduced&&active!==3} aria-hidden={!reduced&&active!==3?true:undefined}>
                 <a className="promo-nuget" href={getDotnetPath(language)} translate="no">
                     <picture className="promo-nuget__picture">
                         <source media="(max-width:760px)" srcSet={NUGET_MOBILE_BANNER}/>
@@ -106,7 +116,7 @@ export default function PromoCarousel(){
                 </a>
             </div>
 
-            <div className={slideClass(3)} inert={!reduced&&active!==3} aria-hidden={!reduced&&active!==3?true:undefined}>
+            <div className={slideClass(4)} inert={!reduced&&active!==4} aria-hidden={!reduced&&active!==4?true:undefined}>
                 <a className="promo-telegram" href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer" aria-label={t.telegram}>
                     <img className="promo-telegram__art" src={TELEGRAM_BANNER} alt="AI News | LLM | AI Coding | Neural Networks | AI Tools — t.me/sanyaGPT" width="1330" height="530" decoding="async"/>
                     <span className="promo-telegram__cta promo-cta">
