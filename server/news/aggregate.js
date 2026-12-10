@@ -11,12 +11,14 @@ const minute = 60000;
 const staleWindow = 7 * 86400000;
 const budget = 8500;
 const target = 12;
+const qualityVersion = 3;
 export const newsCacheKey = topic => `feed:${topic.locale}:${topic.name}`;
 const stale = (entry, now) => entry?.items?.length && entry.savedAt + staleWindow > now ? entry : null;
 const removeLowQuality = entry => {
     if (!entry?.items) return entry;
     const items = entry.items.filter(articleQuality);
-    return { ...entry, items, expiresAt: entry.items.length && !items.length ? 0 : entry.expiresAt };
+    const valid = items.length || (!entry.items.length && entry.qualityVersion === qualityVersion);
+    return { ...entry, items, expiresAt: valid ? entry.expiresAt : 0 };
 };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -127,7 +129,7 @@ export function createAggregator({
                 savedAt: keptStale ? retained.savedAt : now(),
                 stale: Boolean(keptStale),
                 unavailable: !successes && !items.length && !keptStale,
-                quota: Boolean(quota),
+                quota: Boolean(quota), qualityVersion,
             };
             if (!allowCredits && !items.length && !keptStale) return payload;
             const committed = await update(activeStore, key, value => value?.owner === owner ? payload : null).catch(() => null);

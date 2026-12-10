@@ -88,6 +88,9 @@ test("uses qualified cached news immediately and cleans the old cache before cou
     ]);
     assert.deepEqual((await load(topic)).items, first.items);
     assert.equal(scans, 1);
+    await update(local, newsCacheKey(topic), () => ({ items: [], savedAt: now, expiresAt: now + day }));
+    assert.equal((await load(topic)).items.length, 2);
+    assert.equal(scans, 2);
 });
 
 test("related tags share official feed fetches and background requests never use metered providers", async () => {
