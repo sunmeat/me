@@ -1,0 +1,57 @@
+export class ProviderError extends Error {
+    constructor(status, headers, reason) {
+        super("News source request failed");
+        this.status = status;
+        this.headers = headers;
+        this.reason = reason;
+    }
+}
+
+export async function responseText(response, maxBytes = 2_000_000) {
+    const reader = response.body?.getReader();
+    if (!reader) return "";
+    const decoder = new TextDecoder();
+    let bytes = 0;
+    let text = "";
+    try {
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done) return text + decoder.decode();
+            bytes += value.length;
+            if (bytes > maxBytes) throw new Error("News response exceeds the size limit");
+            text += decoder.decode(value, { stream: true });
+        }
+    } finally {
+        await reader.cancel().catch(() => {});
+    }
+}
+
+export async function request(context, url, { query, headers, body, xml = false } = {}) {
+    const endpoint = new URL(url);
+    for (const [key, value] of Object.entries(query || {})) {
+        if (value !== undefined) endpoint.searchParams.set(key, value);
+    }
+    const response = await context.fetch(endpoint, {
+        method: body ? "POST" : "GET",
+        headers: {
+            "User-Agent": "SunmeatPortfolio/2.0 (https://sunmeat.dev)",
+            Accept: xml ? "application/rss+xml, application/atom+xml, application/xml, text/xml" : "application/json",
+            ...(body ? { "Content-Type": "application/json" } : {}),
+            ...headers,
+        },
+        body: body && JSON.stringify(body),
+        redirect: "error",
+        signal: context.signal,
+    });
+    if (!response.ok) {
+        const payload = await responseText(response, 16384).catch(() => "");
+        const reason = /monthly (limit|quota)|month.{0,10}exhausted/i.test(payload) ? "month"
+            : /daily (limit|quota)|day.{0,10}exhausted/i.test(payload) ? "day"
+            : /insufficient.*(?:credits|balance)|payment.required|credits.*exhausted|quotaExceeded/i.test(payload) ? "balance"
+            : undefined;
+        throw new ProviderError(response.status, response.headers, reason);
+    }
+    if (response.headers.get("x-ratelimit-remaining") === "0") context.exhausted = response.headers;
+    const value = await responseText(response);
+    return xml ? value : JSON.parse(value);
+}

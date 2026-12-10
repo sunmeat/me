@@ -1,77 +1,89 @@
-const ALLOWED_LOCALES = {
-    "en-US": { hl: "en-US", gl: "US", ceid: "US:en" },
-    "fr-FR": { hl: "fr-FR", gl: "FR", ceid: "FR:fr" },
-};
+import { DEFAULT_TOPIC, NEWS_LOCALES, TOPICS } from "../src/shared/news-topics.js";
+import { createAggregator } from "../server/news/aggregate.js";
+import { enrich, mayEnrich } from "../server/news/metadata.js";
+import { creditedProviders } from "../server/news/provider-registry.js";
+import { firestoreStore } from "../server/news/store.js";
+import { getTopic } from "../server/news/topics.js";
 
-function decodeXml(value = "") {
-    return value
-        .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-        .replace(/&amp;/g, "&")
-        .replace(/&lt;/g, "<")
-        .replace(/&gt;/g, ">")
-        .replace(/&quot;/g, '"')
-        .replace(/&apos;/g, "'")
-        .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
-        .replace(/&#x([\da-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
-        .trim();
-}
+const store = firestoreStore();
+const getNews = createAggregator({ store });
+const allowed = new Set(TOPICS);
+const ipWindows = new Map();
+const accepted = new Set(["locale", "topic", "refresh", "article"]);
+let loggedRuntime = false;
 
-function getTag(xml, tag) {
-    const match = xml.match(new RegExp(`<(?:[\\w-]+:)?${tag}\\b[^>]*>([\\s\\S]*?)<\\/(?:[\\w-]+:)?${tag}\\s*>`, "i"));
-    return match ? decodeXml(match[1]) : "";
-}
-
-export default async function handler(req, res) {
-    res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
-
-    if (req.method !== "GET") {
-        res.setHeader("Allow", "GET");
-        return res.status(405).json({ status: "error", message: "Method not allowed" });
+function limited(ip, now) {
+    const existing = ipWindows.get(ip);
+    if (existing?.until > now) return ++existing.count > 35;
+    if (ipWindows.size >= 1024) {
+        for (const [key, value] of ipWindows) if (value.until <= now) ipWindows.delete(key);
+        if (ipWindows.size >= 1024) ipWindows.delete(ipWindows.keys().next().value);
     }
+    ipWindows.set(ip, { count: 1, until: now + 60000 });
+    return false;
+}
 
-    const topic = String(req.query.topic || "AI Machine Learning").trim().slice(0, 120);
-    const locale = ALLOWED_LOCALES[String(req.query.locale || "en-US")] || ALLOWED_LOCALES["en-US"];
-    const rssUrl = new URL("https://news.google.com/rss/search");
-    rssUrl.searchParams.set("q", topic);
-    rssUrl.searchParams.set("hl", locale.hl);
-    rssUrl.searchParams.set("gl", locale.gl);
-    rssUrl.searchParams.set("ceid", locale.ceid);
-
-    try {
-        const response = await fetch(rssUrl, {
-            headers: { "User-Agent": "SunmeatPortfolio/1.0 (news feed)" },
-            signal: AbortSignal.timeout(8000),
-        });
-
-        if (!response.ok) {
-            return res.status(502).json({ status: "error", message: "Google News is temporarily unavailable" });
+export function createNewsHandler({ load = getNews, loadMetadata = enrich } = {}) {
+    return async function handler(req, res) {
+        res.setHeader("Cache-Control", "no-store");
+        if (req.method !== "GET") {
+            res.setHeader("Allow", "GET");
+            return res.status(405).json({ status: "error" });
         }
-
-        const xml = await response.text();
-        const items = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)]
-            .map(([, item]) => {
-                const source = getTag(item, "source");
-                const title = getTag(item, "title");
-                const link = getTag(item, "link");
-                const pubDate = getTag(item, "pubDate");
-                const description = getTag(item, "description");
-                const guid = getTag(item, "guid") || link;
-                return {
-                    guid,
-                    link,
-                    title,
-                    pubDate,
-                    description,
-                    content: description,
-                    author: source,
-                };
-            })
-            .filter(item => item.title && item.link)
-            .sort((a, b) => new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime())
-            .slice(0, 15);
-
-        return res.status(200).json({ status: "ok", items });
-    } catch (error) {
-        return res.status(502).json({ status: "error", message: "Unable to load Google News", items: [] });
-    }
+        const { topic = DEFAULT_TOPIC, locale = "en-US", refresh, article } = req.query || {};
+        if (!allowed.has(topic) || typeof locale !== "string" || !Object.hasOwn(NEWS_LOCALES, locale) ||
+            Object.keys(req.query || {}).some(key => !accepted.has(key)) ||
+            (refresh !== undefined && refresh !== "1") ||
+            (article !== undefined && (typeof article !== "string" || !/^[a-f0-9]{32}$/.test(article) || refresh))) {
+            return res.status(400).json({ status: "error" });
+        }
+        const ip = req.headers?.["x-vercel-forwarded-for"] || req.socket?.remoteAddress || "local";
+        if (limited(ip, Date.now())) {
+            res.setHeader("Retry-After", "60");
+            return res.status(429).json({ status: "error" });
+        }
+        const controller = new AbortController();
+        const close = () => { if (!res.writableEnded) controller.abort(); };
+        res.once?.("close", close);
+        try {
+            const spec = getTopic(topic, locale);
+            if (!loggedRuntime && process.env.VERCEL_ENV === "production") {
+                loggedRuntime = true;
+                console.info("news-runtime", JSON.stringify({
+                    configuredProviderCount: creditedProviders.filter(provider => Boolean(process.env[provider.env])).length,
+                    sharedCacheConfigured: Boolean(store),
+                    zeroCost: process.env.NEWS_ZERO_COST_MODE !== "false",
+                }));
+            }
+            if (article) {
+                const cached = await load.lookup(spec, article);
+                const metadata = mayEnrich(cached) && !controller.signal.aborted
+                    ? await loadMetadata(cached, store || undefined) : {};
+                res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=900");
+                return res.status(200).json({ status: "ok", metadata });
+            }
+            const entry = await load(spec, { refresh: refresh === "1", signal: controller.signal });
+            if (controller.signal.aborted) return;
+            if (entry.pending || entry.unavailable) {
+                res.setHeader("Retry-After", entry.pending ? "3" : "60");
+                return res.status(503).json({ status: "unavailable", items: [] });
+            }
+            if (!refresh) {
+                const maxAge = Math.max(0, Math.min(300, Math.floor((entry.expiresAt - Date.now()) / 1000)));
+                res.setHeader("Vercel-CDN-Cache-Control", entry.stale ? "public, s-maxage=15"
+                    : `public, s-maxage=${maxAge}, stale-while-revalidate=30, stale-if-error=86400`);
+            }
+            return res.status(200).json({
+                status: "ok", expiresAt: entry.expiresAt, stale: Boolean(entry.stale), savedAt: entry.savedAt,
+                items: entry.items,
+                enrichId: entry.items[0] && mayEnrich(entry.items[0]) ? entry.items[0].id : null,
+            });
+        } catch {
+            if (!controller.signal.aborted) return res.status(503).json({ status: "unavailable", items: [] });
+        } finally {
+            res.removeListener?.("close", close);
+        }
+    };
 }
+
+export default createNewsHandler();
