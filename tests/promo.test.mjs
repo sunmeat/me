@@ -42,8 +42,8 @@ test("game page and privacy page route separately; Android is the primary destin
     assert.match(page,/getLanguagePath\(language\)/);
     const carousel=readFileSync("src/components/PromoCarousel.jsx","utf8");
     assert.match(carousel,/slideClass\(0\)[\s\S]*?href=\{gamePath\(language\)\}/);
-    assert.match(carousel,/slideClass\(1\)[\s\S]*?href=\{getDotnetPath\(language\)\}/);
-    assert.match(carousel,/slideClass\(2\)[^\n]*<StarlinkOffer\/>/);
+    assert.match(carousel,/slideClass\(2\)[\s\S]*?href=\{getDotnetPath\(language\)\}/);
+    assert.match(carousel,/slideClass\(1\)[^\n]*<StarlinkOffer\/>/);
     assert.match(carousel,/href=\{gamePath\(language\)\}/);
     assert.match(carousel,/prefers-reduced-motion/);
 });
@@ -76,12 +76,12 @@ test("game page has a single set of links, language flags and page-scoped music"
  assert.match(MUSIC_URL,/creepy-tokyogeisha\.mp3$/);
 });
 
-test("second carousel slide keeps desktop artwork and links to the localized package catalog",async()=>{
+test("third carousel slide keeps desktop artwork and links to the localized package catalog",async()=>{
     const {NUGET_BANNER,NUGET_URL,PROMO_SLIDE_COUNT,nextPromoSlide}=await import("../src/promo-copy.js");
     assert.ok(existsSync("public"+NUGET_BANNER));
     assert.equal(NUGET_URL,"https://www.nuget.org/packages?q=sunmeat");
-    assert.equal(PROMO_SLIDE_COUNT,3);
-    assert.deepEqual([0,1,2].map(nextPromoSlide),[1,2,0]);
+    assert.equal(PROMO_SLIDE_COUNT,4);
+    assert.deepEqual([0,1,2,3].map(nextPromoSlide),[1,2,3,0]);
     const jsx=readFileSync("src/components/PromoCarousel.jsx","utf8");
     assert.ok(jsx.indexOf("slideClass(0)")<jsx.indexOf("slideClass(1)")&&jsx.indexOf("slideClass(1)")<jsx.indexOf("slideClass(2)"));
     assert.match(jsx,/href=\{getDotnetPath\(language\)\}/);
@@ -111,7 +111,7 @@ test("autoplay continues under a stationary mouse and mobile NuGet shows artwork
     assert.doesNotMatch(jsx,/setHover|onPointerEnter/);
     assert.match(jsx,/if\(reduced\|\|focus\|\|dragging\)return/);
     assert.match(jsx,/},5000\)/);
-    assert.equal(NUGET_BANNER,"/nuget-desktop.png");
+    assert.equal(NUGET_BANNER,"/Gemini_Generated_Image_7n5e8w7n5e8w7n5e.jpeg");
     assert.equal(NUGET_MOBILE_BANNER,"/nuget-mobile-2027.webp");
     assert.ok(existsSync("public"+NUGET_BANNER));
     assert.ok(existsSync("public"+NUGET_MOBILE_BANNER));
@@ -127,4 +127,20 @@ test("autoplay continues under a stationary mouse and mobile NuGet shows artwork
     assert.match(css,/\.promo-nuget__picture\{position:absolute;inset:0;/);
     assert.match(css,/\.promo-nuget__art\{display:block;width:100%;height:100%;/);
     assert.doesNotMatch(css,/\.promo-nuget__art\{display:none/);
+});
+
+test("fourth slide opens AI News and wraps in both directions",async()=>{
+    const {TELEGRAM_BANNER,TELEGRAM_URL,movePromoSlide}=await import("../src/promo-copy.js");
+    assert.ok(existsSync("public"+TELEGRAM_BANNER));
+    assert.equal(TELEGRAM_URL,"https://t.me/sanyaGPT");
+    assert.equal(movePromoSlide(0,-1),3);
+    assert.equal(movePromoSlide(3,1),0);
+    const jsx=readFileSync("src/components/PromoCarousel.jsx","utf8");
+    assert.match(jsx,/slideClass\(3\)[\s\S]*?href=\{TELEGRAM_URL\}/);
+    assert.match(jsx,/src=\{TELEGRAM_BANNER\}/);
+    assert.match(jsx,/target="_blank" rel="noopener noreferrer"/);
+    assert.match(jsx,/movePromoSlide\(active,step\)/);
+    const css=readFileSync("src/components/styles/PromoCarousel.css","utf8");
+    assert.match(css,/\.promo-telegram__cta\{position:absolute;top:[^}]*right:/);
+    assert.match(css,/\.promo-telegram__art\{[^}]*object-fit:contain/);
 });

@@ -65,3 +65,16 @@
     .promo-cta,.promo-cta__arrow{transition:none}
     .promo-cta:hover,.promo-cta:hover .promo-cta__arrow{transform:none}
 }
+
+/* AI News: uncropped landscape artwork and a CTA in the reserved upper-right area. */
+.promo-telegram{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-width:0;min-height:240px;aspect-ratio:1024/500;max-height:420px;overflow:hidden;isolation:isolate;border:1px solid #75899b66;border-radius:var(--radius-l,18px);background:#10151b;color:#fff;text-decoration:none}
+.promo-telegram__art{display:block;width:100%;height:100%;max-width:none;object-fit:contain}
+.promo-telegram__cta{position:absolute;top:clamp(12px,2vw,24px);right:clamp(12px,2vw,24px);z-index:1;background:linear-gradient(125deg,#14658c,#188bc1);border:1px solid #8fd6ffb3;color:#fff;box-shadow:0 4px 24px #0a649655;--promo-cta-hover-shadow:0 6px 24px #229ed980}
+.promo-telegram__cta svg{flex-shrink:0}
+.promo-telegram:focus-visible{outline:2px solid #7dd3fc;outline-offset:-4px}
+@media(max-width:760px){
+    .promo-telegram{min-height:315px;max-height:none;aspect-ratio:auto;justify-content:center}
+    .promo-telegram__art{height:auto;aspect-ratio:1330/530;object-fit:contain}
+    .promo-telegram__cta{position:relative;inset:auto;align-self:center;margin-block:12px;width:calc(100% - 2 * var(--promo-cta-inset))}
+}
+@media(max-width:480px){.promo-telegram{min-height:290px}}

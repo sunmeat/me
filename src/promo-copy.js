@@ -1,6 +1,7 @@
 // Authored copy for every supported portfolio edition. HV and Quenya are experimental adaptations.
 export const promoCopy = {
   "uk": {
+    "telegram": "Приєднатися в Telegram",
     "microsoft": "Відкрити в Microsoft Store",
     "nuget": "Перейти на NuGet",
     "newProject": "Новий проєкт",
@@ -39,6 +40,7 @@ export const promoCopy = {
     "musicOff": "Вимкнути музику"
   },
   "en": {
+    "telegram": "Join AI News on Telegram",
     "microsoft": "Get it on Microsoft Store",
     "nuget": "Explore on NuGet",
     "newProject": "New project",
@@ -77,6 +79,7 @@ export const promoCopy = {
     "musicOff": "Mute music"
   },
   "fr": {
+    "telegram": "Rejoindre sur Telegram",
     "microsoft": "Voir sur Microsoft Store",
     "nuget": "Découvrir sur NuGet",
     "newProject": "Nouveau projet",
@@ -115,6 +118,7 @@ export const promoCopy = {
     "musicOff": "Couper la musique"
   },
   "pt-BR": {
+    "telegram": "Entrar no Telegram",
     "microsoft": "Ver na Microsoft Store",
     "nuget": "Explorar no NuGet",
     "newProject": "Novo projeto",
@@ -153,6 +157,7 @@ export const promoCopy = {
     "musicOff": "Silenciar música"
   },
   "es": {
+    "telegram": "Unirse en Telegram",
     "microsoft": "Ver en Microsoft Store",
     "nuget": "Explorar en NuGet",
     "newProject": "Nuevo proyecto",
@@ -191,6 +196,7 @@ export const promoCopy = {
     "musicOff": "Silenciar música"
   },
   "zh": {
+    "telegram": "加入 Telegram 频道",
     "microsoft": "在 Microsoft Store 中查看",
     "nuget": "在 NuGet 上探索",
     "newProject": "新项目",
@@ -229,6 +235,7 @@ export const promoCopy = {
     "musicOff": "关闭音乐"
   },
   "ko-KP": {
+    "telegram": "텔레그램 채널 가입",
     "microsoft": "Microsoft Store에서 보기",
     "nuget": "NuGet에서 보기",
     "newProject": "새 프로그람",
@@ -267,6 +274,7 @@ export const promoCopy = {
     "musicOff": "음악 끄기"
   },
   "ar": {
+    "telegram": "انضم عبر تيليغرام",
     "microsoft": "عرض في Microsoft Store",
     "nuget": "استكشف على NuGet",
     "newProject": "مشروع جديد",
@@ -305,6 +313,7 @@ export const promoCopy = {
     "musicOff": "كتم الموسيقى"
   },
   "sa": {
+    "telegram": "Telegram मध्ये सम्मिलित होऊ",
     "microsoft": "Microsoft Store मध्ये पश्यतु",
     "nuget": "NuGet मध्ये पश्यतु",
     "newProject": "नूतनयोजना",
@@ -343,6 +352,7 @@ export const promoCopy = {
     "musicOff": "सङ्गीतं विरमयतु"
   },
   "de": {
+    "telegram": "Auf Telegram beitreten",
     "microsoft": "Im Microsoft Store ansehen",
     "nuget": "Auf NuGet entdecken",
     "newProject": "Neues Projekt",
@@ -381,6 +391,7 @@ export const promoCopy = {
     "musicOff": "Musik ausschalten"
   },
   "ja": {
+    "telegram": "Telegramで参加",
     "microsoft": "Microsoft Store で見る",
     "nuget": "NuGet で見る",
     "newProject": "新プロジェクト",
@@ -419,6 +430,7 @@ export const promoCopy = {
     "musicOff": "音楽をオフ"
   },
   "hv": {
+    "telegram": "AI News · Telegram",
     "microsoft": "Microsoft Store hen urnegon",
     "nuget": "NuGet hen urnegon",
     "newProject": "Arlie dārys",
@@ -457,6 +469,7 @@ export const promoCopy = {
     "musicOff": "Līr umbagon"
   },
   "qya": {
+    "telegram": "AI News · Telegram",
     "microsoft": "Á cenë Microsoft Store-essë",
     "nuget": "Á cenë NuGet-essë",
     "newProject": "Vinya carmë",
@@ -506,8 +519,11 @@ export const COVER = '/photo_2026-11-28_20-10-03.jpg';
 export const ART = '/photo_2026-11-28_20-05-28.jpg';
 export const gamePath = lang => '/knotty-pine' + (lang === 'uk' ? '' : '?lang='+encodeURIComponent(lang));
 
-export const NUGET_BANNER = "/nuget-desktop.png";
+export const NUGET_BANNER = "/Gemini_Generated_Image_7n5e8w7n5e8w7n5e.jpeg";
 export const NUGET_MOBILE_BANNER = "/nuget-mobile-2027.webp";
 export const NUGET_URL = "https://www.nuget.org/packages?q=sunmeat";
-export const PROMO_SLIDE_COUNT = 3;
-export const nextPromoSlide = index => (index + 1) % PROMO_SLIDE_COUNT;
+export const TELEGRAM_BANNER = "/Gemini_Generated_Image_7m9tw77m9tw77m9t.jpeg";
+export const TELEGRAM_URL = "https://t.me/sanyaGPT";
+export const PROMO_SLIDE_COUNT = 4;
+export const movePromoSlide = (index, step) => ((index + step) % PROMO_SLIDE_COUNT + PROMO_SLIDE_COUNT) % PROMO_SLIDE_COUNT;
+export const nextPromoSlide = index => movePromoSlide(index, 1);

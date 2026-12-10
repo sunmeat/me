@@ -1,6 +1,6 @@
 import {useEffect,useState,useRef} from "react";
 import {useLanguage} from "../i18n.jsx";
-import {copyFor,gamePath,COVER,NUGET_BANNER,NUGET_MOBILE_BANNER,nextPromoSlide} from "../promo-copy.js";
+import {copyFor,gamePath,COVER,NUGET_BANNER,NUGET_MOBILE_BANNER,TELEGRAM_BANNER,TELEGRAM_URL,movePromoSlide,nextPromoSlide} from "../promo-copy.js";
 import {getDotnetPath} from "../language-routing.js";
 import {dotnetCopy} from "../dotnet-copy.js";
 import StarlinkOffer from "./StarlinkOffer.jsx";
@@ -13,7 +13,7 @@ export default function PromoCarousel(){
     const [{active,previous,direction},setSlide]=useState({active:0,previous:null}),[focus,setFocus]=useState(false);
     const gesture=useRef(null), suppressClick=useRef(false);
     const [dragging,setDragging]=useState(false);
-    const move=step=>setSlide(({active})=>({active:(active+step+3)%3,previous:active,direction:step}));
+    const move=step=>setSlide(({active})=>({active:movePromoSlide(active,step),previous:active,direction:step}));
     const start=e=>{
         if(reduced||e.pointerType==="touch"||!e.isPrimary||e.button!==0)return;
         suppressClick.current=false;
@@ -85,11 +85,12 @@ export default function PromoCarousel(){
                     <div className="promo-game__copy"><span className="promo-game__eyebrow">{t.newProject} · Android</span><strong>KNOTTY PINE: Fiona in Hell</strong><span>{t.headline}</span><span className="promo-game__cta promo-cta"><span>{t.discover}</span><span className="promo-cta__arrow" aria-hidden="true">→</span></span></div>
                 </a>
             </div>
-            <div className={slideClass(1)} inert={!reduced&&active!==1} aria-hidden={!reduced&&active!==1?true:undefined}>
+            <div className={slideClass(1)} inert={!reduced&&active!==1} aria-hidden={!reduced&&active!==1?true:undefined}><StarlinkOffer/></div>
+            <div className={slideClass(2)} inert={!reduced&&active!==2} aria-hidden={!reduced&&active!==2?true:undefined}>
                 <a className="promo-nuget" href={getDotnetPath(language)} translate="no">
                     <picture className="promo-nuget__picture">
                         <source media="(max-width:760px)" srcSet={NUGET_MOBILE_BANNER}/>
-                        <img className="promo-nuget__art" src={NUGET_BANNER} alt="Sunmeat · .NET 11 · C# 15" width="2172" height="724" decoding="async"
+                        <img className="promo-nuget__art" src={NUGET_BANNER} alt="Sunmeat · .NET 11 · C# 15" width="1330" height="530" decoding="async"
                             onError={e=>{if(!e.currentTarget.dataset.fallback){e.currentTarget.dataset.fallback="true";e.currentTarget.parentElement.querySelector("source")?.removeAttribute("srcset");e.currentTarget.src="/nuget-mobile.svg";}}}/>
                     </picture>
                     <div className="promo-nuget__logos" dir="ltr">
@@ -104,7 +105,16 @@ export default function PromoCarousel(){
                     </span>
                 </a>
             </div>
-            <div className={slideClass(2)} inert={!reduced&&active!==2} aria-hidden={!reduced&&active!==2?true:undefined}><StarlinkOffer/></div>
+
+            <div className={slideClass(3)} inert={!reduced&&active!==3} aria-hidden={!reduced&&active!==3?true:undefined}>
+                <a className="promo-telegram" href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer" aria-label={t.telegram}>
+                    <img className="promo-telegram__art" src={TELEGRAM_BANNER} alt="AI News | LLM | AI Coding | Neural Networks | AI Tools — t.me/sanyaGPT" width="1330" height="530" decoding="async"/>
+                    <span className="promo-telegram__cta promo-cta">
+                        <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.8 3.4 2.7 10.8c-1.3.5-1.3 1.2-.2 1.6l4.9 1.5 1.9 5.8c.2.6.3.8.7.8.4 0 .6-.2.9-.5l2.4-2.3 5 3.7c.9.5 1.5.2 1.7-.9l3.2-15.1c.3-1.4-.5-2-1.4-2zM8.2 13.5l10.9-6.9c.5-.3.9-.1.5.2l-9 8.1-.4 4.2z"/></svg>
+                        <span>{t.telegram}</span><span className="promo-cta__arrow" aria-hidden="true">↗</span>
+                    </span>
+                </a>
+            </div>
         </div>
     </section>
 }
