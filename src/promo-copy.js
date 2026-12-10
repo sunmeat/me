@@ -520,7 +520,7 @@ export const ART = '/photo_2026-11-28_20-05-28.jpg';
 export const gamePath = lang => '/knotty-pine' + (lang === 'uk' ? '' : '?lang='+encodeURIComponent(lang));
 
 export const NUGET_BANNER = "/Gemini_Generated_Image_7n5e8w7n5e8w7n5e.jpeg";
-export const NUGET_MOBILE_BANNER = "/nuget-mobile-2027.webp";
+export const NUGET_MOBILE_BANNER = NUGET_BANNER;
 export const NUGET_URL = "https://www.nuget.org/packages?q=sunmeat";
 export const TELEGRAM_BANNER = "/Gemini_Generated_Image_7m9tw77m9tw77m9t.jpeg";
 export const TELEGRAM_URL = "https://t.me/sanyaGPT";

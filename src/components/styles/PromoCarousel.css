@@ -40,24 +40,24 @@
     .promo-game__copy{padding-inline:var(--promo-cta-inset)}
     .promo-nuget{
         min-height:315px;max-height:none;aspect-ratio:auto;align-items:stretch;justify-content:flex-start;
-        border-color:#535b42;background:#171916;
+        border-color:#6e71fa66;background:#090c19;
     }
-    .promo-nuget__picture{position:relative;inset:auto;aspect-ratio:16/9;background:#171916}
-    .promo-nuget__art{object-fit:cover}
+    .promo-nuget__picture{position:relative;inset:auto;aspect-ratio:1330/530;background:#090c19}
+    .promo-nuget__art{object-fit:contain}
     .promo-nuget__logos{
         display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;
-        border-block:1px solid #343a2e;padding:9px 12px;
+        border-block:1px solid #30334d;padding:9px 12px;
     }
     .promo-nuget__logos>div{display:grid;justify-items:center;gap:4px;color:#f0f4e8;font-size:.68rem;line-height:1.2}
     .promo-nuget__logos img{width:32px;height:32px;object-fit:contain;border-radius:6px}
     .promo-nuget__cta{
         position:relative;inset:auto;align-self:center;margin-block:12px;
-        width:calc(100% - 2 * var(--promo-cta-inset));border:0;background:#d6ff75;color:#171d0f;box-shadow:none;
-        --promo-cta-hover-shadow:0 0 18px #d6ff7544;
+        width:calc(100% - 2 * var(--promo-cta-inset));border:1px solid #a7c6ff80;background:linear-gradient(125deg,#182a63,#502779);color:#fff;box-shadow:none;
+        --promo-cta-hover-shadow:0 0 18px #865bff55;
     }
-    .promo-nuget__cta svg circle{fill:#d6ff75}
+    .promo-nuget__cta svg circle{fill:#152b63}
     .promo-nuget__cta svg circle:last-child,.promo-nuget__cta .promo-cta__arrow{color:inherit;fill:currentColor}
-    .promo-nuget:focus-visible{outline-color:#d6ff75}
+    .promo-nuget:focus-visible{outline-color:#93e8ff}
 }
 @media(prefers-reduced-motion:reduce){.promo-carousel__stage{touch-action:auto;user-select:auto;cursor:auto}.promo-carousel__stage.is-reverse .is-entering,.promo-carousel__stage.is-reverse .is-leaving{animation:none}}
 @media(max-width:480px){.promo-carousel{--promo-cta-inset:20px}}

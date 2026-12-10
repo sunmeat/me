@@ -112,7 +112,7 @@ test("autoplay continues under a stationary mouse and mobile NuGet shows artwork
     assert.match(jsx,/if\(reduced\|\|focus\|\|dragging\)return/);
     assert.match(jsx,/},5000\)/);
     assert.equal(NUGET_BANNER,"/Gemini_Generated_Image_7n5e8w7n5e8w7n5e.jpeg");
-    assert.equal(NUGET_MOBILE_BANNER,"/nuget-mobile-2027.webp");
+    assert.equal(NUGET_MOBILE_BANNER,NUGET_BANNER);
     assert.ok(existsSync("public"+NUGET_BANNER));
     assert.ok(existsSync("public"+NUGET_MOBILE_BANNER));
     for(const name of ["prism","pulse","guard","diff","morph"]){
