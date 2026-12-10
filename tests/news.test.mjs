@@ -6,6 +6,7 @@ import { createAggregator } from "../server/news/aggregate.js";
 import { canonicalize, normalizeArticle } from "../server/news/articles.js";
 import { ProviderError } from "../server/news/http.js";
 import { extractMetadata } from "../server/news/metadata.js";
+import { googleNews } from "../server/news/public-providers.js";
 import { creditedProviders, selectProviders } from "../server/news/provider-registry.js";
 import { afterRequest, providerStateKey, reserveOperation, reserveProvider } from "../server/news/quota.js";
 import { parseFeed } from "../server/news/rss.js";
@@ -221,4 +222,25 @@ test("each keyed adapter maps a mocked response and keeps credentials server-sid
         assert.doesNotMatch(JSON.stringify(result), /mock-secret/);
         if (provider.load) assert.equal(result[0].link, "https://example.com/post");
     }
+});
+
+test("Google RSS uses canonical language parameters and follows only one same-endpoint redirect", async () => {
+    const topic = getTopic("Anthropic", "fr-FR");
+    const requested = [];
+    const context = { fetch: async url => {
+        requested.push(url);
+        if (requested.length === 1) return new Response(null, {
+            status: 302, headers: { location: "/rss/search?q=Anthropic&hl=fr&gl=FR&ceid=FR:fr" },
+        });
+        return new Response("<rss><channel></channel></rss>");
+    } };
+    assert.deepEqual(await googleNews(topic, context), []);
+    assert.equal(requested[0].searchParams.get("hl"), "fr");
+    assert.equal(requested[1].hostname, "news.google.com");
+    let calls = 0;
+    await assert.rejects(googleNews(topic, { fetch: async () => {
+        calls++;
+        return new Response(null, { status: 302, headers: { location: "https://example.com/rss/search" } });
+    } }), /Unexpected provider redirect/);
+    assert.equal(calls, 1);
 });

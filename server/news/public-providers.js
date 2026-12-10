@@ -2,8 +2,8 @@ import { request } from "./http.js";
 import { parseFeed } from "./rss.js";
 
 export const googleNews = async (topic, context) => parseFeed(await request(context, "https://news.google.com/rss/search", {
-    xml: true,
-    query: { q: topic.googleQuery, hl: topic.locale, gl: topic.region, ceid: `${topic.region}:${topic.language}` },
+    xml: true, sameEndpointRedirects: 1,
+    query: { q: topic.googleQuery, hl: topic.language === "en" ? "en-US" : topic.language, gl: topic.region, ceid: `${topic.region}:${topic.language}` },
 }), { source: "Google News", google: true });
 
 const feeds = [
