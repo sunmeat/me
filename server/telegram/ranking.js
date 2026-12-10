@@ -9,6 +9,28 @@ export const rotatingTopics = [
     "Context Engineering", "Model Context Protocol (MCP)", "Multi-Agent Systems & A2A", "AI Benchmarks",
     "AI Video Generation", "AI Music Generation", "AI Voice & Speech", "AI 3D Generation", "World Models", "AI Hardware",
 ];
+const companies = rotatingTopics.slice(0, 11);
+const companySignals = [
+    [/\b(?:OpenAI|ChatGPT|Codex)\b/i, "OpenAI"],
+    [/\b(?:Anthropic|Claude)\b/i, "Anthropic"],
+    [/\b(?:Google|DeepMind|Gemini)\b/i, "Google AI & DeepMind"],
+    [/\b(?:Microsoft|Azure AI)\b/i, "Microsoft AI"],
+    [/\b(?:xAI|Grok)\b/i, "xAI"],
+    [/\bNVIDIA\b/i, "NVIDIA"],
+    [/\bDeepSeek\b/i, "DeepSeek"],
+    [/\b(?:Meta AI|Llama)\b/i, "Meta AI"],
+    [/\bMistral\b/i, "Mistral AI"],
+    [/\b(?:Qwen|Alibaba)\b/i, "Alibaba Qwen"],
+    [/\bHugging Face\b/i, "Hugging Face"],
+];
+
+export function publicationTopic(article) {
+    const tags = article?.tags || [];
+    return tags.find(tag => companies.includes(tag)) ||
+        companySignals.find(([pattern]) => pattern.test(`${article?.title || ""} ${article?.source || ""}`))?.[1] ||
+        tags.find(tag => rotatingTopics.includes(tag)) || "";
+}
+
 const metered = new Set(creditedProviders.flatMap(p => [p.id, p.label]));
 const noise = /\b(?:best prompts|top \d+|you won't believe|sponsored|buy now|rumou?rs?|unconfirmed|how to|tutorial|election|political party|football|celebrit(?:y|ies)|giveaway)\b/i;
 const ai = /\b(?:ai|llms?|gpt|chatgpt|gemini|claude|openai|anthropic|deepseek|models?|inference|agentic|agents?|codex|robotics|agi|mcp|benchmarks?|grok|copilot|qwen|deepmind|neural)\b/i;

@@ -4,6 +4,7 @@ import { DEFAULT_TOPIC, TOPIC_GROUPS, newsLocale, newsPageSize } from "../shared
 import { useNews } from "../hooks/useNews.js";
 import { NewsCard } from "./news/NewsCard.jsx";
 import { getTopicColor } from "./news/topic-color.js";
+import "./news/news-transition.css";
 
 const mobileQuery = "(max-width: 720px)";
 const readLabels = {
@@ -24,17 +25,31 @@ function NewsFeed({ mobile = window.matchMedia(mobileQuery).matches }) {
     const readLabel = readLabels[language] || "Read full article";
     const [activeTopic, setActiveTopic] = useState(DEFAULT_TOPIC);
     const [isMobile, setIsMobile] = useState(mobile);
-    const [index, setIndex] = useState(0);
+    const [navigation, setNavigation] = useState({ index: 0, from: null, direction: "next" });
     const { items: allItems, loading, error } = useNews(activeTopic, locale);
     const items = allItems.slice(0, newsPageSize(isMobile));
-    const currentIndex = Math.min(index, Math.max(0, items.length - 1));
+    const currentIndex = Math.min(navigation.index, Math.max(0, items.length - 1));
     const currentItem = items[currentIndex];
     const activeGroup = TOPIC_GROUPS.find(group => group.tags.includes(activeTopic));
     const swipe = useRef(null);
+    const outgoing = navigation.from && navigation.from.id !== currentItem?.id && currentItem
+        ? navigation.from : null;
+
+    useEffect(() => {
+        if (!navigation.from) return;
+        const timer = window.setTimeout(() => {
+            setNavigation(value => value === navigation ? { ...value, from: null } : value);
+        }, 340);
+        return () => window.clearTimeout(timer);
+    }, [navigation]);
+
+    useEffect(() => {
+        setNavigation(value => value.from ? { ...value, from: null } : value);
+    }, [activeTopic, locale]);
 
     function selectTopic(topic) {
         if (topic === activeTopic) return;
-        setIndex(0);
+        setNavigation({ index: 0, from: null, direction: "next" });
         setActiveTopic(topic);
     }
 
@@ -42,17 +57,25 @@ function NewsFeed({ mobile = window.matchMedia(mobileQuery).matches }) {
         const media = window.matchMedia(mobileQuery);
         const sync = () => {
             setIsMobile(media.matches);
-            if (media.matches) setIndex(value => Math.min(value, newsPageSize(true) - 1));
+            setNavigation(value => ({ ...value, index: media.matches ? Math.min(value.index, newsPageSize(true) - 1) : value.index, from: null }));
         };
         sync();
         media.addEventListener("change", sync);
         return () => media.removeEventListener("change", sync);
     }, []);
 
-    const goNext = useCallback(() => {
-        if (items.length) setIndex(value => Math.min(value + 1, items.length - 1));
-    }, [items.length]);
-    const goPrev = useCallback(() => setIndex(value => Math.max(0, Math.min(value, items.length - 1) - 1)), [items.length]);
+    const navigate = useCallback(target => {
+        setNavigation(value => {
+            const max = Math.max(0, items.length - 1);
+            const current = Math.min(value.index, max);
+            const next = Math.max(0, Math.min(typeof target === "function" ? target(current) : target, max));
+            if (current === next) return value;
+            const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            return { index: next, from: reduced ? null : items[current], direction: next > current ? "next" : "prev" };
+        });
+    }, [items]);
+    const goNext = useCallback(() => navigate(value => value + 1), [navigate]);
+    const goPrev = useCallback(() => navigate(value => value - 1), [navigate]);
 
     const onTouchStart = event => {
         swipe.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
@@ -120,8 +143,17 @@ function NewsFeed({ mobile = window.matchMedia(mobileQuery).matches }) {
                     <button className="news__arrow news__arrow--prev" onClick={goPrev} aria-label="Previous article" disabled={currentIndex === 0}>←</button>
 
                     <div className="news__stage">
-                        {currentItem && <NewsCard key={currentItem.id} article={currentItem}
-                            topic={activeTopic} locale={locale} label={readLabel} illustrationLabel={illustrationLabels[language] || "Illustration"} />}
+                        {currentItem && [
+                            { article: currentItem, leaving: false },
+                            ...(outgoing ? [{ article: outgoing, leaving: true }] : []),
+                        ].map(({ article, leaving }) => (
+                            <div key={article.id}
+                                className={`news__slide ${leaving ? "news__slide--out" : "news__slide--current"} ${outgoing ? `news__slide--${navigation.direction}` : ""}`}
+                                aria-hidden={leaving ? true : undefined} inert={leaving ? true : undefined}>
+                                <NewsCard article={article} topic={activeTopic} locale={locale} label={readLabel}
+                                    illustrationLabel={illustrationLabels[language] || "Illustration"} />
+                            </div>
+                        ))}
                         {loading && !currentItem && (
                             <div className="news__skeleton" role="status">
                                 <div className="news__skeleton-title" aria-hidden="true" />
@@ -146,7 +178,7 @@ function NewsFeed({ mobile = window.matchMedia(mobileQuery).matches }) {
                                 className={`news__pager-btn ${idx === currentIndex ? "is-active" : ""}`}
                                 aria-current={idx === currentIndex ? "page" : undefined}
                                 aria-label={`Article ${idx + 1}`}
-                                onClick={() => setIndex(idx)}
+                                onClick={() => navigate(idx)}
                             >
                                 {idx + 1}
                             </button>

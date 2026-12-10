@@ -60,7 +60,8 @@ test("formats escaped HTML, 900-character Unicode-safe captions, inline buttons 
     assert.equal(output.allow_paid_broadcast, false);
     assert.equal(output.parse_mode, "HTML");
     assert.deepEqual(output.reply_markup.inline_keyboard.map(([button]) => button.url),
-        [article.originalUrl, "https://sunmeat.dev/#news"]);
+        [article.originalUrl, "https://t.me/+ootir0BYiSs4ZGJi"]);
+    assert.equal(output.reply_markup.inline_keyboard[1][0].text, "💬 Join the discussion");
     assert.ok(hashtags(article, start).includes("#BreakingNews"));
     assert.ok(hashtags(article, start).includes("#Robotics"));
     assert.equal(hashtags(article, start + 6 * 3600000).includes("#BreakingNews"), false);
@@ -98,7 +99,7 @@ test("concurrent workers enqueue at most two and persist history, daily limit an
     let now = start;
     let sends = 0;
     const send = async () => ({ status: "published", messageId: ++sends });
-    const worker = () => createPublisher({ config: config({ limitPerDay: 2 }), store, send, now: () => now });
+    const worker = () => createPublisher({ config: config({ limitPerDay: 2 }), store, send, now: () => now, aggregator: async () => ({ items: [] }) });
     const results = await Promise.all([worker()(), worker()()]);
     assert.equal(results.filter(result => result.status === "published").length, 1);
     assert.equal(results.filter(result => result.status === "busy").length, 1);
@@ -115,6 +116,32 @@ test("concurrent workers enqueue at most two and persist history, daily limit an
     state = await publicationRepository(store).state();
     assert.equal(state.entries.filter(entry => entry.status === "published").length, 2);
     assert.equal(sends, 2);
+});
+
+test("prioritizes a different company over a queued repeat", async () => {
+    const store = withStore();
+    await seed(store, [item(), item(2), item(3)]);
+    let now = start;
+    const published = [];
+    const calls = [];
+    const anthropic = item(1, {
+        id: "anthropic-1", title: "Anthropic announces a new Claude model for developers",
+        excerpt: "Anthropic has released a new Claude model for teams with improved tools and research capabilities.",
+        source: "Anthropic", tags: ["Anthropic"], originalUrl: "https://anthropic.com/news/new-model",
+    });
+    const options = {
+        config: config(), store, now: () => now,
+        aggregator: async (topic, params) => {
+            calls.push([topic.name, params.allowCredits]);
+            return { items: topic.name === "Anthropic" ? [anthropic] : [] };
+        },
+        send: async article => { published.push(article.tags[0]); return { status: "published", messageId: published.length }; },
+    };
+    assert.equal((await createPublisher(options)()).status, "published");
+    now += 30 * 60000;
+    assert.equal((await createPublisher(options)()).status, "published");
+    assert.deepEqual(published, ["OpenAI", "Anthropic"]);
+    assert.deepEqual(calls, [["Anthropic", false]]);
 });
 
 test("rotates one topic through the existing aggregator and stops if storage is unavailable", async () => {

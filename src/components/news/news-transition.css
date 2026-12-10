@@ -1,0 +1,31 @@
+/* Only the outgoing and current cards are mounted. The frame clips horizontal motion. */
+.news__stage {
+    position: relative;
+    min-width: 0;
+    overflow: clip;
+}
+.news__slide {
+    min-width: 0;
+}
+.news__slide--current {
+    position: relative;
+    z-index: 1;
+}
+.news__slide--out {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 2;
+    pointer-events: none;
+}
+.news__slide--current.news__slide--next { animation: news-enter-right 320ms cubic-bezier(.22,.75,.25,1) both; }
+.news__slide--out.news__slide--next { animation: news-exit-left 320ms cubic-bezier(.22,.75,.25,1) both; }
+.news__slide--current.news__slide--prev { animation: news-enter-left 320ms cubic-bezier(.22,.75,.25,1) both; }
+.news__slide--out.news__slide--prev { animation: news-exit-right 320ms cubic-bezier(.22,.75,.25,1) both; }
+@keyframes news-enter-right { from { transform: translate3d(100%,0,0); opacity: .3; } to { transform: translate3d(0,0,0); opacity: 1; } }
+@keyframes news-enter-left { from { transform: translate3d(-100%,0,0); opacity: .3; } to { transform: translate3d(0,0,0); opacity: 1; } }
+@keyframes news-exit-left { from { transform: translate3d(0,0,0); opacity: 1; } to { transform: translate3d(-100%,0,0); opacity: 0; } }
+@keyframes news-exit-right { from { transform: translate3d(0,0,0); opacity: 1; } to { transform: translate3d(100%,0,0); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+    .news__slide { animation: none !important; }
+    .news__slide--out { display: none; }
+}

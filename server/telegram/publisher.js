@@ -4,14 +4,14 @@ import { resolveNewsImages } from "../../src/shared/news-images.js";
 import { publicationDay } from "./config.js";
 import { formatPublication } from "./message-formatter.js";
 import { publicationRepository } from "./publication-repository.js";
-import { equivalent, rankArticles, rotatingTopics, shortlist } from "./ranking.js";
+import { equivalent, publicationTopic, rankArticles, rotatingTopics, shortlist } from "./ranking.js";
 import { sendPublication } from "./telegram-client.js";
 
 const topicAt = index => getTopic(rotatingTopics[index % rotatingTopics.length], "en-US");
 const replace = (entries, record) => entries.map(item => item.hash === record.hash ? record : item);
 
 async function cachedArticles(store, cursor) {
-    const topics = new Set(["OpenAI", ...Array.from({ length: 4 }, (_, offset) => topicAt(cursor + offset).name)]);
+    const topics = new Set(Array.from({ length: 4 }, (_, offset) => topicAt(cursor + offset).name));
     const entries = await Promise.all([...topics].map(topic => store.read(newsCacheKey(getTopic(topic, "en-US")))));
     return entries.flatMap(({ value }) => value?.items || []);
 }
@@ -45,9 +45,14 @@ export function createPublisher({ config, store, aggregator = createAggregator({
             const pending = state.entries.filter(item => item.status === "pending" &&
                 Date.parse(item.publishedAt) + config.maxAge > started);
             const unavailable = [...previous, ...pending];
+            const last = previous.filter(entry => ["published", "uncertain"].includes(entry.status))
+                .sort((a, b) => (b.sentAt || b.updatedAt) - (a.sentAt || a.updatedAt))[0];
+            const lastTopic = publicationTopic(last?.article || last);
+            const different = item => Boolean(lastTopic && publicationTopic(item.article || item) !== lastTopic);
+            let advance = 1;
 
             async function candidates(items) {
-                const ranked = rankArticles(items, config, now());
+                const ranked = rankArticles(items, config, now()).sort((a, b) => Number(different(b)) - Number(different(a)));
                 const selected = shortlist(ranked, unavailable, Math.max(5, config.limitPerRun));
                 const accepted = [];
                 for (const article of selected) {
@@ -58,11 +63,20 @@ export function createPublisher({ config, store, aggregator = createAggregator({
             }
 
             let selected = await candidates(await cachedArticles(store, state.cursor));
-            if (!config.dryRun && !selected.length && !pending.length) {
-                const generated = await aggregator(topicAt(state.cursor), {
+            const available = [...pending, ...selected];
+            const due = !(state.lastAttemptAt + config.minInterval > started);
+            const hasAlternative = available.some(item => different(item) && item.nextAttemptAt <= started);
+            if (!config.dryRun && due && (!available.length || (lastTopic && !hasAlternative))) {
+                // Refresh at most one rotating topic, not every company or OpenAI on every run.
+                const offset = topicAt(state.cursor).name === lastTopic ? 1 : 0;
+                advance += offset;
+                const generated = await aggregator(topicAt(state.cursor + offset), {
                     refresh: true, allowCredits: config.allowCredits, signal: AbortSignal.timeout(10000),
                 }).catch(() => null);
-                selected = await candidates(generated?.items || []);
+                const extra = await candidates(generated?.items || []);
+                selected = [...selected, ...extra.filter(item => !selected.some(entry => equivalent(item, entry)))]
+                    .sort((a, b) => Number(different(b)) - Number(different(a)))
+                    .slice(0, config.limitPerRun);
             }
 
             if (config.dryRun) {
@@ -81,14 +95,15 @@ export function createPublisher({ config, store, aggregator = createAggregator({
             }
 
             const next = await repository.change(owner, now(), latest => ({
-                ...latest, cursor: (latest.cursor + 1) % rotatingTopics.length,
+                ...latest, cursor: (latest.cursor + advance) % rotatingTopics.length,
                 entries: [...previous, ...pending, ...selected].slice(-240),
             }));
             if (!next) return { status: "storage_unavailable" };
             const queue = [...pending, ...selected];
             if (next.lastAttemptAt + config.minInterval > now()) return { status: "queued", queued: queue.length };
-            const candidate = queue.find(item => item.nextAttemptAt <= now() &&
+            const eligible = queue.filter(item => item.nextAttemptAt <= now() &&
                 !previous.some(entry => equivalent(item, entry)));
+            const candidate = eligible.find(different) || eligible[0];
             if (!candidate) return { status: queue.length ? "queued" : "no_news", queued: queue.length };
             const message = formatPublication(candidate.article, now());
             if (!message) {

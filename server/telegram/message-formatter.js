@@ -73,7 +73,7 @@ export function formatPublication(article, now) {
         text, parse_mode: "HTML", allow_paid_broadcast: false,
         reply_markup: { inline_keyboard: [
             [{ text: "📖 Read full article", url }],
-            [{ text: "🌐 More AI news", url: "https://sunmeat.dev/#news" }],
+            [{ text: "💬 Join the discussion", url: "https://t.me/+ootir0BYiSs4ZGJi" }],
         ] },
     };
 }
