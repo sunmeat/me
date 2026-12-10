@@ -1,0 +1,202 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { createTelegramHandler } from "../api/telegram/publish.js";
+import { newsCacheKey } from "../server/news/aggregate.js";
+import { memoryStore, update } from "../server/news/store.js";
+import { getTopic } from "../server/news/topics.js";
+import { publicationDay, telegramConfig } from "../server/telegram/config.js";
+import { formatPublication, hashtags } from "../server/telegram/message-formatter.js";
+import { createPublisher } from "../server/telegram/publisher.js";
+import { publicationRepository } from "../server/telegram/publication-repository.js";
+import { equivalent, looksEnglish, rankArticles, rotatingTopics } from "../server/telegram/ranking.js";
+import { sendPublication } from "../server/telegram/telegram-client.js";
+
+const start = Date.parse("2026-12-10T14:00:00Z");
+const secret = "local-test-secret-no-real-credentials";
+const config = options => ({
+    ...telegramConfig({ TELEGRAM_ENABLED: "true", TELEGRAM_DRY_RUN: "false", TELEGRAM_LIVE_APPROVED: "true" }),
+    token: "fake-token", secret, chatId: "@fakechannel", configured: true, ...options,
+});
+const withStore = () => ({ ...memoryStore(), shared: true });
+const item = (n = 1, fields = {}) => ({
+    id: String(n), title: ["", "OpenAI releases a new frontier model for robotics",
+        "OpenAI announces an update for Codex and its developer tools",
+        "OpenAI introduces a benchmark for its new speech system"][n],
+    excerpt: "OpenAI has trained a new system for developers. The model is available to teams and includes new tools.",
+    source: "OpenAI", providerId: "official-rss", provider: "OpenAI", publishedAt: new Date(start - 90000).toISOString(),
+    language: "en", category: "Companies", tags: ["OpenAI"], relevanceScore: 90,
+    originalUrl: `https://openai.com/news/story-${n}`, ...fields,
+});
+const seed = (store, items) => update(store, newsCacheKey(getTopic("OpenAI", "en-US")), () => ({ items }));
+const ok = () => Response.json({ ok: true, result: { message_id: 42 } });
+const failedPhoto = () => Response.json({ ok: false, error_code: 400, description: "Bad Request: invalid photo" }, { status: 400 });
+
+test("safe defaults, Kyiv publication day, English and relevance screening, and opt-in for credits", () => {
+    const defaults = telegramConfig({});
+    assert.equal(defaults.enabled, false);
+    assert.equal(defaults.dryRun, true);
+    assert.equal(defaults.allowCredits, false);
+    assert.equal(defaults.configured, false);
+    assert.equal(telegramConfig({ TELEGRAM_ENABLED: "true", TELEGRAM_DRY_RUN: "false" }).dryRun, true);
+    assert.equal(publicationDay(Date.parse("2026-12-10T22:00:00Z")), "2026-12-11");
+    assert.equal(looksEnglish("The team has announced a new model for developers."), true);
+    assert.equal(looksEnglish("Anthropic lance son nouveau modèle avec des outils pour les entreprises."), false);
+    assert.equal(looksEnglish("OpenAI は新しいモデルを発表しました。"), false);
+    const input = [item(), item(2, { providerId: "exa" }), item(3, { title: "ChatGPT election rally announced by politicians" }),
+        item(3, { publishedAt: "" }), item(3, { publishedAt: "2026-12-03" }), item(2, { excerpt: "Описание модели." })];
+    assert.deepEqual(rankArticles(input, config(), start).map(article => article.id), ["1"]);
+    assert.deepEqual(rankArticles(input, config({ allowCredits: true }), start).map(article => article.id), ["1", "2"]);
+});
+
+test("formats escaped HTML, 900-character Unicode-safe captions, inline buttons and relevant hashtags", () => {
+    const article = { ...item(), title: "OpenAI releases a new frontier model <&> for robotics", official: true,
+        excerpt: ("The update adds new tools for teams & partners 🚀. ").repeat(90) + "\n\nThe second paragraph is longer." };
+    const output = formatPublication(article, start);
+    assert.ok(output.text.length <= 900);
+    assert.match(output.text, /&lt;&amp;&gt;/);
+    assert.match(output.text, /&amp;/);
+    assert.equal(output.text.isWellFormed(), true);
+    assert.equal(output.allow_paid_broadcast, false);
+    assert.equal(output.parse_mode, "HTML");
+    assert.deepEqual(output.reply_markup.inline_keyboard.map(([button]) => button.url),
+        [article.originalUrl, "https://sunmeat.dev/#news"]);
+    assert.ok(hashtags(article, start).includes("#BreakingNews"));
+    assert.ok(hashtags(article, start).includes("#Robotics"));
+    assert.equal(hashtags(article, start + 6 * 3600000).includes("#BreakingNews"), false);
+});
+
+test("deduplicates canonical links, normalized headlines and same-event headlines", () => {
+    const titles = [item(), item(2, { title: "OpenAI: Releases a New Frontier Model for Robotics!" }),
+        item(3, { title: "OpenAI introduces frontier robotics model for developers" }),
+        item(2, { originalUrl: `${item().originalUrl}?utm_medium=feed` })];
+    const results = titles.map(article => rankArticles([article], config(), start)[0]);
+    assert.equal(equivalent(results[0], results[1]), true);
+    assert.equal(equivalent(results[0], results[2]), true);
+    assert.equal(equivalent(results[0], results[3]), true);
+});
+
+test("dry run previews cached English news without writes, provider fetch, bot calls or secrets", async () => {
+    const store = withStore();
+    await seed(store, [item()]);
+    const readOnly = { ...store, write: async () => assert.fail("Dry run attempted write") };
+    const publisher = createPublisher({
+        config: config({ dryRun: true, enabled: false }), store: readOnly, now: () => start,
+        aggregator: async () => assert.fail("Dry run attempted provider call"), send: async () => assert.fail("Dry run attempted send"),
+    });
+    const out = await publisher();
+    assert.equal(out.status, "dry_run");
+    assert.equal(out.candidates[0].image, "illustration");
+    assert.equal(out.candidates[0].buttons.length, 2);
+    assert.doesNotMatch(JSON.stringify(out), /fake-token|local-test-secret/);
+    assert.equal((await publicationRepository(store).state()).entries.length, 0);
+});
+
+test("concurrent workers enqueue at most two and persist history, daily limit and minimum interval", async () => {
+    const store = withStore();
+    await seed(store, [item(), item(2), item(3)]);
+    let now = start;
+    let sends = 0;
+    const send = async () => ({ status: "published", messageId: ++sends });
+    const worker = () => createPublisher({ config: config({ limitPerDay: 2 }), store, send, now: () => now });
+    const results = await Promise.all([worker()(), worker()()]);
+    assert.equal(results.filter(result => result.status === "published").length, 1);
+    assert.equal(results.filter(result => result.status === "busy").length, 1);
+    let state = await publicationRepository(store).state();
+    assert.equal(state.entries.filter(entry => entry.status === "pending").length, 1);
+    assert.equal(state.entries[0].messageId, 1);
+    now += 10 * 60000;
+    assert.equal((await worker()()).status, "queued");
+    assert.equal(sends, 1);
+    now += 5 * 60000;
+    assert.equal((await worker()()).status, "published");
+    now += 15 * 60000;
+    assert.equal((await worker()()).status, "limited");
+    state = await publicationRepository(store).state();
+    assert.equal(state.entries.filter(entry => entry.status === "published").length, 2);
+    assert.equal(sends, 2);
+});
+
+test("rotates one topic through the existing aggregator and stops if storage is unavailable", async () => {
+    const store = withStore();
+    const calls = [];
+    let now = start;
+    const options = {
+        config: config(), store, now: () => now,
+        aggregator: async (topic, params) => { calls.push([topic.name, params.allowCredits]); return { items: [] }; },
+    };
+    assert.equal((await createPublisher(options)()).status, "no_news");
+    now += 30 * 60000;
+    assert.equal((await createPublisher(options)()).status, "no_news");
+    assert.deepEqual(calls, rotatingTopics.slice(0, 2).map(topic => [topic, false]));
+    assert.equal((await createPublisher({ ...options, store: memoryStore() })()).status, "storage_unavailable");
+    assert.equal((await createPublisher({ ...options, store: { shared: true, read: async () => { throw Error("unavailable"); } } })()).status, "storage_unavailable");
+});
+
+test("confirmed photo errors reach thematic PNG, category PNG or text, while ambiguous timeouts stop", async () => {
+    const article = item(1, { imageUrl: "https://cdn.example.org/photo.jpg" });
+    const message = formatPublication(article, start);
+    const raster = await readFile(new URL("../public/images/news/topics/openai.png", import.meta.url));
+    const paths = [];
+    const fetcher = async (url, { body }) => {
+        paths.push([url.split("/").at(-1), typeof body === "string" ? JSON.parse(body).photo : body.get("photo").name]);
+        if (paths.length <= 3) return failedPhoto();
+        assert.equal(JSON.parse(body).allow_paid_broadcast, false);
+        return ok();
+    };
+    assert.deepEqual(await sendPublication(article, message, config(), {
+        fetcher, download: async () => ({ body: raster, mime: "image/png" }),
+    }), { status: "published", messageId: 42 });
+    assert.deepEqual(paths, [
+        ["sendPhoto", "news.png"], ["sendPhoto", "https://sunmeat.dev/images/news/topics/openai.png"],
+        ["sendPhoto", "https://sunmeat.dev/images/news/categories/companies.png"], ["sendMessage", undefined],
+    ]);
+    let calls = 0;
+    const out = await sendPublication(article, message, config(), {
+        fetcher: async () => { calls++; throw Error("deadline"); },
+    });
+    assert.equal(out.status, "uncertain");
+    assert.equal(calls, 1);
+});
+
+test("handles 429, 401, and 403; an uncertain publication never re-enters the queue", async () => {
+    const article = item();
+    const message = formatPublication(article, start);
+    const request = (code, parameters) => async () => Response.json({
+        ok: false, error_code: code, description: "mock", parameters,
+    }, { status: code });
+    const rate = await sendPublication(article, message, config(), { fetcher: request(429, { retry_after: 100 }) });
+    assert.equal(rate.retryMs, 100000);
+    for (const code of [401, 403]) {
+        assert.equal((await sendPublication(article, message, config(), { fetcher: request(code) })).blocked, true);
+    }
+    const store = withStore();
+    await seed(store, [article]);
+    let now = start;
+    let attempts = 0;
+    const options = {
+        config: config(), store, now: () => now, aggregator: async () => ({ items: [article] }),
+        send: async () => { attempts++; throw Error("unknown receipt"); },
+    };
+    assert.equal((await createPublisher(options)()).status, "uncertain");
+    now += 30 * 60000;
+    assert.equal((await createPublisher(options)()).status, "no_news");
+    assert.equal(attempts, 1);
+});
+
+test("protected endpoint rejects method, missing auth, arbitrary payload, and flooding", async () => {
+    let calls = 0;
+    const run = async () => { calls++; return { status: "dry_run" }; };
+    const handler = createTelegramHandler({ secret, run, now: () => start });
+    async function invoke(req) {
+        const res = { setHeader() {}, status(code) { this.code = code; return this; }, json(data) { return { code: this.code, data }; } };
+        return handler(req, res);
+    }
+    assert.equal((await invoke({ method: "GET" })).code, 405);
+    assert.equal((await invoke({ method: "POST" })).code, 401);
+    const request = { method: "POST", headers: { authorization: `Bearer ${secret}` } };
+    assert.equal((await invoke({ ...request, body: { text: "Injected article" } })).code, 400);
+    for (let index = 0; index < 4; index++) assert.equal((await invoke(request)).code, 200);
+    assert.equal((await invoke(request)).code, 429);
+    assert.equal(calls, 4);
+});

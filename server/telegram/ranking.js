@@ -1,0 +1,78 @@
+import { createHash } from "node:crypto";
+import { canonicalize, sameStory } from "../news/articles.js";
+import { creditedProviders } from "../news/provider-registry.js";
+
+export const rotatingTopics = [
+    "OpenAI", "Anthropic", "Google AI & DeepMind", "Microsoft AI", "xAI", "NVIDIA", "DeepSeek", "Meta AI",
+    "Mistral AI", "Alibaba Qwen", "Hugging Face", "AI Agents", "Agentic Coding", "AI Image Generation", "AI Research",
+    "Large Language Models", "Reasoning Models", "Open-Weight Models", "Local AI & LLMs", "Harness Engineering",
+    "Context Engineering", "Model Context Protocol (MCP)", "Multi-Agent Systems & A2A", "AI Benchmarks",
+    "AI Video Generation", "AI Music Generation", "AI Voice & Speech", "AI 3D Generation", "World Models", "AI Hardware",
+];
+const metered = new Set(creditedProviders.flatMap(p => [p.id, p.label]));
+const noise = /\b(?:best prompts|top \d+|you won't believe|sponsored|buy now|rumou?rs?|unconfirmed|how to|tutorial|election|political party|football|celebrit(?:y|ies)|giveaway)\b/i;
+const ai = /\b(?:ai|llms?|gpt|chatgpt|gemini|claude|openai|anthropic|deepseek|models?|inference|agentic|agents?|codex|robotics|agi|mcp|benchmarks?|grok|copilot|qwen|deepmind|neural)\b/i;
+const event = /\b(?:introduc\w*|launch\w*|releas\w*|announc\w*|publish\w*|research|study|rais\w*|funding|benchmark\w*|updat\w*|partner\w*|train\w*|deploy\w*)\b/i;
+const officialHosts = /(?:^|\.)(?:openai\.com|anthropic\.com|deepmind\.google|blog\.google|microsoft\.com|nvidia\.com|huggingface\.co|mistral\.ai|deepseek\.com|meta\.com|x\.ai|qwenlm\.github\.io)$/i;
+const englishWords = /\b(?:the|of|and|to|with|for|from|in|on|is|are|has|have|new|now|by|their|this|our|your|how|that|can|its|model|research|update|launches|introduces|announces|released|brings|announced|releases|introducing|trained)\b/gi;
+const nonEnglishWords = /\b(?:une|des|avec|les|le|du|dans|pour|dass|der|die|und|mit|ist|eine|que|los|las|una|del|nuevo|para|por|con|com|não)\b/gi;
+
+export function looksEnglish(text, min = 2) {
+    const letters = text.match(/\p{L}/gu) || [];
+    const nonLatin = letters.filter(letter => !/\p{Script=Latin}/u.test(letter)).length;
+    const english = text.match(englishWords)?.length || 0;
+    const foreign = text.match(nonEnglishWords)?.length || 0;
+    return letters.length >= 12 && nonLatin / letters.length < 0.06 && english >= min && foreign < english;
+}
+
+const normalizedTitle = title => title.normalize("NFKD").toLowerCase().replace(/\p{M}/gu, "")
+    .replace(/[^a-z0-9]+/g, " ").trim();
+const hash = value => createHash("sha256").update(value).digest("hex");
+
+export function rankArticles(articles, config, now) {
+    return articles.flatMap(article => {
+        if (!article || article.language !== "en" || !Array.isArray(article.tags) ||
+            !article.tags.some(tag => rotatingTopics.includes(tag))) return [];
+        if (!config.allowCredits && (metered.has(article.providerId) || metered.has(article.provider) ||
+            article.providerId === "dev-community" || article.provider === "DEV Community")) return [];
+        const title = article.title || "";
+        const excerpt = article.excerpt || article.description || "";
+        const url = canonicalize(article.canonicalUrl || article.originalUrl);
+        const age = now - Date.parse(article.publishedAt);
+        if (!url || !Number.isFinite(age) || age < -300000 || age > config.maxAge ||
+            excerpt.length < 45 || noise.test(title) || !ai.test(`${title} ${excerpt}`) ||
+            !event.test(`${title} ${excerpt}`) || !looksEnglish(title, 1) || !looksEnglish(excerpt)) return [];
+        const official = officialHosts.test(new URL(url).hostname);
+        const normalized = normalizedTitle(title);
+        return [{
+            ...article, title, excerpt, canonicalUrl: url, official, normalizedTitle: normalized,
+            hash: hash(url), storyHash: hash(normalized),
+            score: (official ? 35 : 0) + (event.test(title) ? 15 : 0) + Math.min(article.relevanceScore || 0, 85) * 0.25
+                + (1 - Math.max(age, 0) / config.maxAge) * 35,
+        }];
+    }).sort((a, b) => b.score - a.score);
+}
+
+const fillers = new Set("the a an to in on of at by for and new ai announces announce introducing launches launch releases release model models from official now".split(" "));
+function eventTokens(title) {
+    return new Set(title.split(" ").filter(word => word.length > 1 && !fillers.has(word)));
+}
+
+export function equivalent(left, right) {
+    if (left.hash === right.hash || left.storyHash === right.storyHash || sameStory(left, right)) return true;
+    if (!(Math.abs(Date.parse(left.publishedAt) - Date.parse(right.publishedAt)) < 36 * 3600000) ||
+        !left.tags.some(tag => right.tags.includes(tag))) return false;
+    const a = eventTokens(left.normalizedTitle);
+    const b = eventTokens(right.normalizedTitle);
+    const overlap = [...a].filter(word => b.has(word)).length;
+    return overlap >= 3 && overlap / Math.min(a.size, b.size) >= 0.8 && overlap / Math.max(a.size, b.size) >= 0.55;
+}
+
+export function shortlist(ranked, previous, count) {
+    const chosen = [];
+    for (const item of ranked) {
+        if (chosen.length >= count) break;
+        if (![...previous, ...chosen].some(entry => equivalent(item, entry))) chosen.push(item);
+    }
+    return chosen;
+}

@@ -8,7 +8,7 @@ const minute = 60000;
 const staleWindow = 7 * 86400000;
 const budget = 8500;
 const target = 12;
-const cacheKey = topic => `feed:${topic.locale}:${topic.name}`;
+export const newsCacheKey = topic => `feed:${topic.locale}:${topic.name}`;
 const stale = (entry, now) => entry?.items?.length && entry.savedAt + staleWindow > now ? entry : null;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -20,7 +20,7 @@ export function createAggregator({
     const metrics = { requests: 0, cacheHits: 0 };
     let storageRetryAt = 0;
 
-    async function collect(activeStore, topic, signal, deadline) {
+    async function collect(activeStore, topic, signal, deadline, allowCredits) {
         let items = [];
         let found = 0;
         let successes = 0;
@@ -29,7 +29,7 @@ export function createAggregator({
         for (const provider of select(topic)) {
             const remaining = deadline - now();
             if (signal.aborted || remaining < 250 || attempted >= 5 || items.length >= target) break;
-            if (provider.env && (!env[provider.env] || credited >= 2)) continue;
+            if (provider.env && (!allowCredits || !env[provider.env] || credited >= 2)) continue;
             const reserved = await reserveProvider(activeStore, provider, now())
                 ?.catch(() => null);
             if (!reserved || signal.aborted || deadline - now() < 150) continue;
@@ -72,7 +72,7 @@ export function createAggregator({
         return { items, successes };
     }
 
-    async function fill(activeStore, key, topic, previous, signal, deadline) {
+    async function fill(activeStore, key, topic, previous, signal, deadline, allowCredits) {
         const owner = randomUUID();
         const lease = await update(activeStore, key, value => {
             if (signal.aborted || value?.expiresAt > now() || value?.leaseUntil > now()) return null;
@@ -92,7 +92,7 @@ export function createAggregator({
             const gate = await update(activeStore, "refresh-admission", value =>
                 reserveOperation(value, { cost: 0, rpm: 50 }, now()));
             const { items, successes } = gate
-                ? await collect(activeStore, topic, signal, deadline) : { items: [], successes: 0 };
+                ? await collect(activeStore, topic, signal, deadline, allowCredits) : { items: [], successes: 0 };
             const retained = stale(lease, now());
             if (signal.aborted) return retained ? { ...retained, stale: true } : { items: [], expiresAt: now() };
             const keptStale = !items.length && retained;
@@ -112,7 +112,7 @@ export function createAggregator({
         }
     }
 
-    async function cached(activeStore, key, topic, refresh, signal, deadline) {
+    async function cached(activeStore, key, topic, refresh, signal, deadline, allowCredits) {
         const { value } = await activeStore.read(key);
         if (value?.expiresAt > now()) {
             metrics.cacheHits++;
@@ -122,13 +122,13 @@ export function createAggregator({
             metrics.cacheHits++;
             return { ...value, stale: true };
         }
-        return fill(activeStore, key, topic, value, signal, deadline);
+        return fill(activeStore, key, topic, value, signal, deadline, allowCredits);
     }
 
-    function getNews(topic, { refresh = false, signal } = {}) {
-        const key = cacheKey(topic);
+    function getNews(topic, { refresh = false, signal, allowCredits = true } = {}) {
+        const key = newsCacheKey(topic);
         metrics.requests++;
-        const flightKey = `${key}:${refresh}`;
+        const flightKey = `${key}:${refresh}:${allowCredits}`;
         if (!flights.has(flightKey)) {
             const controller = new AbortController();
             const deadline = now() + budget;
@@ -137,12 +137,12 @@ export function createAggregator({
             flight.promise = (async () => {
                 if (store && now() >= storageRetryAt) {
                     try {
-                        return await cached(store, key, topic, refresh, controller.signal, deadline);
+                        return await cached(store, key, topic, refresh, controller.signal, deadline, allowCredits);
                     } catch {
                         storageRetryAt = now() + minute;
                     }
                 }
-                return cached(local, key, topic, refresh, controller.signal, deadline);
+                return cached(local, key, topic, refresh, controller.signal, deadline, allowCredits);
             })().finally(() => {
                 clearTimeout(timeout);
                 if (flights.get(flightKey) === flight) flights.delete(flightKey);
@@ -174,7 +174,7 @@ export function createAggregator({
         });
     };
     getNews.lookup = async (topic, id) => {
-        const key = cacheKey(topic);
+        const key = newsCacheKey(topic);
         const shared = store && await store.read(key).catch(() => null);
         const { value } = shared?.value ? shared : await local.read(key);
         if (!value || value.savedAt + staleWindow <= now()) return null;
