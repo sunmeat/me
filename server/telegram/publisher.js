@@ -102,9 +102,18 @@ export function createPublisher({
                 if (!await repository.change(owner, now(), latest => ({
                     ...latest, cursor: (latest.cursor + Math.max(1, result.advance)) % rotatingTopics.length,
                 }))) return finish("storage_unavailable", { stage });
-                if (!prepared) return finish(result.failures ? "news_unavailable" : "no_news", {
-                    format: edition.format, queued: 0, reason: "insufficient_edition_material",
-                });
+                if (!prepared) {
+                    // Never pad a digest with weak stories. A completed editorial skip
+                    // frees later ordinary slots; an upstream error remains retryable.
+                    if (!result.failures && !await repository.change(owner, now(), latest => ({
+                        ...latest, pendingEdition: null,
+                        editionHistory: [...latest.editionHistory, { id: edition.id, at: edition.at,
+                            kind: edition.kind, format: edition.format, status: "skipped", events: [] }],
+                    }))) return finish("storage_unavailable", { stage: "edition_skip" });
+                    return finish(result.failures ? "news_unavailable" : "no_news", {
+                        format: edition.format, queued: 0, reason: "insufficient_edition_material",
+                    });
+                }
                 stage = "edition_access";
                 access ||= await checkAccess(config, { log });
                 if (access.status !== "ok") {
@@ -114,7 +123,7 @@ export function createPublisher({
                 }
                 stage = "edition_reserve";
                 const at = now();
-                if (utcSlot(at) !== edition.slot || edition.slot + 1800000 - at < 15000)
+                if (utcSlot(at) !== edition.slot || edition.slot + 1800000 - at < 30000)
                     return finish("queued", { reason: "slot_boundary", format: edition.format });
                 const record = { id: edition.id, format: edition.format, kind: edition.kind, at: edition.at,
                     status: "reserved", events: prepared.articles.map(eventIdentity), reservedAt: at };
@@ -245,7 +254,7 @@ export function createPublisher({
                     }];
                 });
                 log("complete", { status: "dry_run", candidates: preview.length });
-                return { status: "dry_run", runId, candidates: preview, configured: true };
+                return { status: "dry_run", runId, format: "breaking", candidates: preview, configured: true };
             }
 
             stage = "archive_write";
@@ -298,7 +307,7 @@ export function createPublisher({
             stage = "reserve";
             const message = formatPublication(candidate.article, now());
             const reserved = { ...candidate, attempts: candidate.attempts + 1, status: "reserved", updatedAt: now() };
-            if (utcSlot(now()) !== edition.slot || edition.slot + 1800000 - now() < 15000)
+            if (utcSlot(now()) !== edition.slot || edition.slot + 1800000 - now() < 30000)
                 return finish("queued", { reason: "slot_boundary", queued });
             const day = publicationDay(now());
             const locked = await repository.change(owner, now(), latest => {
@@ -340,7 +349,7 @@ export function createPublisher({
             }));
             if (!persisted) return finish("uncertain", { stage, message_id: messageId });
             log("outcome_saved", { status: outcome.status, dailyCount: persisted.dailyCount, message_id: messageId });
-            return finish(outcome.status, { queued: queued - 1 + Number(outcome.status === "pending"),
+            return finish(outcome.status, { format: "breaking", queued: queued - 1 + Number(outcome.status === "pending"),
                 reason: outcome.error || undefined, message_id: messageId, retryMs: result.retryMs });
         } catch (error) {
             const details = error instanceof FirestoreError ? { operation: error.operation, upstreamStatus: error.status } : {};

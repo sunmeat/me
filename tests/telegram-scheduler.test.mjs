@@ -120,3 +120,49 @@ test("archive preserves earlier days independently of current news cache", async
     assert.equal(archived.length,1);
     assert.equal(archived[0].originalUrl,article(0,old).originalUrl);
 });
+
+test("a delayed ordinary message postpones the digest without losing the edition", async()=>{
+    let at=ms("2026-12-07T07:00Z"), sends=0;
+    const store=storeOf();
+    const titles=["OpenAI publishes robotics navigation research","Anthropic launches Claude developer platform","Google introduces Gemini video generation","NVIDIA announces Blackwell infrastructure upgrades","Microsoft releases Copilot security features"];
+    await update(store,newsCacheKey(getTopic("OpenAI","en-US")),()=>({items:titles.map((title,i)=>({...article(i,at),title}))}));
+    await update(store,"telegram:v1:queue",()=>({cursor:0,entries:[],dailyCount:1,day:publicationDay(at),
+        lastSuccessAt:at-20*60000,lastAttemptAt:at-20*60000,lastRunAt:at-30*60000}));
+    const worker=()=>fixture(store,()=>at,{sendText:async()=>({status:"published",messageId:++sends}),send:async()=>assert.fail("breaking displaced digest")})();
+    assert.equal((await worker()).reason,"minimum_interval");
+    at+=30*60000;
+    const result=await worker();
+    assert.equal(result.format,"digest");
+    assert.equal(result.kind,"morning");
+    assert.equal(result.message_id,1);
+    assert.equal(sends,1);
+    assert.equal((await publicationRepository(store).state()).pendingEdition,null);
+});
+test("too few source articles skips the edition and frees the next ordinary slot", async()=>{
+    let at=ms("2026-12-13T10:00Z");
+    const store=storeOf();
+    await seed(store,at,1);
+    const worker=()=>fixture(store,()=>at,{sendText:async()=>assert.fail("undersized weekly review")})();
+    assert.equal((await worker()).reason,"insufficient_edition_material");
+    assert.equal((await publicationRepository(store).state()).editionHistory[0].status,"skipped");
+    at+=30*60000;
+    const result=await worker();
+    assert.equal(result.status,"published");
+    assert.equal(result.format,"breaking");
+});
+test("digest history is separate from ordinary and weekly history", async()=>{
+    let at=ms("2026-12-09T13:00Z");
+    const store=storeOf();
+    const titles=["OpenAI publishes robotics navigation research","Anthropic launches Claude developer platform","Google introduces Gemini video generation","NVIDIA announces Blackwell infrastructure upgrades","Microsoft releases Copilot security features"];
+    const items=titles.map((title,i)=>({...article(i,at),title}));
+    await update(store,newsCacheKey(getTopic("OpenAI","en-US")),()=>({items}));
+    const worker=()=>fixture(store,()=>at)();
+    assert.equal((await worker()).format,"digest");
+    const state=await publicationRepository(store).state();
+    assert.equal(state.editionHistory[0].events.length,5);
+    at+=6*3600000;
+    // Republishing the same URLs/headlines with new timestamps is still a duplicate.
+    await update(store,newsCacheKey(getTopic("OpenAI","en-US")),()=>({items:items.map(a=>({...a,publishedAt:new Date(at-60000).toISOString()}))}));
+    assert.equal((await worker()).reason,"insufficient_edition_material");
+    assert.equal((await publicationRepository(store).state()).editionHistory.at(-1).status,"skipped");
+});
