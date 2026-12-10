@@ -167,7 +167,7 @@ test("confirmed photo errors reach thematic PNG, category PNG or text, while amb
     const paths = [];
     const fetcher = async (url, { body }) => {
         paths.push([url.split("/").at(-1), typeof body === "string" ? JSON.parse(body).photo : body.get("photo").name]);
-        if (paths.length <= 3) return failedPhoto();
+        if (paths.length <= 4) return failedPhoto();
         assert.equal(JSON.parse(body).allow_paid_broadcast, false);
         return ok();
     };
@@ -175,7 +175,8 @@ test("confirmed photo errors reach thematic PNG, category PNG or text, while amb
         fetcher, download: async () => ({ body: raster, mime: "image/png" }),
     }), { status: "published", messageId: 42 });
     assert.deepEqual(paths, [
-        ["sendPhoto", "news.png"], ["sendPhoto", "https://sunmeat.dev/images/news/topics/openai.png"],
+        ["sendPhoto", "news.png"], ["sendPhoto", "https://sunmeat.dev/images/news/companies/openai.png"],
+        ["sendPhoto", "https://sunmeat.dev/images/news/topics/openai.png"],
         ["sendPhoto", "https://sunmeat.dev/images/news/categories/companies.png"], ["sendMessage", undefined],
     ]);
     let calls = 0;
@@ -226,4 +227,20 @@ test("protected endpoint rejects method, missing auth, arbitrary payload, and fl
     for (let index = 0; index < 4; index++) assert.equal((await invoke(request)).code, 200);
     assert.equal((await invoke(request)).code, 429);
     assert.equal(calls, 4);
+});
+
+test("an old pending changelog without substantive text is excluded from dry run and live sends", async () => {
+    const store = withStore();
+    const article = item(1, { title: "v2.1.336", excerpt: "", description: "" });
+    await update(store, "telegram:v1:queue", () => ({
+        cursor: 0, dailyCount: 0, entries: [{
+            hash: "old-changelog", status: "pending", article, tags: article.tags,
+            publishedAt: article.publishedAt, updatedAt: start, attempts: 0, nextAttemptAt: 0,
+        }],
+    }));
+    const common = { store, now: () => start, send: async () => assert.fail("An empty changelog was sent"),
+        aggregator: async () => ({ items: [article] }) };
+    assert.deepEqual((await createPublisher({ ...common, config: config({ dryRun: true }) })()).candidates, []);
+    assert.equal((await createPublisher({ ...common, config: config() })()).status, "no_news");
+    assert.deepEqual((await publicationRepository(store).state()).entries, []);
 });

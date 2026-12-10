@@ -1,6 +1,7 @@
 import { useLanguage, withTranslation } from "../i18n.jsx";
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import { DEFAULT_TOPIC, TOPIC_GROUPS, newsLocale, newsPageSize } from "../shared/news-topics.js";
+import { useNewsPrefetch } from "../hooks/useNewsPrefetch.js";
 import { useNews } from "../hooks/useNews.js";
 import { NewsCard } from "./news/NewsCard.jsx";
 import { getTopicColor } from "./news/topic-color.js";
@@ -14,11 +15,6 @@ const readLabels = {
     hv: "Sȳrī sȳz gīmigon", qya: "Henta i quetta quanta",
 };
 
-const illustrationLabels = {
-    uk: "Ілюстрація", fr: "Illustration", "pt-BR": "Ilustração", es: "Ilustración", zh: "示意图",
-    "ko-KP": "삽화", ar: "رسم توضيحي", sa: "चित्रम्", de: "Illustration", ja: "イメージ画像",
-};
-
 function NewsFeed({ mobile = window.matchMedia(mobileQuery).matches }) {
     const { language } = useLanguage();
     const locale = newsLocale(language);
@@ -26,14 +22,28 @@ function NewsFeed({ mobile = window.matchMedia(mobileQuery).matches }) {
     const [activeTopic, setActiveTopic] = useState(DEFAULT_TOPIC);
     const [isMobile, setIsMobile] = useState(mobile);
     const [navigation, setNavigation] = useState({ index: 0, from: null, direction: "next" });
-    const { items: allItems, loading, error } = useNews(activeTopic, locale);
+    const { items: allItems, loading, error, saved } = useNews(activeTopic, locale);
     const items = allItems.slice(0, newsPageSize(isMobile));
     const currentIndex = Math.min(navigation.index, Math.max(0, items.length - 1));
     const currentItem = items[currentIndex];
     const activeGroup = TOPIC_GROUPS.find(group => group.tags.includes(activeTopic));
+    const { hoverTopic, stopHover } = useNewsPrefetch(activeTopic, locale, activeGroup, Boolean(allItems.length));
     const swipe = useRef(null);
+    const stage = useRef(null);
     const outgoing = navigation.from && navigation.from.id !== currentItem?.id && currentItem
         ? navigation.from : null;
+
+    useLayoutEffect(() => {
+        const frame = stage.current;
+        if (!outgoing || !frame?.animate) return;
+        const previous = frame.querySelector(".news__slide--out")?.offsetHeight;
+        const next = frame.querySelector(".news__slide--current")?.offsetHeight;
+        if (!previous || !next || previous === next) return;
+        const animation = frame.animate([{ height: `${previous}px` }, { height: `${next}px` }], {
+            duration: 320, easing: "cubic-bezier(.22,.75,.25,1)",
+        });
+        return () => animation.cancel();
+    }, [currentItem, outgoing]);
 
     useEffect(() => {
         if (!navigation.from) return;
@@ -131,6 +141,8 @@ function NewsFeed({ mobile = window.matchMedia(mobileQuery).matches }) {
                                 aria-pressed={activeTopic === t}
                                 className={`news__topic${activeTopic === t ? " is-active" : ""}`}
                                 onClick={() => selectTopic(t)}
+                                onPointerEnter={event => { if (event.pointerType === "mouse") hoverTopic(t); }}
+                                onPointerLeave={stopHover}
                                 style={activeTopic === t ? { borderColor: getTopicColor(t), color: getTopicColor(t) } : {}}
                             >
                                 {t}
@@ -142,7 +154,7 @@ function NewsFeed({ mobile = window.matchMedia(mobileQuery).matches }) {
                 <div className="news__gallery" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onTouchCancel={() => { swipe.current = null; }}>
                     <button className="news__arrow news__arrow--prev" onClick={goPrev} aria-label="Previous article" disabled={currentIndex === 0}>←</button>
 
-                    <div className="news__stage">
+                    <div className="news__stage" ref={stage}>
                         {currentItem && [
                             { article: currentItem, leaving: false },
                             ...(outgoing ? [{ article: outgoing, leaving: true }] : []),
@@ -150,25 +162,29 @@ function NewsFeed({ mobile = window.matchMedia(mobileQuery).matches }) {
                             <div key={article.id}
                                 className={`news__slide ${leaving ? "news__slide--out" : "news__slide--current"} ${outgoing ? `news__slide--${navigation.direction}` : ""}`}
                                 aria-hidden={leaving ? true : undefined} inert={leaving ? true : undefined}>
-                                <NewsCard article={article} topic={activeTopic} locale={locale} label={readLabel}
-                                    illustrationLabel={illustrationLabels[language] || "Illustration"} />
+                                <NewsCard article={article} topic={activeTopic} locale={locale} label={readLabel} />
                             </div>
                         ))}
                         {loading && !currentItem && (
                             <div className="news__skeleton" role="status">
-                                <div className="news__skeleton-title" aria-hidden="true" />
+                                <div className="news__skeleton-media" aria-hidden="true" />
+                                <div><div className="news__skeleton-title" aria-hidden="true" />
+                                    <div className="news__skeleton-excerpt" aria-hidden="true" /></div>
                                 <p>Loading news...</p>
                             </div>
                         )}
                         {!currentItem && !loading && (
                             <div className="news__empty" role="status">
-                                {error ? <p>Failed to load news.</p> : <p><span>No articles for</span> “{activeTopic}”</p>}
+                                {error ? <p>{error === "quota" ? "News request limit reached. Try again shortly." :
+                                    error === "source_unavailable" ? "News sources are temporarily unavailable." : "Failed to load news."}</p> : <p><span>No articles for</span> “{activeTopic}”</p>}
                             </div>
                         )}
                     </div>
 
                     <button className="news__arrow news__arrow--next" onClick={goNext} aria-label="Next article" disabled={currentIndex >= items.length - 1}>→</button>
                 </div>
+
+                {saved && <p className="news__counter" role="status">Showing saved news</p>}
 
                 {items.length > 0 && (
                     <div className="news__pager">

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { articleQuality } from "../news/quality.js";
 import { canonicalize, sameStory } from "../news/articles.js";
 import { creditedProviders } from "../news/provider-registry.js";
 
@@ -53,7 +54,7 @@ const hash = value => createHash("sha256").update(value).digest("hex");
 
 export function rankArticles(articles, config, now) {
     return articles.flatMap(article => {
-        if (!article || article.language !== "en" || !Array.isArray(article.tags) ||
+        if (!articleQuality(article) || article.language !== "en" || !Array.isArray(article.tags) ||
             !article.tags.some(tag => rotatingTopics.includes(tag))) return [];
         if (!config.allowCredits && (metered.has(article.providerId) || metered.has(article.provider) ||
             article.providerId === "dev-community" || article.provider === "DEV Community")) return [];

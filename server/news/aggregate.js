@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { enrich, mayEnrich } from "./metadata.js";
+import { articleQuality, editorialExcerpt } from "./quality.js";
 import { deduplicate, normalizeArticle } from "./articles.js";
 import { afterRequest, providerStateKey, reserveOperation, reserveProvider } from "./quota.js";
 import { firestoreStore, memoryStore, update } from "./store.js";
+import { loadProvider } from "./raw-feed-cache.js";
 import { selectProviders } from "./provider-registry.js";
 
 const minute = 60000;
@@ -10,6 +13,11 @@ const budget = 8500;
 const target = 12;
 export const newsCacheKey = topic => `feed:${topic.locale}:${topic.name}`;
 const stale = (entry, now) => entry?.items?.length && entry.savedAt + staleWindow > now ? entry : null;
+const removeLowQuality = entry => {
+    if (!entry?.items) return entry;
+    const items = entry.items.filter(articleQuality);
+    return { ...entry, items, expiresAt: entry.items.length && !items.length ? 0 : entry.expiresAt };
+};
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 export function createAggregator({
@@ -26,6 +34,8 @@ export function createAggregator({
         let successes = 0;
         let attempted = 0;
         let credited = 0;
+        let metadataAttempts = 0;
+        let quotaFailures = 0;
         for (const provider of select(topic)) {
             const remaining = deadline - now();
             if (signal.aborted || remaining < 250 || attempted >= 5 || items.length >= target) break;
@@ -43,15 +53,28 @@ export function createAggregator({
             };
             let error;
             try {
-                const results = await provider.load(topic, context);
+                const results = await loadProvider(provider, activeStore, topic, context, now);
                 signal.throwIfAborted();
-                const useful = results.slice(0, 65).map(raw => normalizeArticle(raw, topic, provider, now())).filter(Boolean);
+                const candidates = results.slice(0, 65).map(raw => normalizeArticle(raw, topic, provider, now())).filter(Boolean);
+                const useful = candidates.filter(articleQuality);
+                if (allowCredits && useful.length + items.length < 4) {
+                    for (const item of candidates) {
+                        if (metadataAttempts >= 2 || deadline - now() < 2600 || signal.aborted) break;
+                        if (articleQuality(item) || !mayEnrich(item)) continue;
+                        metadataAttempts++;
+                        const details = await enrich(item, activeStore);
+                        const excerpt = editorialExcerpt(item.title, details.excerpt, { official: item.official });
+                        const enriched = { ...item, excerpt, description: excerpt, imageUrl: details.imageUrl || item.imageUrl };
+                        if (articleQuality(enriched)) useful.push(enriched);
+                    }
+                }
                 found += useful.length;
-                items = deduplicate([...items, ...useful]);
+                items = deduplicate([...items, ...useful], now());
                 successes++;
             } catch (failure) {
                 if (signal.aborted) break;
                 error = failure;
+                if (failure?.status === 429 || ["day", "month", "balance"].includes(failure?.reason)) quotaFailures++;
             }
             const state = await update(activeStore, providerStateKey(provider), value => afterRequest(value, {
                 error, duration: now() - started, now: now(), exhausted: context.exhausted,
@@ -69,40 +92,44 @@ export function createAggregator({
         const duplicates = found - items.length;
         items = items.slice(0, 15);
         log({ topic: topic.name, found, duplicates, fallbacks: Math.max(0, attempted - 1), cacheHitRatio: metrics.cacheHits / metrics.requests });
-        return { items, successes };
+        return { items, successes, quota: attempted > 0 && attempted === quotaFailures };
     }
 
-    async function fill(activeStore, key, topic, previous, signal, deadline, allowCredits) {
+    async function fill(activeStore, key, topic, previous, signal, deadline, allowCredits, prefetch) {
         const owner = randomUUID();
         const lease = await update(activeStore, key, value => {
-            if (signal.aborted || value?.expiresAt > now() || value?.leaseUntil > now()) return null;
-            return { ...value, owner, leaseUntil: now() + 12000 };
+            if (signal.aborted || removeLowQuality(value)?.expiresAt > now() || value?.leaseUntil > now()) return null;
+            return { ...removeLowQuality(value), owner, leaseUntil: now() + 12000 };
         });
         if (!lease) {
             if (stale(previous, now())) return { ...previous, stale: true };
             for (let attempt = 0; attempt < 4 && !signal.aborted; attempt++) {
                 await sleep(250 + attempt * 200);
-                const { value } = await activeStore.read(key);
+                const value = removeLowQuality((await activeStore.read(key)).value);
                 if (value?.items && value.expiresAt > now()) return value;
             }
             return { items: [], expiresAt: now(), pending: true };
         }
 
         try {
-            const gate = await update(activeStore, "refresh-admission", value =>
-                reserveOperation(value, { cost: 0, rpm: 50 }, now()));
-            const { items, successes } = gate
-                ? await collect(activeStore, topic, signal, deadline, allowCredits) : { items: [], successes: 0 };
+            const reserveAdmission = (key, rpm) => update(activeStore, key, value =>
+                reserveOperation(value, { cost: 0, rpm }, now()));
+            const background = !prefetch || await reserveAdmission("prefetch-admission", 7);
+            const gate = background && await reserveAdmission("refresh-admission", 50);
+            const { items, successes, quota } = gate
+                ? await collect(activeStore, topic, signal, deadline, allowCredits) : { items: [], successes: 0, quota: true };
             const retained = stale(lease, now());
-            if (signal.aborted) return retained ? { ...retained, stale: true } : { items: [], expiresAt: now() };
+            if (signal.aborted && !items.length) return retained ? { ...retained, stale: true } : { items: [], expiresAt: now(), unavailable: true };
             const keptStale = !items.length && retained;
             const payload = {
                 items: keptStale ? retained.items : items,
-                expiresAt: now() + (items.length ? topic.ttl : successes ? 12 * minute : minute),
+                expiresAt: now() + (items.length ? topic.ttl : successes && allowCredits ? 4 * minute : minute),
                 savedAt: keptStale ? retained.savedAt : now(),
                 stale: Boolean(keptStale),
                 unavailable: !successes && !items.length && !keptStale,
+                quota: Boolean(quota),
             };
+            if (!allowCredits && !items.length && !keptStale) return payload;
             const committed = await update(activeStore, key, value => value?.owner === owner ? payload : null).catch(() => null);
             if (committed && activeStore !== local) await update(local, key, () => payload);
             return payload;
@@ -112,8 +139,8 @@ export function createAggregator({
         }
     }
 
-    async function cached(activeStore, key, topic, refresh, signal, deadline, allowCredits) {
-        const { value } = await activeStore.read(key);
+    async function cached(activeStore, key, topic, refresh, signal, deadline, allowCredits, prefetch) {
+        const value = removeLowQuality((await activeStore.read(key)).value);
         if (value?.expiresAt > now()) {
             metrics.cacheHits++;
             return value;
@@ -122,10 +149,10 @@ export function createAggregator({
             metrics.cacheHits++;
             return { ...value, stale: true };
         }
-        return fill(activeStore, key, topic, value, signal, deadline, allowCredits);
+        return fill(activeStore, key, topic, value, signal, deadline, allowCredits, prefetch);
     }
 
-    function getNews(topic, { refresh = false, signal, allowCredits = true } = {}) {
+    function getNews(topic, { refresh = false, signal, allowCredits = true, prefetch = false } = {}) {
         const key = newsCacheKey(topic);
         metrics.requests++;
         const flightKey = `${key}:${refresh}:${allowCredits}`;
@@ -137,12 +164,12 @@ export function createAggregator({
             flight.promise = (async () => {
                 if (store && now() >= storageRetryAt) {
                     try {
-                        return await cached(store, key, topic, refresh, controller.signal, deadline, allowCredits);
+                        return await cached(store, key, topic, refresh, controller.signal, deadline, allowCredits, prefetch);
                     } catch {
                         storageRetryAt = now() + minute;
                     }
                 }
-                return cached(local, key, topic, refresh, controller.signal, deadline, allowCredits);
+                return cached(local, key, topic, refresh, controller.signal, deadline, allowCredits, prefetch);
             })().finally(() => {
                 clearTimeout(timeout);
                 if (flights.get(flightKey) === flight) flights.delete(flightKey);
@@ -178,7 +205,7 @@ export function createAggregator({
         const shared = store && await store.read(key).catch(() => null);
         const { value } = shared?.value ? shared : await local.read(key);
         if (!value || value.savedAt + staleWindow <= now()) return null;
-        return value.items?.find(article => article.id === id) || null;
+        return value.items?.find(article => article.id === id && articleQuality(article)) || null;
     };
     return getNews;
 }

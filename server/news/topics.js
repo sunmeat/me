@@ -1,37 +1,8 @@
-import { TOPIC_QUERIES, NEWS_LOCALES, topicCategory } from "../../src/shared/news-topics.js";
+import { NEWS_LOCALES, topicCategory } from "../../src/shared/news-topics.js";
+import { topicImageIds } from "../../src/shared/news-images.js";
+import { ambiguousTerms, editorialExclusions, topicTerms } from "./topic-terms.js";
+import { feedCatalog } from "./feed-catalog.js";
 
-const aliases = {
-    OpenAI: ["openai", "chatgpt", "codex"], Anthropic: ["anthropic", "claude"],
-    "Google AI & DeepMind": ["deepmind", "gemini", "google ai"],
-    "Microsoft AI": ["microsoft ai", "azure ai", "microsoft copilot"],
-    xAI: ["xai", "grok"], "Meta AI": ["meta ai", "llama"],
-    NVIDIA: ["nvidia", "cuda"], "Mistral AI": ["mistral ai", "mistral model", "magistral", "codestral"],
-    DeepSeek: ["deepseek"], "Alibaba Qwen": ["qwen"], "Hugging Face": ["hugging face", "huggingface"],
-    SpaceX: ["spacex", "starship", "starlink", "falcon 9"],
-    "Large Language Models": ["llm", "large language model"],
-    "Open-Weight Models": ["open weight", "open source llm"],
-    "Local AI & LLMs": ["local ai", "local llm", "ollama", "llama.cpp"],
-    "AI Training & Fine-Tuning": ["fine tuning", "finetuning", "model training", "lora"],
-    "AI APIs & SDKs": ["ai api", "ai sdk", "openai sdk", "anthropic sdk"],
-    "Harness Engineering": ["harness engineering", "agent harness", "coding harness"],
-    "Agentic Coding": ["agentic coding", "coding agent", "ai coding", "claude code", "codex"],
-    "Model Context Protocol (MCP)": ["model context protocol", "mcp server", "mcp client", "mcp"],
-    "Multi-Agent Systems & A2A": ["multi agent", "agent to agent", "a2a"],
-    "RAG & Vector Search": ["rag", "retrieval augmented generation", "vector search"],
-    "AI Workflows & Automation": ["ai workflow", "agent workflow", "ai automation"],
-    "AI Observability & Evals": ["ai observability", "llm eval", "agent evaluation"],
-    "AI Image Generation": ["image generation", "image model", "midjourney", "stable diffusion"],
-    "AI Video Generation": ["video generation", "video model", "text to video"],
-    "AI Music Generation": ["music generation", "ai music", "suno", "udio"],
-    "AI Voice & Speech": ["speech synthesis", "text to speech", "ai voice", "elevenlabs"],
-    "AI 3D Generation": ["3d generation", "text to 3d", "ai 3d"],
-    "On-Device AI": ["on device ai", "edge ai", "ml kit", "gemini nano"],
-    "Web Platform & PWA": ["web platform", "pwa", "progressive web app"],
-    "UI/UX & Design Systems": ["ui design", "ux design", "design system"],
-    "API & Software Architecture": ["software architecture", "rest api", "graphql", "grpc"],
-    "Cloud & Serverless": ["cloud computing", "serverless", "aws", "cloudflare workers"],
-    "DevOps & CI/CD": ["devops", "ci/cd", "github actions", "kubernetes"],
-};
 const devTags = {
     "AI Agents": "ai", "Model Context Protocol (MCP)": "mcp", "Agentic Coding": "ai",
     "Android Development": "android", "Kotlin & Multiplatform": "kotlin", "Jetpack Compose": "jetpackcompose",
@@ -55,15 +26,58 @@ const repositories = {
 };
 const hour = 3600000;
 
+const quote = phrase => `"${phrase}"`;
+const disambiguate = {
+    "Android Development": "developer|sdk|release|studio|app|platform|kotlin",
+    "iOS & SwiftUI": "developer|swiftui|ios|xcode|language|compiler|app|apple",
+    "React & Next.js": "javascript|framework|web|frontend|typescript|component|developer",
+    "RAG & Vector Search": "retrieval|vector|llm|generative|language model",
+    "Model Context Protocol (MCP)": "agent|ai|llm|tool|protocol|developer",
+    "AI Video Generation": "ai|video generation|text to video|generative|model",
+    "Java & Spring Boot": "jvm|jdk|programming|backend|runtime|framework|developer",
+    "Node.js & Bun": "javascript|typescript|node|runtime|npm",
+};
+const technicalContext = "developer|software|engineering|programming|code|framework|sdk|api|model|ai|version|release|library|platform|runtime";
+const githubFallback = {
+    backend: "django/django", frontend: "vitejs/vite", mobile: "android/nowinandroid",
+    "ai-models": "huggingface/transformers", "ai-agents": "modelcontextprotocol/typescript-sdk",
+    "generative-ai": "huggingface/diffusers", cloud: "kubernetes/kubernetes",
+};
+const addRepositories = {
+    "Android Development": "android/nowinandroid", "Kotlin & Multiplatform": "JetBrains/kotlin",
+    "iOS & SwiftUI": "swiftlang/swift", "AI Inference": "vllm-project/vllm",
+    "AI Hardware": "NVIDIA/TensorRT", "AI Benchmarks": "EleutherAI/lm-evaluation-harness",
+    "RAG & Vector Search": "pgvector/pgvector", "AI Observability & Evals": "langfuse/langfuse",
+    "Cloud & Serverless": "cloudflare/workers-sdk", "Databases & PostgreSQL": "duckdb/duckdb",
+    "AI Workflows & Automation": "n8n-io/n8n", "AI Image Generation": "huggingface/diffusers",
+    "Open-Weight Models": "huggingface/transformers", "Alibaba Qwen": "QwenLM/Qwen3",
+    DeepSeek: "deepseek-ai/DeepSeek-V3", "Meta AI": "meta-llama/llama-models",
+    "Microsoft AI": "microsoft/semantic-kernel", NVIDIA: "NVIDIA/TensorRT", "Mistral AI": "mistralai/client-python",
+    xAI: "xai-org/xai-sdk-python", SpaceX: "nasa/fprime",
+    "Google AI & DeepMind": "googleapis/python-genai", "On-Device AI": "pytorch/executorch",
+};
+
 export function getTopic(name, locale) {
     const category = topicCategory(name);
+    const id = topicImageIds[name];
+    const phrases = topicTerms[name].split("|");
+    const primary = phrases.slice(0, 3);
+    const extra = phrases.slice(3);
+    const contextTerms = (disambiguate[name] || technicalContext).split("|");
+    const balanced = phrases.filter(word => !ambiguousTerms.has(word.toLowerCase())).slice(0, 6);
+    const feeds = feedCatalog.filter(feed => feed.topics.includes(name));
+    const primaryQuery = (balanced.length ? balanced.slice(0, 3) : primary).map(quote).join(" OR ");
+    const expanded = (balanced.length ? balanced : primary).map(quote).join(" OR ");
+    const repository = addRepositories[name] || repositories[name];
     return {
-        name, category, locale, ...NEWS_LOCALES[locale],
-        googleQuery: `${TOPIC_QUERIES[name] || name} when:30d`,
-        search: name.replace(/ & /g, " ").replace(/\s*\([^)]*\)/g, ""),
-        aliases: aliases[name] || name.split(/\s+&\s+/).map(value => value.toLowerCase()),
-        repository: repositories[name],
-        devTag: devTags[name],
+        id, name, category, locale, ...NEWS_LOCALES[locale], primary, aliases: phrases, synonyms: extra,
+        products: extra, exclude: editorialExclusions, officialSources: feeds.map(feed => feed.label), feeds,
+        repositories: repository ? [repository] : [githubFallback[category.toLowerCase().replaceAll(" ", "-")]].filter(Boolean),
+        repository: name === "SpaceX" ? undefined : repository, devTag: devTags[name],
+        contextTerms, ambiguous: phrases.filter(word => ambiguousTerms.has(word.toLowerCase())),
+        search: (balanced[0] || primary[0]), googleQuery: `(${primaryQuery}) when:30d`,
+        expandedGoogleQuery: `(${expanded}) when:90d`,
+        maxAgeDays: 90,
         ttl: ["OpenAI", "Anthropic", "Google AI & DeepMind"].includes(name) ? hour * 0.75
             : ["Mobile", "Frontend", "Backend", "Cloud"].includes(category) ? hour * 4 : hour * 1.5,
     };

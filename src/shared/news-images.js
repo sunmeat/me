@@ -1,3 +1,5 @@
+import { articleBrand, brandImagePath } from "./news-brands.js";
+
 const descriptors = {
     OpenAI: "openai", Anthropic: "anthropic", "Google AI & DeepMind": "google-deepmind",
     "Microsoft AI": "microsoft-ai", xAI: "xai", "Meta AI": "meta-ai", NVIDIA: "nvidia",
@@ -74,6 +76,8 @@ export function imageFit(url, width, height) {
 export function resolveNewsImages(article, { topic = article.tags?.[0], format = "svg" } = {}) {
     const original = editorialImage(article.imageUrl);
     const local = localNewsImages(topic, article.category, format);
+    const brand = articleBrand({ ...article, tags: article.tags?.length ? article.tags : [topic] });
+    const branded = brand ? [{ src: brandImagePath(brand, format), alt: brand.label, original: false }] : [];
     return [...original ? [{ src: original, original: true }] : [],
-        ...local.map(src => ({ src, original: false }))];
+        ...branded, ...local.map(src => ({ src, original: false }))];
 }

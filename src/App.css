@@ -3079,20 +3079,31 @@ html[lang="qya"] .section__title::after {
 .news__media img[data-fit="pending"] { opacity: 0; }
 .news__media img[data-fit="contain"] { object-fit: contain; }
 
-.news__media figcaption {
-    position: absolute;
-    inset-inline-end: 8px;
-    bottom: 8px;
-    padding: 3px 8px;
-    border: 1px solid #e5f0ff38;
-    border-radius: 5px;
-    background: #080e1abf;
-    color: #f3f7ff;
-    font-size: 0.69rem;
-    line-height: 1.3;
-}
-
 @media (prefers-reduced-motion: reduce) {
     .news__media[data-loading="true"]::before { animation: none; }
     .news__media img { transition: none; }
+}
+
+
+.news__stage > .news__skeleton {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr);
+    align-content: center;
+    align-items: center;
+    gap: 12px 25px;
+}
+
+.news__skeleton-media {
+    aspect-ratio: 16 / 9;
+    border-radius: var(--radius-s);
+    background: var(--surface-2);
+}
+
+.news__stage > .news__skeleton > p {
+    grid-column: 1 / -1;
+    color: var(--text-muted);
+}
+
+@media (max-width: 720px) {
+    .news__stage > .news__skeleton { grid-template-columns: minmax(0, 1fr); }
 }

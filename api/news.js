@@ -10,7 +10,7 @@ const store = firestoreStore();
 const getNews = createAggregator({ store });
 const allowed = new Set(TOPICS);
 const ipWindows = new Map();
-const accepted = new Set(["locale", "topic", "refresh", "article"]);
+const accepted = new Set(["locale", "topic", "refresh", "article", "prefetch", "v"]);
 let loggedRuntime = false;
 
 function limited(ip, now) {
@@ -31,10 +31,11 @@ export function createNewsHandler({ load = getNews, loadMetadata = enrich } = {}
             res.setHeader("Allow", "GET");
             return res.status(405).json({ status: "error" });
         }
-        const { topic = DEFAULT_TOPIC, locale = "en-US", refresh, article } = req.query || {};
+        const { topic = DEFAULT_TOPIC, locale = "en-US", refresh, article, prefetch, v } = req.query || {};
         if (!allowed.has(topic) || typeof locale !== "string" || !Object.hasOwn(NEWS_LOCALES, locale) ||
             Object.keys(req.query || {}).some(key => !accepted.has(key)) ||
-            (refresh !== undefined && refresh !== "1") ||
+            (refresh !== undefined && refresh !== "1") || (v !== undefined && v !== "3") ||
+            (prefetch !== undefined && (prefetch !== "1" || Boolean(article))) ||
             (article !== undefined && (typeof article !== "string" || !/^[a-f0-9]{32}$/.test(article) || refresh))) {
             return res.status(400).json({ status: "error" });
         }
@@ -63,19 +64,19 @@ export function createNewsHandler({ load = getNews, loadMetadata = enrich } = {}
                 res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=900");
                 return res.status(200).json({ status: "ok", metadata });
             }
-            const entry = await load(spec, { refresh: refresh === "1", signal: controller.signal });
+            const entry = await load(spec, { refresh: refresh === "1", signal: controller.signal, allowCredits: prefetch !== "1", prefetch: prefetch === "1" });
             if (controller.signal.aborted) return;
             if (entry.pending || entry.unavailable) {
                 res.setHeader("Retry-After", entry.pending ? "3" : "60");
-                return res.status(503).json({ status: "unavailable", items: [] });
+                return res.status(503).json({ status: "unavailable", contentState: entry.pending ? "loading" : entry.quota ? "quota" : "source_unavailable", items: [] });
             }
-            if (!refresh) {
+            if (!refresh && (entry.items.length || !prefetch)) {
                 const maxAge = Math.max(0, Math.min(300, Math.floor((entry.expiresAt - Date.now()) / 1000)));
                 res.setHeader("Vercel-CDN-Cache-Control", entry.stale ? "public, s-maxage=15"
                     : `public, s-maxage=${maxAge}, stale-while-revalidate=30, stale-if-error=86400`);
             }
             return res.status(200).json({
-                status: "ok", expiresAt: entry.expiresAt, stale: Boolean(entry.stale), savedAt: entry.savedAt,
+                status: "ok", contentState: entry.stale ? "saved" : entry.items.length ? "ready" : "empty", expiresAt: entry.expiresAt, stale: Boolean(entry.stale), savedAt: entry.savedAt,
                 items: entry.items.map(item => ({ ...item, imageUrl: editorialImage(item.imageUrl) })),
                 enrichId: entry.items[0] && mayEnrich(entry.items[0]) ? entry.items[0].id : null,
             });

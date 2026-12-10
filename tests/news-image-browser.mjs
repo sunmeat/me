@@ -68,7 +68,7 @@ try {
     });
     await b.send("Fetch.enable", { patterns: [{ urlPattern: `${external}*` }] });
     await b.send("Page.addScriptToEvaluateOnNewDocument", {
-        source: 'sessionStorage.setItem("sunmeat-support-reminder-dismissed", "1")',
+        source: 'sessionStorage.setItem("sunmeat-support-reminder-dismissed", "1"); Object.defineProperty(navigator, "connection", { value: { saveData: true } })',
     });
     await b.navigate(`${url}/#news`);
     const image = 'document.querySelector(".news__media img")';
@@ -91,7 +91,7 @@ try {
                 viewport: document.documentElement.scrollWidth <= innerWidth,
                 over: media.width / media.height, button: ${link}.getBoundingClientRect().height,
                 positioned: ${width <= 430} ? media.bottom <= body.top : media.right <= body.left,
-                illustration: img.src.endsWith("/topics/openai.svg"),
+                illustration: img.src.endsWith("/companies/openai.svg"),
             };
         })()`);
         assert.ok(result.viewport && result.positioned && result.illustration, JSON.stringify({ width, result }));
@@ -106,7 +106,7 @@ try {
     for (const [idx, expected] of [[1, "cover"], [2, "fallback"], [3, "fallback"], [4, "fallback"], [5, "contain"],
         [6, "contain"], [7, "contain"], [8, "fallback"]]) {
         await b.evaluate(`${pager}[${idx}].click()`);
-        const source = expected === "fallback" ? "/topics/openai.svg" : `/${images[idx]}`;
+        const source = expected === "fallback" ? "/companies/openai.svg" : `/${images[idx]}`;
         try {
             await b.wait(`(${loaded}) && ${image}.src.endsWith(${JSON.stringify(source)})`);
         } catch (error) {

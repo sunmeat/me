@@ -1,6 +1,6 @@
 import * as newsApis from "./providers/news-apis.js";
 import * as searchApis from "./providers/search-apis.js";
-import { devCommunity, githubReleases, googleNews, hackerNews, officialSource } from "./public-providers.js";
+import { devCommunity, githubReleases, googleNews, hackerNews, officialSources } from "./public-providers.js";
 
 export const creditedProviders = [
     { id: "gnews", label: "GNews", env: "GNEWS_API_KEY", daily: 100, cost: 1, reset: "daily", load: newsApis.gnews },
@@ -23,13 +23,15 @@ export const creditedProviders = [
 export function selectProviders(topic) {
     const specialized = ["Mobile", "Frontend", "Backend", "Cloud"].includes(topic.category);
     return [
-        officialSource(topic),
-        { id: "google-news", label: "Google News", priority: 20, load: googleNews },
+        ...officialSources(topic),
+        { id: "google-news", label: "Google News", priority: 24, load: googleNews },
+        { id: "google-news", label: "Google News", priority: 55,
+            load: (spec, context) => googleNews({ ...spec, googleQuery: spec.expandedGoogleQuery }, context) },
         topic.language === "en" && {
-            id: "hacker-news", label: "Hacker News", priority: specialized ? 45 : 30, load: hackerNews,
+            id: "hacker-news", label: "Hacker News", priority: specialized ? 42 : 32, load: hackerNews,
         },
         topic.language === "en" && topic.devTag && {
-            id: "dev-community", label: "DEV Community", priority: specialized ? 18 : 40, load: devCommunity,
+            id: "dev-community", label: "DEV Community", priority: specialized ? 19 : 40, load: devCommunity,
         },
         topic.language === "en" && topic.repository && {
             id: "github", label: "GitHub Releases", priority: specialized ? 15 : 35, official: true,

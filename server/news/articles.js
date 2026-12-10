@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { editorialImage } from "../../src/shared/news-images.js";
 import { plainText } from "./rss.js";
+import { editorialExcerpt } from "./quality.js";
 
 const day = 86400000;
 const incidental = /\b(?:match highlights|player transfer|box office|celebrity gossip|election polling|campaign rally|sports scores)\b/i;
@@ -38,22 +39,28 @@ function dateOf(value, now) {
     return relative ? now - Number(relative[1]) * unit[relative[2].toLowerCase()] : Date.parse(value);
 }
 
-function scoreFor(topic, title, description, official, age) {
+function contains(text, phrase, japanese) {
+    const word = normalized(phrase);
+    if (!word) return false;
+    // Treat dotted/hyphenated product variants as normalized words. Latin terms in Japanese can touch kana.
+    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const edge = japanese ? "[a-z0-9+#]" : "[\\p{L}\\p{N}+#]";
+    return new RegExp(`(?<!${edge})${escaped}s?(?!${edge})`, "u").test(text);
+}
+
+function scoreFor(topic, title, description, official) {
     if (incidental.test(title)) return 0;
-    const headline = ` ${normalized(title)} `;
-    const body = ` ${normalized(`${title} ${description}`)} `;
-    const keywords = topic.aliases.map(normalized).filter(Boolean);
-    const japaneseMatch = text => topic.language === "ja" && keywords.some(keyword => {
-        const index = text.indexOf(keyword);
-        return index >= 0 && !/[a-z0-9]/i.test(text[index - 1] || "") &&
-            !/[a-z0-9]/i.test(text[index + keyword.length] || "");
-    });
-    const match = japaneseMatch(headline) || keywords.some(keyword => headline.includes(` ${keyword} `) || new RegExp(
-        ` ${keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}s `, "u",
-    ).test(headline));
-    const partial = japaneseMatch(body) || keywords.some(keyword => body.includes(` ${keyword} `));
-    if (!match && !partial && !official) return 0;
-    return Math.round((official ? 40 : 0) + (match ? 35 : partial ? 18 : 0) + (1 - age / (31 * day)) * 25);
+    const headline = normalized(title);
+    const body = normalized(`${title} ${description}`);
+    const has = (text, term) => contains(text, term, topic.language === "ja");
+    if (topic.exclude?.some(word => has(headline, word))) return 0;
+    const ambiguous = new Set((topic.ambiguous || []).map(normalized));
+    const context = official || topic.contextTerms?.some(term => has(body, term));
+    const matches = text => topic.aliases.some(term => has(text, term) &&
+        (!ambiguous.has(normalized(term)) || context));
+    if (matches(headline)) return official ? 76 : 62;
+    if (matches(body)) return official ? 61 : 47;
+    return official ? 58 : 0;
 }
 
 export function normalizeArticle(raw, topic, provider, now) {
@@ -62,19 +69,20 @@ export function normalizeArticle(raw, topic, provider, now) {
     const canonicalUrl = canonicalize(raw.canonical || originalUrl, raw.base);
     const published = dateOf(raw.publishedAt, now);
     const age = Math.max(0, now - published);
-    if (!title || !originalUrl || !canonicalUrl || !Number.isFinite(published) || published > now + 3600000 || age >= 31 * day) return null;
-    const description = plainText(raw.description).slice(0, 420);
-    const official = provider.official && (provider.id === "github" || topic.category === "Companies");
-    const relevanceScore = scoreFor(topic, title, description, official, age);
+    if (!title || !originalUrl || !canonicalUrl || !Number.isFinite(published) || published > now + 3600000 || age >= (topic.maxAgeDays || 31) * day) return null;
+    const official = Boolean(provider.official);
+    const description = editorialExcerpt(title, raw.description, { official });
+    const relevanceScore = scoreFor(topic, title, plainText(raw.description).slice(0, 650),
+        provider.trustedTopic || official && provider.id === "github");
     if (relevanceScore < 23) return null;
     const source = plainText(raw.source).slice(0, 90) || new URL(originalUrl).hostname.replace(/^www\./, "");
     return {
         id: createHash("sha256").update(canonicalUrl).digest("hex").slice(0, 32),
-        title, description, excerpt: description && description.toLowerCase() !== title.toLowerCase() ? description : "",
+        title, description, excerpt: description, official,
         imageUrl: editorialImage(raw.image, raw.base), imageKind: raw.imageKind || "provider", originalUrl, canonicalUrl,
         source, providerId: provider.id, provider: provider.label, author: plainText(raw.author).slice(0, 100),
         publishedAt: new Date(published).toISOString(), fetchedAt: new Date(now).toISOString(),
-        language: topic.language, category: topic.category, tags: [topic.name], relevanceScore,
+        language: provider.language || topic.language, category: topic.category, tags: [topic.name], relevanceScore,
     };
 }
 
@@ -93,10 +101,15 @@ export function sameStory(left, right) {
     return common >= 4 && common / (a.size + b.size - common) >= (left.source === right.source ? 0.68 : 0.76);
 }
 
-export function deduplicate(articles) {
+export function deduplicate(articles, now = Date.now()) {
     const results = [];
     const ranked = [...articles].sort((left, right) => right.relevanceScore - left.relevanceScore
         || Date.parse(right.publishedAt) - Date.parse(left.publishedAt));
     for (const article of ranked) if (!results.some(other => sameStory(article, other))) results.push(article);
-    return results;
+    const bucket = article => {
+        const age = now - Date.parse(article.publishedAt);
+        return age <= day ? 0 : age <= 7 * day ? 1 : age <= 30 * day ? 2 : 3;
+    };
+    return results.sort((left, right) => bucket(left) - bucket(right) || right.relevanceScore - left.relevanceScore
+        || Date.parse(right.publishedAt) - Date.parse(left.publishedAt));
 }

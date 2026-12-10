@@ -1,13 +1,13 @@
 import { NewsImage } from "./NewsImage.jsx";
 import { getTopicColor } from "./topic-color.js";
 
-export function NewsCard({ article, topic, locale, label, illustrationLabel }) {
+export function NewsCard({ article, topic, locale, label }) {
     const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(article.publishedAt));
     const color = getTopicColor(topic);
 
     return (
         <article className="news__card news__story">
-            <NewsImage article={article} topic={topic} illustrationLabel={illustrationLabel} />
+            <NewsImage article={article} topic={topic} />
             <div className="news__story-body">
                 <div className="news__card-top">
                     <span className="news__card-tag" style={{ color }}>{topic}</span>

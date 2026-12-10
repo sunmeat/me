@@ -1,0 +1,139 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { TOPICS } from "../src/shared/news-topics.js";
+import { articleBrand, brandImagePath, newsBrands } from "../src/shared/news-brands.js";
+import { getTopic } from "../server/news/topics.js";
+import { createAggregator, newsCacheKey } from "../server/news/aggregate.js";
+import { normalizeArticle } from "../server/news/articles.js";
+import { articleQuality, editorialExcerpt } from "../server/news/quality.js";
+import { memoryStore, update } from "../server/news/store.js";
+import { ProviderError } from "../server/news/http.js";
+
+const now = Date.parse("2026-12-10T10:00:00Z");
+const day = 86400000;
+const publicProvider = { label: "Engineering News", id: "public", averageMs: 500, cost: 0 };
+const excerpt = "The engineering team released tools so developers can diagnose application failures in production. The update also explains how to migrate existing projects and how to measure startup performance.";
+const raw = (title, options = {}) => ({
+    title, description: excerpt, source: "Engineering News",
+    link: `https://example.org/${encodeURIComponent(title)}`, publishedAt: new Date(now - 60000).toISOString(), ...options,
+});
+const normalize = (title, topic, description = excerpt) => normalizeArticle(raw(title, { description }),
+    getTopic(topic, "en-US"), publicProvider, now);
+
+test("64 stable configurations include bounded provider queries, aliases, sources and criteria", () => {
+    const ids = new Set();
+    for (const topic of TOPICS) {
+        const spec = getTopic(topic, "en-US");
+        ids.add(spec.id);
+        assert.ok(spec.primary.length >= 3 && spec.synonyms.length && spec.feeds.length, topic);
+        assert.ok(spec.repositories.length && spec.contextTerms.length && spec.exclude.length, topic);
+        assert.match(spec.googleQuery, / OR /);
+        assert.match(spec.expandedGoogleQuery, /when:90d/);
+        assert.doesNotMatch(spec.search, / OR |when:/);
+    }
+    assert.equal(ids.size, 64);
+});
+
+test("research accepts Android aliases, each technology of merged tags, and disambiguates short terms", () => {
+    assert.ok(normalize("Android Studio adds tools for SDK developers", "Android Development"));
+    assert.ok(normalize("Android rolls out a new platform release", "Android Development"));
+    assert.ok(normalize("AndroidX updates navigation libraries", "Android Development"));
+    assert.ok(normalize("Jetpack Compose introduces a new UI toolkit", "Android Development"));
+    assert.ok(normalize("Django adds a new migration feature", "Python & Django & FastAPI"));
+    assert.ok(normalize("FastAPI rolls out dependency changes", "Python & Django & FastAPI"));
+    assert.ok(normalize("NextJS adds a new framework update", "React & Next.js"));
+    assert.ok(normalize("RAG retrieves better evidence for an LLM", "RAG & Vector Search"));
+    assert.ok(normalize("MCP adds tools for agents", "Model Context Protocol (MCP)"));
+    for (const [title, topic] of [["Fans react to the finale","React & Next.js"], ["Taylor Swift announces live shows", "iOS & SwiftUI"],
+        ["MCP publishes council policy", "Model Context Protocol (MCP)"], ["The green rag is a household item", "RAG & Vector Search"],
+        ["Android television Black Friday deals", "Android Development"]]) {
+        assert.equal(normalize(title, topic, "This story covers the latest developments and observations in the area."), null);
+    }
+});
+
+test("rejects empty changelogs, headlines repeated as text, HTML chrome and accepts a substantive release", () => {
+    assert.equal(editorialExcerpt("v2.1.336", excerpt, { official: true }), "");
+    assert.equal(editorialExcerpt("Claude Code v2.1.336", "Full changelog\n\nclick here", { official: true }), "");
+    assert.equal(editorialExcerpt("Android Studio released today", "Android Studio released today"), "");
+    assert.equal(editorialExcerpt("Android Studio released today", "<nav>Read more</nav><p>Subscribe</p>"), "");
+    assert.ok(editorialExcerpt("Android Studio releases a new debugger", excerpt));
+    assert.ok(editorialExcerpt("Android Studio releases a new debugger",
+        "The new debugger makes it easier to diagnose stalled application launches across processes.", { official: true }));
+});
+
+test("uses qualified cached news immediately and cleans the old cache before counting; ranks newer items first", async () => {
+    const local = memoryStore();
+    const topic = getTopic("Android Development", "en-US");
+    const old = normalizeArticle(raw("Android Studio debuts a memory debugger", {
+        publishedAt: new Date(now - 52 * day).toISOString(),
+    }), topic, publicProvider, now);
+    assert.ok(old);
+    assert.equal(normalizeArticle(raw("Android adds another SDK", { publishedAt: new Date(now - 96 * day).toISOString() }),
+        topic, publicProvider, now), null);
+    await update(local, newsCacheKey(topic), () => ({
+        items: [{ ...old, title: "v2.1.336", excerpt: "", description: "" }], savedAt: now, expiresAt: now + day,
+    }));
+    let scans = 0;
+    const load = createAggregator({ store: null, local, now: () => now, log: () => {}, select: () => [{
+        ...publicProvider, async load() {
+            scans++;
+            return [raw("Android Studio debuts a memory debugger", { publishedAt: old.publishedAt }),
+                raw("Android Studio ships updated device tools")];
+        },
+    }] });
+    const first = await load(topic);
+    assert.deepEqual(first.items.map(item => item.title), [
+        "Android Studio ships updated device tools", "Android Studio debuts a memory debugger",
+    ]);
+    assert.deepEqual((await load(topic)).items, first.items);
+    assert.equal(scans, 1);
+});
+
+test("related tags share official feed fetches and background requests never use metered providers", async () => {
+    const local = memoryStore();
+    const store = { ...local, shared: true };
+    let calls = 0;
+    let metered = 0;
+    const load = createAggregator({ store, now: () => now, log: () => {}, env: { FAKE: "fixture" }, select: () => [{
+        ...publicProvider, id: "official-rss", official: true, feedUrl: "https://example.org/feed.xml",
+        async load() { calls++; return [raw("Android Studio publishes a Kotlin compiler update")]; },
+    }, {
+        ...publicProvider, id: "metered", cost: 1, env: "FAKE", production: true, confirmedFree: true, daily: 100,
+        async load() { metered++; return []; },
+    }] });
+    for (const title of ["Android Development", "Kotlin & Multiplatform"]) {
+        const result = await load(getTopic(title, "en-US"), { allowCredits: false, prefetch: true });
+        assert.equal(result.items.length, 1);
+    }
+    assert.equal(calls, 1);
+    assert.equal(metered, 0);
+});
+
+test("separates empty feeds, quota limits and errors without filling background cache with a negative result", async () => {
+    const make = (source, local = memoryStore()) => createAggregator({ store: null, local, now: () => now, log: () => {},
+        select: () => [{ ...publicProvider, load: source }] });
+    const topic = getTopic("OpenAI", "en-US");
+    assert.equal((await make(async () => [])(topic)).unavailable, false);
+    assert.equal((await make(async () => { throw new ProviderError(429, new Headers()); })(topic)).quota, true);
+    const store = memoryStore();
+    const empty = make(async () => [], store);
+    assert.equal((await empty(topic, { allowCredits: false, prefetch: true })).items.length, 0);
+    assert.equal((await store.read(newsCacheKey(topic))).value.expiresAt, undefined);
+});
+
+test("matches a named product or technology in an article ahead of the category and ships raster equivalents", async () => {
+    for (const [title, tag, id] of [
+        ["Suno launches a new music generation tool", "AI Music Generation", "suno"],
+        ["ACE Studio launches voice editing tools", "AI Music Generation", "ace-studio"],
+        ["Django publishes new releases", "Python & Django & FastAPI", "django"],
+        ["Claude Code releases a new agent SDK", "Anthropic", "claude-code"],
+    ]) {
+        const brand = articleBrand({ title, tags: [tag] });
+        assert.equal(brand.id, id);
+        assert.ok((await readFile(new URL(`../public${brandImagePath(brand, "png")}`, import.meta.url))).length > 0);
+    }
+    assert.ok(newsBrands.filter(brand => brand.logo).length >= 20);
+    assert.equal(newsBrands.find(brand => brand.id === "openai").logo, "");
+    assert.equal(articleQuality({ ...raw("v2.1.336"), originalUrl: "https://example.org/a" }), false);
+});

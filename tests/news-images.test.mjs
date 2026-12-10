@@ -11,7 +11,7 @@ import { publicAddress } from "../server/news/public-resource.js";
 const clean = "https://cdn.example.org/published/story-hero.jpg";
 test("resolver tries the original, theme and category exactly once each", () => {
     const images = resolveNewsImages({ imageUrl: clean, tags: ["OpenAI"], category: "Companies" });
-    assert.deepEqual(images.map(image => image.src), [clean, "/images/news/topics/openai.svg", "/images/news/categories/companies.svg"]);
+    assert.deepEqual(images.map(image => image.src), [clean, "/images/news/companies/openai.svg", "/images/news/topics/openai.svg", "/images/news/categories/companies.svg"]);
     assert.deepEqual(localNewsImages("New Topic", "Frontend"), ["/images/news/categories/frontend.svg"]);
     assert.deepEqual(localNewsImages("__proto__", "__proto__", "png"), ["/images/news/categories/ai-models.png"]);
     assert.equal(resolveNewsImages({ imageUrl: "", category: "Companies" }).length, 1);

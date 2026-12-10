@@ -20,7 +20,7 @@ const paid = { id: "metered", label: "Metered sample", env: "MOCK_KEY", cost: 1,
     averageMs: 500, monthly: 100, production: true, confirmedFree: true };
 const shared = () => ({ ...memoryStore(), shared: true });
 const raw = (title = "OpenAI introduces Codex for developers", url = "https://publisher.example/codex") => ({
-    title, link: url, publishedAt: new Date(today).toISOString(),
+    title, link: url, description: "OpenAI has published technical guidance for developers working with agents and their tools. The update describes new evaluation features and how to use them in existing workflows.", publishedAt: new Date(today).toISOString(),
 });
 const create = options => createAggregator({ store: null, now: () => today, log: () => {}, ...options });
 

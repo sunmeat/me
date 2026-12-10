@@ -1,3 +1,4 @@
+import { articleQuality } from "../news/quality.js";
 import { createAggregator, newsCacheKey } from "../news/aggregate.js";
 import { getTopic } from "../news/topics.js";
 import { resolveNewsImages } from "../../src/shared/news-images.js";
@@ -42,7 +43,7 @@ export function createPublisher({ config, store, aggregator = createAggregator({
                 return { status: state.blocked ? "paused" : "limited", queued: state.entries.filter(item => item.status === "pending").length };
             }
             const previous = state.entries.filter(item => item.status !== "pending");
-            const pending = state.entries.filter(item => item.status === "pending" &&
+            const pending = state.entries.filter(item => item.status === "pending" && articleQuality(item.article) &&
                 Date.parse(item.publishedAt) + config.maxAge > started);
             const unavailable = [...previous, ...pending];
             const last = previous.filter(entry => ["published", "uncertain"].includes(entry.status))
