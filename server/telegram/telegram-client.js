@@ -1,9 +1,9 @@
 import { resolveNewsImages } from "../../src/shared/news-images.js";
 import { downloadApprovedImage } from "../news/images/image-validator.js";
 
-const photoError = /(?:photo|image|webpage|wrong type of the web page content|wrong file identifier|failed to get http url content)/i;
+const photoError = /(?:photo|image|webpage|wrong type of the web page content|wrong file identifier|failed to get http url content|file is too big|file size|dimensions|\bmedia\b)/i;
 
-async function send(config, fetcher, method, payload, photo) {
+async function request(config, fetcher, method, payload, photo, log) {
     try {
         let body;
         let headers;
@@ -20,38 +20,74 @@ async function send(config, fetcher, method, payload, photo) {
         const response = await fetcher(`https://api.telegram.org/bot${config.token}/${method}`, {
             method: "POST", body, headers, signal: AbortSignal.timeout(4500), redirect: "error",
         });
-        const data = await response.json();
-        if (response.ok && data.ok === true && Number.isInteger(data.result?.message_id)) {
-            return { status: "published", messageId: data.result.message_id };
+        const data = await response.json().catch(() => null);
+        const code = response.ok && data?.ok === false && Number.isInteger(data.error_code) ? data.error_code : response.status;
+        log("telegram_response", { method, httpStatus: response.status, code, ok: data?.ok === true });
+        if (response.status >= 500) return { status: "uncertain", error: "telegram_server" };
+        if (response.ok && data?.ok === true) return { status: "ok", result: data.result };
+        if (code === 429) {
+            const retry = [data?.parameters?.retry_after, response.headers.get("retry-after")]
+                .map(Number).filter(value => Number.isSafeInteger(value) && value > 0);
+            return { status: "pending", error: "telegram_rate_limited", retryMs: Math.max(60, ...retry) * 1000 };
         }
-        if (response.status >= 500 || data.ok !== false) return { status: "uncertain", error: "telegram_unknown" };
-        const code = data.error_code;
-        if (code === 429 && response.status === 429) {
-            const retry = Math.max(Number(data.parameters?.retry_after) || 0, Number(response.headers.get("retry-after")) || 0, 60);
-            return { status: "pending", error: "telegram_rate_limited", retryMs: retry * 1000 };
+        if ([401, 403].includes(code)) {
+            return { status: "failed", error: code === 401 ? "telegram_unauthorized" : "telegram_forbidden", blocked: true };
         }
-        if ([401, 403].includes(code)) return { status: "failed", error: "telegram_access", blocked: true };
-        if (method === "sendPhoto" && response.status === 400 && code === 400 && photoError.test(data.description || "")) {
-            return { status: "bad-photo" };
+        if (code === 400) {
+            if (method === "sendPhoto" && photoError.test(data?.description || "")) {
+                return { status: "bad-photo" };
+            }
+            return { status: "failed", error: "telegram_bad_request" };
         }
-        return { status: "failed", error: "telegram_rejected" };
-    } catch {
+        if (data?.ok === false) return { status: "failed", error: "telegram_rejected" };
         return { status: "uncertain", error: "telegram_unknown" };
+    } catch {
+        log("telegram_transport_error", { method });
+        return { status: "uncertain", error: "telegram_transport" };
     }
 }
 
+export async function checkTelegramAccess(config, { fetcher = fetch, log = () => {} } = {}) {
+    const bot = await request(config, fetcher, "getMe", {}, null, log);
+    if (bot.status !== "ok") return bot;
+    if (!Number.isInteger(bot.result?.id) || bot.result.is_bot !== true) {
+        return { status: "failed", error: "telegram_invalid_bot" };
+    }
+    const member = await request(config, fetcher, "getChatMember", {
+        chat_id: config.chatId, user_id: bot.result.id,
+    }, null, log);
+    if (member.status !== "ok") return member;
+    if (member.result?.status === "creator" ||
+        (member.result?.status === "administrator" && member.result.can_post_messages === true)) {
+        return { status: "ok" };
+    }
+    return { status: "failed", error: "telegram_missing_post_permission", blocked: true };
+}
+
 export async function sendPublication(article, message, config, {
-    fetcher = fetch, download = downloadApprovedImage,
+    fetcher = fetch, download = downloadApprovedImage, log = () => {},
 } = {}) {
     const options = resolveNewsImages(article, { format: "png" });
     const { text, ...content } = message;
     const base = { chat_id: config.chatId, ...content };
+    const send = async (method, payload, photo) => {
+        const outcome = await request(config, fetcher, method, payload, photo, log);
+        if (outcome.status !== "ok") return outcome;
+        const messageId = outcome.result?.message_id;
+        if (!Number.isInteger(messageId) || messageId <= 0) {
+            return { status: "uncertain", error: "telegram_missing_message_id" };
+        }
+        return { status: "published", messageId };
+    };
+    // One image request leaves time for a text fallback within the cron deadline.
     for (const option of options) {
-        const photo = option.original ? await download(option.src, config.imageHosts)
+        const photo = option.original ? await download(option.src, config.imageHosts).catch(() => null)
             : new URL(option.src, "https://sunmeat.dev/").href;
         if (!photo) continue;
-        const result = await send(config, fetcher, "sendPhoto", { ...base, caption: text }, photo);
+        const result = await send("sendPhoto", { ...base, caption: text }, photo);
         if (result.status !== "bad-photo") return result;
+        log("photo_fallback", { reason: "telegram_bad_photo" });
+        break;
     }
-    return send(config, fetcher, "sendMessage", { ...base, text, link_preview_options: { is_disabled: true } });
+    return send("sendMessage", { ...base, text, link_preview_options: { is_disabled: true } });
 }

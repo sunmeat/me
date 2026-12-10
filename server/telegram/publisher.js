@@ -1,15 +1,19 @@
+import { randomUUID } from "node:crypto";
 import { articleQuality } from "../news/quality.js";
 import { createAggregator, newsCacheKey } from "../news/aggregate.js";
+import { FirestoreError } from "../news/store.js";
 import { getTopic } from "../news/topics.js";
 import { resolveNewsImages } from "../../src/shared/news-images.js";
 import { publicationDay } from "./config.js";
 import { formatPublication } from "./message-formatter.js";
 import { publicationRepository } from "./publication-repository.js";
-import { equivalent, publicationTopic, rankArticles, rotatingTopics, shortlist } from "./ranking.js";
-import { sendPublication } from "./telegram-client.js";
+import { equivalent, publicationTopic, rankArticles, rotatingTopics } from "./ranking.js";
+import { checkTelegramAccess, sendPublication } from "./telegram-client.js";
 
 const topicAt = index => getTopic(rotatingTopics[index % rotatingTopics.length], "en-US");
 const replace = (entries, record) => entries.map(item => item.hash === record.hash ? record : item);
+const compact = ({ article, ...record }) => ({ ...record, topic: record.topic || publicationTopic(article || record) });
+const logEvent = event => console[event.level === "error" ? "error" : "info"](JSON.stringify(event));
 
 async function cachedArticles(store, cursor) {
     const topics = new Set(Array.from({ length: 4 }, (_, offset) => topicAt(cursor + offset).name));
@@ -25,59 +29,129 @@ function queueEntry(article, now) {
     };
 }
 
-export function createPublisher({ config, store, aggregator = createAggregator({ store }), send = sendPublication, now = Date.now }) {
-    return async function publish() {
-        if (!config.enabled && !config.dryRun) return { status: "disabled" };
-        if (!config.configured) return { status: "unconfigured", dryRun: config.dryRun };
-        if (!store?.shared) return { status: "storage_unavailable", dryRun: config.dryRun };
+export function createPublisher({
+    config, store, aggregator = createAggregator({ store }), send = sendPublication,
+    checkAccess = checkTelegramAccess, now = Date.now, logger = logEvent,
+}) {
+    return async function publish(runId = randomUUID()) {
+        const started = now();
+        const log = (stage, fields = {}) => logger({ service: "telegram_publish", runId, stage,
+            elapsedMs: now() - started, ...fields });
+        const finish = (status, fields = {}) => {
+            log("complete", { status, ...fields });
+            return { status, runId, ...fields };
+        };
+        log("start", { dryRun: config.dryRun, enabled: config.enabled, sharedStorage: Boolean(store?.shared) });
+        if (!config.enabled && !config.dryRun) return finish("disabled");
+        if (!config.configured) return finish("unconfigured");
+        if (!store?.shared) return finish("storage_unavailable");
 
         const repository = publicationRepository(store);
         let owner;
         let attempted = false;
+        let messageId;
+        let access;
+        let stage = "acquire";
         try {
-            const started = now();
             const state = config.dryRun ? await repository.state() : await repository.acquire(started, publicationDay(started));
-            if (!state) return { status: "busy" };
-            owner = config.dryRun ? null : state.owner;
-            if (!config.dryRun && (state.blocked || state.retryAt > started || state.dailyCount >= config.limitPerDay)) {
-                return { status: state.blocked ? "paused" : "limited", queued: state.entries.filter(item => item.status === "pending").length };
+            if (!state) {
+                const latest = await repository.state();
+                log("lease_skipped", { activeLease: latest.leaseUntil > started, cooldown: latest.lastRunAt + 60000 > started });
+                return finish("busy");
             }
-            const previous = state.entries.filter(item => item.status !== "pending");
-            const pending = state.entries.filter(item => item.status === "pending" && articleQuality(item.article) &&
-                Date.parse(item.publishedAt) + config.maxAge > started);
-            const unavailable = [...previous, ...pending];
+            owner = config.dryRun ? null : state.owner;
+            const counts = {};
+            for (const entry of state.entries) counts[entry.status] = (counts[entry.status] || 0) + 1;
+            log("queue_loaded", { counts, cursor: state.cursor, dailyCount: state.dailyCount, dailyLimit: config.limitPerDay,
+                blocked: Boolean(state.blocked), retryAt: state.retryAt || null, lastAttemptAt: state.lastAttemptAt || null });
+            if (!config.dryRun && state.retryAt > started) {
+                return finish("pending", { reason: "telegram_cooldown", retryMs: state.retryAt - started });
+            }
+            if (!config.dryRun && state.dailyCount >= config.limitPerDay) return finish("limited");
+            if (!config.dryRun && state.blocked) {
+                stage = "check_blocked_access";
+                access = await checkAccess(config, { log });
+                log("bot_access", { status: access.status, reason: access.error });
+                if (access.status !== "ok") return finish("paused", { reason: access.error, retryMs: access.retryMs });
+                if (!await repository.change(owner, now(), latest => ({ ...latest, blocked: false }))) {
+                    return finish("storage_unavailable", { stage });
+                }
+            }
+
+            stage = "selection";
+            const previous = state.entries.filter(item => item.status !== "pending").map(compact);
+            const rejectedPending = {};
+            const pending = state.entries.filter(item => {
+                if (item.status !== "pending") return false;
+                const reason = !articleQuality(item.article) ? "quality" :
+                    Date.parse(item.publishedAt) + config.maxAge <= started ? "freshness" :
+                    previous.some(entry => equivalent(item, entry)) ? "duplicate" :
+                    !formatPublication(item.article, started) ? "invalid_caption" : null;
+                if (reason) rejectedPending[reason] = (rejectedPending[reason] || 0) + 1;
+                return !reason;
+            });
+            log("queue_screened", { pending: pending.length, rejected: rejectedPending });
             const last = previous.filter(entry => ["published", "uncertain"].includes(entry.status))
                 .sort((a, b) => (b.sentAt || b.updatedAt) - (a.sentAt || a.updatedAt))[0];
-            const lastTopic = publicationTopic(last?.article || last);
+            const lastTopic = last?.topic;
             const different = item => Boolean(lastTopic && publicationTopic(item.article || item) !== lastTopic);
-            let advance = 1;
+            let advance = 0;
+            let selected = [];
 
-            async function candidates(items) {
-                const ranked = rankArticles(items, config, now()).sort((a, b) => Number(different(b)) - Number(different(a)));
-                const selected = shortlist(ranked, unavailable, Math.max(5, config.limitPerRun));
+            async function candidates(items, source, topic) {
+                const rejected = {};
+                const ranked = rankArticles(items, config, now(), rejected)
+                    .sort((a, b) => Number(different(b)) - Number(different(a)));
                 const accepted = [];
-                for (const article of selected) {
-                    if (accepted.length === config.limitPerRun) break;
-                    if (!await repository.known(article)) accepted.push(queueEntry(article, now()));
+                let duplicates = 0;
+                let deferred = 0;
+                for (const article of ranked) {
+                    if ([...previous, ...pending, ...selected, ...accepted].some(entry => equivalent(article, entry))) {
+                        duplicates++;
+                    } else if (!formatPublication(article, now())) {
+                        rejected.invalid_caption = (rejected.invalid_caption || 0) + 1;
+                    } else if (accepted.length >= config.limitPerRun) {
+                        deferred++;
+                    } else if (await repository.known(article)) {
+                        duplicates++;
+                    } else {
+                        accepted.push(queueEntry(article, now()));
+                    }
                 }
+                log("candidates_screened", { source, topic, found: items.length, rejected, duplicates, deferred, candidates: accepted.length });
                 return accepted;
             }
 
-            let selected = await candidates(await cachedArticles(store, state.cursor));
-            const available = [...pending, ...selected];
+            selected = await candidates(await cachedArticles(store, state.cursor), "cache");
             const due = !(state.lastAttemptAt + config.minInterval > started);
-            const hasAlternative = available.some(item => different(item) && item.nextAttemptAt <= started);
-            if (!config.dryRun && due && (!available.length || (lastTopic && !hasAlternative))) {
-                // Refresh at most one rotating topic, not every company or OpenAI on every run.
-                const offset = topicAt(state.cursor).name === lastTopic ? 1 : 0;
-                advance += offset;
-                const generated = await aggregator(topicAt(state.cursor + offset), {
-                    refresh: true, allowCredits: config.allowCredits, signal: AbortSignal.timeout(10000),
-                }).catch(() => null);
-                const extra = await candidates(generated?.items || []);
-                selected = [...selected, ...extra.filter(item => !selected.some(entry => equivalent(item, entry)))]
-                    .sort((a, b) => Number(different(b)) - Number(different(a)))
-                    .slice(0, config.limitPerRun);
+            const hasEligible = () => [...pending, ...selected].some(item => item.nextAttemptAt <= now());
+            const hasAlternative = () => [...pending, ...selected].some(item => different(item) && item.nextAttemptAt <= now());
+            let refreshFailures = 0;
+            if (!config.dryRun && due) {
+                const deadline = now() + 17000;
+                for (let requests = 0; requests < 3 && now() < deadline; requests++) {
+                    if (hasEligible() && (!lastTopic || hasAlternative())) break;
+                    let topic = topicAt(state.cursor + advance++);
+                    if (topic.name === lastTopic) topic = topicAt(state.cursor + advance++);
+                    const timeout = Math.min(8500, Math.max(1, deadline - now()));
+                    log("topic_refresh", { topic: topic.name, request: requests + 1, timeoutMs: timeout });
+                    let generated;
+                    try {
+                        generated = await aggregator(topic, { refresh: true, allowCredits: false,
+                            signal: AbortSignal.timeout(timeout) });
+                    } catch {
+                        log("topic_refresh_error", { topic: topic.name, reason: "refresh_failed" });
+                        refreshFailures++;
+                        continue;
+                    }
+                    log("topic_refresh_result", { topic: topic.name, found: generated.items.length,
+                        unavailable: Boolean(generated.unavailable), quota: Boolean(generated.quota),
+                        pending: Boolean(generated.pending), stale: Boolean(generated.stale) });
+                    if (generated.unavailable && !generated.quota && !generated.pending) refreshFailures++;
+                    const extra = await candidates(generated.items, "refresh", topic.name);
+                    selected = [...selected, ...extra].sort((a, b) => Number(different(b)) - Number(different(a)))
+                        .slice(0, config.limitPerRun);
+                }
             }
 
             if (config.dryRun) {
@@ -92,67 +166,110 @@ export function createPublisher({ config, store, aggregator = createAggregator({
                             ? "approved_original" : options.length ? "illustration" : "text",
                     }];
                 });
-                return { status: "dry_run", candidates: preview, configured: true };
+                log("complete", { status: "dry_run", candidates: preview.length });
+                return { status: "dry_run", runId, candidates: preview, configured: true };
             }
 
-            const next = await repository.change(owner, now(), latest => ({
-                ...latest, cursor: (latest.cursor + advance) % rotatingTopics.length,
-                entries: [...previous, ...pending, ...selected].slice(-240),
-            }));
-            if (!next) return { status: "storage_unavailable" };
+            stage = "queue_write";
             const queue = [...pending, ...selected];
-            if (next.lastAttemptAt + config.minInterval > now()) return { status: "queued", queued: queue.length };
-            const eligible = queue.filter(item => item.nextAttemptAt <= now() &&
-                !previous.some(entry => equivalent(item, entry)));
-            const candidate = eligible.find(different) || eligible[0];
-            if (!candidate) return { status: queue.length ? "queued" : "no_news", queued: queue.length };
-            const message = formatPublication(candidate.article, now());
-            if (!message) {
-                await repository.change(owner, now(), latest => ({
-                    ...latest, entries: replace(latest.entries, { ...candidate, status: "failed", error: "invalid_caption", updatedAt: now() }),
-                }));
-                return { status: "no_news" };
+            const next = await repository.change(owner, now(), latest => ({
+                ...latest, cursor: (latest.cursor + Math.max(1, advance)) % rotatingTopics.length,
+                entries: [...previous, ...queue].slice(-240),
+            }));
+            if (!next) return finish("storage_unavailable", { stage });
+            log("queue_saved", { queued: queue.length, candidates: selected.length, cursor: next.cursor });
+            if (next.lastAttemptAt + config.minInterval > now()) return finish("queued", { queued: queue.length, reason: "minimum_interval" });
+            stage = "candidate_history";
+            let candidate;
+            const eligible = queue.filter(item => item.nextAttemptAt <= now())
+                .sort((a, b) => Number(different(b)) - Number(different(a)));
+            let historyDuplicates = 0;
+            for (const entry of eligible) {
+                const known = await repository.known(entry);
+                if (!known || (known.hash === entry.hash && known.status === "pending" && known.nextAttemptAt <= now())) {
+                    candidate = entry;
+                    break;
+                }
+                historyDuplicates++;
+            }
+            if (historyDuplicates) {
+                const duplicates = new Set(eligible.slice(0, historyDuplicates).map(item => item.hash));
+                if (!await repository.change(owner, now(), latest => ({
+                    ...latest, entries: latest.entries.filter(item => !duplicates.has(item.hash)),
+                }))) return finish("storage_unavailable", { stage });
+            }
+            const queued = queue.length - historyDuplicates;
+            log("candidate_selection", { eligible: eligible.length, historyDuplicates, candidates: Number(Boolean(candidate)) });
+            if (!candidate) return finish(queued ? "queued" : refreshFailures ? "news_unavailable" : "no_news", { queued });
+
+            stage = "bot_access";
+            if (!access) {
+                access = await checkAccess(config, { log });
+                log("bot_access", { status: access.status, reason: access.error });
+            }
+            if (access.status !== "ok") {
+                if ((access.blocked || access.retryMs) && !await repository.change(owner, now(), latest => ({
+                    ...latest, blocked: Boolean(access.blocked), retryAt: access.retryMs ? now() + access.retryMs : 0,
+                }))) return finish("storage_unavailable", { stage });
+                return finish(access.retryMs ? "pending" : "telegram_unavailable", { reason: access.error, retryMs: access.retryMs });
             }
 
+            stage = "reserve";
+            const message = formatPublication(candidate.article, now());
             const reserved = { ...candidate, attempts: candidate.attempts + 1, status: "reserved", updatedAt: now() };
             const day = publicationDay(now());
             const locked = await repository.change(owner, now(), latest => {
                 const count = latest.day === day ? latest.dailyCount : 0;
-                if (count >= config.limitPerDay) return null;
+                if (count >= config.limitPerDay || !latest.entries.some(entry => entry.hash === candidate.hash)) return null;
                 return {
                     ...latest, day, dailyCount: count + 1, lastAttemptAt: now(),
                     entries: replace(latest.entries, reserved),
                 };
             });
-            if (!locked || !await repository.protect(reserved, now())) return { status: "storage_unavailable" };
+            if (!locked || !await repository.protect(reserved, now())) return finish("storage_unavailable", { stage });
+            log("reserved", { attempts: reserved.attempts, dailyCount: locked.dailyCount });
 
+            stage = "verify_lease";
             const beforeSend = await repository.state();
             if (beforeSend.owner !== owner || beforeSend.leaseUntil - now() < 30000) {
-                return { status: "storage_unavailable" };
+                return finish("storage_unavailable", { stage });
             }
-            let result;
-            try {
-                attempted = true;
-                result = await send(reserved.article, message, config);
-            } catch {
-                result = { status: "uncertain", error: "telegram_unknown" };
-            }
+            stage = "send";
+            attempted = true;
+            const result = await send(reserved.article, message, config, { log });
+            messageId = result.status === "published" ? result.messageId : undefined;
+            log("delivery", { status: result.status, reason: result.error, message_id: messageId, retryMs: result.retryMs });
             const outcome = {
                 ...reserved, status: result.status === "pending" && reserved.attempts >= 3 ? "failed" : result.status,
-                error: result.error || null, updatedAt: now(), sentAt: result.status === "published" ? now() : null,
-                messageId: result.messageId || null, nextAttemptAt: result.retryMs ? now() + result.retryMs : 0,
+                error: result.error || null, updatedAt: now(), sentAt: messageId ? now() : null,
+                messageId: messageId || null, nextAttemptAt: result.retryMs ? now() + result.retryMs : 0,
             };
-            if (!await repository.writeOutcome(outcome)) return { status: "uncertain" };
+            stage = "persist_receipt";
+            if (!await repository.writeOutcome(outcome)) return finish("uncertain", { stage, message_id: messageId });
+            stage = "persist_queue";
             const persisted = await repository.change(owner, now(), latest => ({
-                ...latest, entries: replace(latest.entries, outcome), retryAt: outcome.nextAttemptAt,
+                ...latest, entries: replace(latest.entries, outcome.status === "pending" ? outcome : compact(outcome)),
+                retryAt: outcome.nextAttemptAt,
                 dailyCount: ["published", "uncertain"].includes(outcome.status) ? latest.dailyCount : latest.dailyCount - 1,
                 lastAttemptAt: now(), blocked: Boolean(result.blocked),
             }));
-            return { status: persisted ? outcome.status : "uncertain", queued: Math.max(0, queue.length - 1) + Number(outcome.status === "pending") };
-        } catch {
-            return { status: attempted ? "uncertain" : "storage_unavailable", dryRun: config.dryRun };
+            if (!persisted) return finish("uncertain", { stage, message_id: messageId });
+            log("outcome_saved", { status: outcome.status, dailyCount: persisted.dailyCount, message_id: messageId });
+            return finish(outcome.status, { queued: queued - 1 + Number(outcome.status === "pending"),
+                reason: outcome.error || undefined, message_id: messageId, retryMs: result.retryMs });
+        } catch (error) {
+            const details = error instanceof FirestoreError ? { operation: error.operation, upstreamStatus: error.status } : {};
+            log("stage_error", { failedStage: stage, level: "error", ...details });
+            return finish(attempted ? "uncertain" : "storage_unavailable", { stage, message_id: messageId });
         } finally {
-            if (owner) await repository.release(owner).catch(() => null);
+            if (owner) {
+                try {
+                    log("lease_release", { released: Boolean(await repository.release(owner)) });
+                } catch (error) {
+                    log("lease_release", { released: false, level: "error",
+                        upstreamStatus: error instanceof FirestoreError ? error.status : undefined });
+                }
+            }
         }
     };
 }

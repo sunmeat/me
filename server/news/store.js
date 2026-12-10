@@ -16,6 +16,14 @@ export function memoryStore() {
     };
 }
 
+export class FirestoreError extends Error {
+    constructor(operation, status) {
+        super(`News cache ${operation} failed`);
+        this.operation = operation;
+        this.status = status;
+    }
+}
+
 export function firestoreStore(env = process.env, fetcher = fetch) {
     if (env.NEWS_FIRESTORE_SPARK !== "true" || !env.NEWS_FIRESTORE_SERVICE_ACCOUNT) return null;
     let identity;
@@ -46,7 +54,7 @@ export function firestoreStore(env = process.env, fetcher = fetch) {
                     grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${message}.${signature}`,
                 }),
             });
-            if (!response.ok) throw new Error("News cache authentication failed");
+            if (!response.ok) throw new FirestoreError("authentication", response.status);
             const data = await response.json();
             if (!data.access_token || !data.expires_in) throw new Error("Invalid news cache token");
             token = { value: data.access_token, expires: Date.now() + (data.expires_in - 120) * 1000 };
@@ -68,7 +76,7 @@ export function firestoreStore(env = process.env, fetcher = fetch) {
         async read(key) {
             const response = await call(key);
             if (response.status === 404) return { value: null, version: null };
-            if (!response.ok) throw new Error("News cache read failed");
+            if (!response.ok) throw new FirestoreError("read", response.status);
             const document = await response.json();
             return { value: JSON.parse(document.fields.payload.stringValue), version: document.updateTime };
         },
@@ -79,7 +87,7 @@ export function firestoreStore(env = process.env, fetcher = fetch) {
                 method: "PATCH", body: JSON.stringify({ fields: { payload: { stringValue: JSON.stringify(value) } } }),
             }, query);
             if ([404, 409, 412].includes(response.status)) return false;
-            if (!response.ok) throw new Error("News cache write failed");
+            if (!response.ok) throw new FirestoreError("write", response.status);
             return true;
         },
     };

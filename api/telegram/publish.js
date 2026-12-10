@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { firestoreStore } from "../../server/news/store.js";
 import { telegramConfig } from "../../server/telegram/config.js";
 import { createPublisher } from "../../server/telegram/publisher.js";
@@ -6,6 +6,13 @@ import { createPublisher } from "../../server/telegram/publisher.js";
 const digest = value => createHash("sha256").update(value).digest();
 const config = telegramConfig();
 const publish = createPublisher({ config, store: firestoreStore() });
+
+const errors = {
+    unconfigured: 503, storage_unavailable: 503, news_unavailable: 502,
+    failed: 502, uncertain: 502, paused: 503, pending: 429, telegram_unavailable: 502,
+};
+
+const noErrors = new Set(["published", "dry_run", "disabled", "busy", "limited", "queued", "no_news"]);
 
 export function createTelegramHandler({ secret = config.secret, run = publish, now = Date.now } = {}) {
     let limitUntil = 0;
@@ -33,7 +40,15 @@ export function createTelegramHandler({ secret = config.secret, run = publish, n
             res.setHeader("Retry-After", "60");
             return res.status(429).json({ status: "limited" });
         }
-        return res.status(200).json(await run());
+        const runId = randomUUID();
+        try {
+            const result = await run(runId);
+            if (result.retryMs > 0) res.setHeader("Retry-After", String(Math.ceil(result.retryMs / 1000)));
+            return res.status(noErrors.has(result.status) ? 200 : (errors[result.status] ?? 500)).json(result);
+        } catch {
+            console.error(JSON.stringify({ service: "telegram_publish", runId, stage: "handler_error" }));
+            return res.status(500).json({ status: "internal_error", runId });
+        }
     };
 }
 

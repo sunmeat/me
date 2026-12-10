@@ -52,25 +52,33 @@ const normalizedTitle = title => title.normalize("NFKD").toLowerCase().replace(/
     .replace(/[^a-z0-9]+/g, " ").trim();
 const hash = value => createHash("sha256").update(value).digest("hex");
 
-export function rankArticles(articles, config, now) {
+export function rankArticles(articles, config, now, rejected = {}) {
+    const reject = reason => {
+        rejected[reason] = (rejected[reason] || 0) + 1;
+        return [];
+    };
     return articles.flatMap(article => {
-        if (!articleQuality(article) || article.language !== "en" || !Array.isArray(article.tags) ||
-            !article.tags.some(tag => rotatingTopics.includes(tag))) return [];
+        if (!article || !Number.isFinite(Date.parse(article.publishedAt))) return reject("invalid_date");
+        if (article.language !== "en") return reject("language");
+        if (!Array.isArray(article.tags) || !article.tags.some(tag => rotatingTopics.includes(tag))) return reject("topic");
         if (!config.allowCredits && (metered.has(article.providerId) || metered.has(article.provider) ||
-            article.providerId === "dev-community" || article.provider === "DEV Community")) return [];
+            article.providerId === "dev-community" || article.provider === "DEV Community")) return reject("provider");
         const title = article.title || "";
         const excerpt = article.excerpt || article.description || "";
         const url = canonicalize(article.canonicalUrl || article.originalUrl);
         const age = now - Date.parse(article.publishedAt);
-        if (!url || !Number.isFinite(age) || age < -300000 || age > config.maxAge ||
-            excerpt.length < 45 || noise.test(title) || !ai.test(`${title} ${excerpt}`) ||
-            !event.test(`${title} ${excerpt}`) || !looksEnglish(title, 1) || !looksEnglish(excerpt)) return [];
+        if (!url) return reject("invalid_url");
+        if (age < -300000 || age > config.maxAge) return reject("freshness");
+        if (!articleQuality(article)) return reject("quality");
+        if (noise.test(title)) return reject("editorial_noise");
+        if (!looksEnglish(`${title} ${excerpt}`)) return reject("language_heuristic");
         const official = officialHosts.test(new URL(url).hostname);
         const normalized = normalizedTitle(title);
         return [{
             ...article, title, excerpt, canonicalUrl: url, official, normalizedTitle: normalized,
             hash: hash(url), storyHash: hash(normalized),
             score: (official ? 35 : 0) + (event.test(title) ? 15 : 0) + Math.min(article.relevanceScore || 0, 85) * 0.25
+                + (ai.test(`${title} ${excerpt}`) ? 5 : 0) + (event.test(excerpt) ? 5 : 0)
                 + (1 - Math.max(age, 0) / config.maxAge) * 35,
         }];
     }).sort((a, b) => b.score - a.score);
