@@ -34,7 +34,7 @@ export function publicationTopic(article) {
 
 const metered = new Set(creditedProviders.flatMap(p => [p.id, p.label]));
 const noise = /\b(?:best prompts|top \d+|you won't believe|sponsored|buy now|rumou?rs?|unconfirmed|how to|tutorial|election|political party|football|celebrit(?:y|ies)|giveaway)\b/i;
-const ai = /\b(?:ai|llms?|gpt|chatgpt|gemini|claude|openai|anthropic|deepseek|models?|inference|agentic|agents?|codex|robotics|agi|mcp|benchmarks?|grok|copilot|qwen|deepmind|neural)\b/i;
+const ai = /\b(?:ai|llms?|gpt|chatgpt|gemini|claude|openai|anthropic|deepseek|models?|inference|agentic|agents?|codex|robotics|agi|mcp|benchmarks?|grok|copilot|qwen|deepmind|neural|nvidia|blackwell|llama|mistral|hugging face|xai|machine learning|generative|transcription|speech recognition|music synthesis)\b/i;
 const event = /\b(?:introduc\w*|launch\w*|releas\w*|announc\w*|publish\w*|research|study|rais\w*|funding|benchmark\w*|updat\w*|partner\w*|train\w*|deploy\w*)\b/i;
 const officialHosts = /(?:^|\.)(?:openai\.com|anthropic\.com|deepmind\.google|blog\.google|microsoft\.com|nvidia\.com|huggingface\.co|mistral\.ai|deepseek\.com|meta\.com|x\.ai|qwenlm\.github\.io)$/i;
 const englishWords = /\b(?:the|of|and|to|with|for|from|in|on|is|are|has|have|new|now|by|their|this|our|your|how|that|can|its|model|research|update|launches|introduces|announces|released|brings|announced|releases|introducing|trained)\b/gi;
