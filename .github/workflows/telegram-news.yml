@@ -1,0 +1,40 @@
+name: Telegram AI news
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: telegram-ai-news
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Request publication
+        env:
+          TELEGRAM_PUBLISH_SECRET: ${{ secrets.TELEGRAM_PUBLISH_SECRET }}
+        run: |
+          set -eu
+          if [ -z "$TELEGRAM_PUBLISH_SECRET" ]; then
+            echo 'Telegram publish secret is not configured. Skipping.'
+            exit 0
+          fi
+          response=$(mktemp)
+          trap 'rm -f "$response"' EXIT
+          status=$(curl --silent --show-error --max-time 40 --output "$response" --write-out '%{http_code}' \
+            --request POST --header "Authorization: Bearer $TELEGRAM_PUBLISH_SECRET" \
+            https://sunmeat.dev/api/telegram/publish)
+          if [ "$status" != 200 ]; then
+            echo "Publication endpoint HTTP $status."
+            exit 1
+          fi
+          result=$(jq -r '.status // "unknown"' "$response")
+          case "$result" in
+            dry_run|disabled|unconfigured|busy|limited|queued|no_news|published|pending) echo "Telegram run: $result." ;;
+            storage_unavailable|paused|failed|uncertain) echo "Telegram run requires review: $result."; exit 1 ;;
+            *) echo 'Publication endpoint returned an unexpected status.'; exit 1 ;;
+          esac
