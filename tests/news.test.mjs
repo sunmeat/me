@@ -15,7 +15,7 @@ import { getTopic } from "../server/news/topics.js";
 
 const today = Date.parse("2026-10-01T12:00:00Z");
 const spec = getTopic("OpenAI", "en-US");
-const github = { id: "github", label: "GitHub", cost: 0, averageMs: 500, production: true };
+const github = { id: "test-rss", label: "GitHub", cost: 0, averageMs: 500, production: true };
 const paid = { id: "metered", label: "Metered sample", env: "MOCK_KEY", cost: 1, daily: 2,
     averageMs: 500, monthly: 100, production: true, confirmedFree: true };
 const shared = () => ({ ...memoryStore(), shared: true });

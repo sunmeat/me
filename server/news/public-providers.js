@@ -1,5 +1,6 @@
 import { request } from "./http.js";
 import { parseFeed } from "./rss.js";
+import { isGitHubReleaseUrl } from "./quality.js";
 
 export const googleNews = async (topic, context) => parseFeed(await request(context, "https://news.google.com/rss/search", {
     xml: true, sameEndpointRedirects: 1,
@@ -7,11 +8,10 @@ export const googleNews = async (topic, context) => parseFeed(await request(cont
 }), { source: "Google News", google: true });
 
 export function officialSources(topic) {
-    return topic.feeds.slice(0, 3).map(({ label, url }, index) => ({
-        id: "official-rss", scope: url, feedUrl: url, label, priority: (topic.language === "en" ? 5 : 30) + index, language: "en",
-        official: true,
+    return topic.feeds.filter(feed => !isGitHubReleaseUrl(feed.url)).slice(0, 3).map(({ label, url, official = true }, index) => ({
+        id: official ? "official-rss" : "editorial-rss", scope: url, feedUrl: url, label, priority: (topic.language === "en" ? (official ? 5 : 12) : 30) + index, language: "en",
+        official,
         trustedTopic: (label === "Android Developers" && topic.name === "Android Development") ||
-            (label === "Claude Code Releases" && topic.name === "Anthropic") ||
             (label === "Kotlin" && topic.name === "Kotlin & Multiplatform") ||
             (label === "Apple Developer" && topic.name === "iOS & SwiftUI") ||
             (label === "OpenAI" && topic.name === "OpenAI"),
@@ -40,15 +40,3 @@ export async function hackerNews(topic, context) {
     }));
 }
 
-export async function githubReleases(topic, context) {
-    const releases = await request(context, `https://api.github.com/repos/${topic.repository}/releases`, {
-        query: { per_page: 15 }, headers: { "X-GitHub-Api-Version": "2022-11-28" },
-    });
-    return releases.filter(release => !release.draft).map(release => ({
-        title: `${topic.repository.split("/")[1]} ${release.name || release.tag_name}`,
-        link: release.html_url, publishedAt: release.published_at,
-        source: topic.repository, author: release.author?.login,
-        description: (release.body || "").replace(/^#{1,6}.*$|^\s*(?:\*\*Full Changelog\*\*|Full Changelog).*$/gmi, "")
-            .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/https?:\/\/[^\s]+/g, "").trim().slice(0, 750),
-    }));
-}

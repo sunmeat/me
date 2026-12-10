@@ -11,12 +11,15 @@ const minute = 60000;
 const staleWindow = 7 * 86400000;
 const budget = 8500;
 const target = 12;
-const qualityVersion = 3;
+const qualityVersion = 4;
 export const newsCacheKey = topic => `feed:${topic.locale}:${topic.name}`;
 const stale = (entry, now) => entry?.items?.length && entry.savedAt + staleWindow > now ? entry : null;
 const removeLowQuality = entry => {
     if (!entry?.items) return entry;
-    const items = entry.items.filter(articleQuality);
+    const items = deduplicate(entry.items.filter(articleQuality).map(item => {
+        const excerpt = editorialExcerpt(item.title, item.excerpt || item.description, { official: item.official === true || item.providerId === "official-rss" });
+        return { ...item, excerpt, description: excerpt };
+    }));
     const valid = items.length || (!entry.items.length && entry.qualityVersion === qualityVersion);
     return { ...entry, items, expiresAt: valid ? entry.expiresAt : 0 };
 };

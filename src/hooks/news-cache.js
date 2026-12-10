@@ -3,7 +3,7 @@ import { newsKey } from "../shared/news-topics.js";
 const memory = new Map();
 const flights = new Map();
 const requested = new Set();
-const version = "3";
+const version = "4";
 const keyFor = (topic, locale) => `v${version}:${newsKey(topic, locale)}`;
 const maxAge = 7 * 86400000;
 let database;

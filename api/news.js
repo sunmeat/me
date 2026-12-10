@@ -34,7 +34,7 @@ export function createNewsHandler({ load = getNews, loadMetadata = enrich } = {}
         const { topic = DEFAULT_TOPIC, locale = "en-US", refresh, article, prefetch, v } = req.query || {};
         if (!allowed.has(topic) || typeof locale !== "string" || !Object.hasOwn(NEWS_LOCALES, locale) ||
             Object.keys(req.query || {}).some(key => !accepted.has(key)) ||
-            (refresh !== undefined && refresh !== "1") || (v !== undefined && v !== "3") ||
+            (refresh !== undefined && refresh !== "1") || (v !== undefined && !["3", "4"].includes(v)) ||
             (prefetch !== undefined && (prefetch !== "1" || Boolean(article))) ||
             (article !== undefined && (typeof article !== "string" || !/^[a-f0-9]{32}$/.test(article) || refresh))) {
             return res.status(400).json({ status: "error" });

@@ -172,12 +172,17 @@ export function createPublisher({
                     !formatPublication(item.article, started) ? "invalid_caption" : null;
                 if (reason) rejectedPending[reason] = (rejectedPending[reason] || 0) + 1;
                 return !reason;
-            });
+            }).map(item => {
+                const article = rankArticles([item.article], { ...config, allowCredits: true }, started)[0];
+                return article ? { ...item, article } : null;
+            }).filter(Boolean);
             log("queue_screened", { pending: pending.length, rejected: rejectedPending });
             const last = previous.filter(entry => ["published", "uncertain"].includes(entry.status))
                 .sort((a, b) => (b.sentAt || b.updatedAt) - (a.sentAt || a.updatedAt))[0];
             const lastTopic = last?.topic;
             const different = item => Boolean(lastTopic && publicationTopic(item.article || item) !== lastTopic);
+            const priority = item => (item.article?.score || item.score || 0) + (different(item) ? 16 : 0);
+            const byPriority = (a, b) => priority(b) - priority(a);
             let advance = fallback?.advance || 0;
             let selected = [];
             let archiveItems = [];
@@ -187,7 +192,7 @@ export function createPublisher({
                 archiveItems.push(...items);
                 // Reading already-cached news consumes no provider credits. Live refreshes remain free-only.
                 const ranked = rankArticles(items, source === "cache" || source === "cache_fallback" ? { ...config, allowCredits: true } : config, now(), rejected)
-                    .sort((a, b) => Number(different(b)) - Number(different(a)));
+                    .sort(byPriority);
                 const accepted = [];
                 let duplicates = 0;
                 let deferred = 0;
@@ -238,7 +243,7 @@ export function createPublisher({
                         pending: Boolean(generated.pending), stale: Boolean(generated.stale) });
                     if (generated.unavailable && !generated.quota && !generated.pending) refreshFailures++;
                     const extra = await candidates(generated.items, "refresh", topic.name);
-                    selected = [...selected, ...extra].sort((a, b) => Number(different(b)) - Number(different(a)))
+                    selected = [...selected, ...extra].sort(byPriority)
                         .slice(0, config.limitPerRun);
                 }
             }
@@ -274,7 +279,7 @@ export function createPublisher({
             stage = "candidate_history";
             let candidate;
             const eligible = queue.filter(item => item.nextAttemptAt <= now())
-                .sort((a, b) => Number(different(b)) - Number(different(a)));
+                .sort(byPriority);
             let historyDuplicates = 0;
             for (const entry of eligible) {
                 const known = await repository.known(entry);

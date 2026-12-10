@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { articleQuality } from "../news/quality.js";
+import { articleQuality, editorialIssue, editorialImpact, editorialExcerpt } from "../news/quality.js";
 import { canonicalize, sameStory } from "../news/articles.js";
 import { creditedProviders } from "../news/provider-registry.js";
 
@@ -64,20 +64,22 @@ export function rankArticles(articles, config, now, rejected = {}) {
         if (!config.allowCredits && (metered.has(article.providerId) || metered.has(article.provider) ||
             article.providerId === "dev-community" || article.provider === "DEV Community")) return reject("provider");
         const title = article.title || "";
-        const excerpt = article.excerpt || article.description || "";
+        const excerpt = editorialExcerpt(title, article.excerpt || article.description || "", { official: article.official === true || article.providerId === "official-rss" });
         const url = canonicalize(article.canonicalUrl || article.originalUrl);
         const age = now - Date.parse(article.publishedAt);
         if (!url) return reject("invalid_url");
         if (age < -300000 || age > config.maxAge) return reject("freshness");
+        const issue = editorialIssue(article);
+        if (issue) return reject(issue);
         if (!articleQuality(article)) return reject("quality");
         if (noise.test(title)) return reject("editorial_noise");
         if (!looksEnglish(`${title} ${excerpt}`)) return reject("language_heuristic");
-        const official = article.official === true || ["official-rss", "github"].includes(article.providerId) || officialHosts.test(new URL(url).hostname);
+        const official = article.official === true || article.providerId === "official-rss" || officialHosts.test(new URL(url).hostname);
         const normalized = normalizedTitle(title);
         return [{
             ...article, title, excerpt, canonicalUrl: url, official, normalizedTitle: normalized,
             hash: hash(url), storyHash: hash(normalized),
-            score: (official ? 35 : 0) + (event.test(title) ? 15 : 0) + Math.min(article.relevanceScore || 0, 85) * 0.25
+            score: (official ? 12 : 0) + editorialImpact(article) + (event.test(title) ? 10 : 0) + Math.min(article.relevanceScore || 0, 85) * 0.25
                 + (ai.test(`${title} ${excerpt}`) ? 5 : 0) + (event.test(excerpt) ? 5 : 0)
                 + (1 - Math.max(age, 0) / config.maxAge) * 35,
         }];

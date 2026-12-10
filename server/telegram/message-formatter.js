@@ -1,4 +1,5 @@
 import { publicUrl } from "../news/articles.js";
+import { cleanNewsText, editorialIssue } from "../news/quality.js";
 
 const tagNames = {
     OpenAI: "OpenAI", Anthropic: "Anthropic", "Google AI & DeepMind": "GoogleAI", "Microsoft AI": "MicrosoftAI",
@@ -50,7 +51,7 @@ export function hashtags(article, now) {
 export function formatPublication(article, now) {
     const url = publicUrl(article.originalUrl);
     const date = new Date(article.publishedAt);
-    if (!url || !Number.isFinite(date.getTime())) return null;
+    if (editorialIssue(article) || !url || !Number.isFinite(date.getTime())) return null;
     const title = clip(article.title, 180);
     const source = clip(article.source || new URL(url).hostname, 75);
     const dateLine = `📅 ${shortDate.format(date)}`;
@@ -60,7 +61,7 @@ export function formatPublication(article, now) {
     let budget = Math.max(0, 897 - heading.length - footer.length);
     const paragraphs = [];
     for (const value of article.excerpt.split(/\n\s*\n/).slice(0, 2)) {
-        const clean = value.trim().replace(/\s+/g, " ");
+        const clean = cleanNewsText(value);
         let piece = clip(clean, budget);
         while (escape(piece).length > budget && piece.length > 1) piece = clip(clean, Math.floor(piece.length * 0.8));
         if (piece.length > 1) paragraphs.push(escape(piece));

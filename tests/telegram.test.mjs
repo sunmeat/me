@@ -333,3 +333,14 @@ test("the cron endpoint returns failure statuses and a retry header instead of H
         if (status === "pending") assert.equal(headers["Retry-After"], "62");
     }
 });
+
+test("rejects GitHub releases in Telegram, removes Markdown from valid editorial excerpts", () => {
+    const release = item(1, { title: "anthropic-sdk-python v2.20.0", providerId: "github", originalUrl: "https://github.com/anthropics/anthropic-sdk-python/releases/tag/v2.20.0" });
+    assert.deepEqual(rankArticles([release], config(), start), []);
+    assert.equal(formatPublication(release, start), null);
+    const story = item(1, { excerpt: "**OpenAI has trained a new model** for developers. The model is available to teams and includes new tools." });
+    const message = formatPublication(story, start);
+    assert.ok(message);
+    assert.doesNotMatch(message.text, /\*\*/);
+    assert.match(message.text, /OpenAI has trained a new model/);
+});

@@ -3,7 +3,50 @@ import { plainText } from "./rss.js";
 const version = /^(?:v(?:ersion)?\s*)?\d+(?:\.\d+){1,4}(?:[-+][\w.-]+)?$/i;
 const noise = /(?:^click here|^read more|^view (?:full )?changelog|^no release notes|^full changelog|^subscribe|^sign in|^loading\b|^advertisement|^all rights reserved)/i;
 const boilerplate = /\b(?:full changelog|all rights reserved|sign in to continue|click here to read more|this article originally appeared)\b/gi;
-const compact = text => plainText(text).replace(boilerplate, "").trim();
+export function cleanNewsText(value) {
+    return String(value || "")
+        .replace(/<\s*\/(?:p|li|blockquote|div)\s*>|<br\s*\/?>/gi, "\n")
+        .replace(/!?\[([^\]]*)\]\([^\n)]*\)/g, "$1")
+        .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+        .replace(/(?:^|\n)\s*(?:[-*+]|\d+[.)])\s+/g, "\n• ")
+        .replace(/\*\*([^*\n]+)\*\*|__([^_\n]+)__/g, (_, a, b) => a || b)
+        .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s.,;:!?)]|$)/g, "$1$2")
+        .replace(/`+([^`]+)`+/g, "$1")
+        .replace(/\s+\*\s+(?=\w)/g, " • ")
+        .split(/\n+/).map(line => plainText(line)).filter(Boolean).join("\n");
+}
+const compact = text => cleanNewsText(text).replace(boilerplate, "").trim();
+export function isGitHubReleaseUrl(value) {
+    try {
+        const url = new URL(value);
+        return /^(?:www\.)?github\.com$/i.test(url.hostname) && /^\/[^/]+\/[^/]+\/releases(?:[/.]|$)/i.test(url.pathname)
+            || url.hostname === "api.github.com" && /^\/repos\/[^/]+\/[^/]+\/releases(?:\/|$)/i.test(url.pathname);
+    } catch { return false; }
+}
+export function isGitHubRelease(article) {
+    return article?.providerId === "github" || /github releases|sdk releases|claude code releases/i.test(article?.provider || "")
+        || isGitHubReleaseUrl(article?.originalUrl) || isGitHubReleaseUrl(article?.canonicalUrl);
+}
+const technicalLabel = /(?:^|[\s•*])(?:\*{0,2})(?:api|client|internal|deps|dependencies|chore|fix|refactor|test|build|ci|docs|types|bug fixes|miscellaneous)(?:\*{0,2}):(?:\*{0,2})(?=\s|$)/gi;
+const mechanicalTitle = /^(?:[\w@./+-]+(?:\s+[\w@./+-]+){0,4}\s+)?(?:release\s+|version\s+|v\s*)?\d+(?:\.\d+){1,4}(?:[-+][\w.-]+)?(?:\s+(?:release|changelog|release notes))?$/i;
+const maintenance = /\b(?:bump(?:s|ed)? dependencies|dependency updates?|automated release|maintenance release|routine patch|minor bug fixes|typo fixes|update lockfile|changelog only)\b/i;
+export function editorialIssue(article) {
+    const title = String(article?.title || "").trim();
+    const body = String(article?.excerpt || article?.description || "");
+    if (isGitHubRelease(article)) return "github_release";
+    if (mechanicalTitle.test(title)) return "version_only";
+    if (maintenance.test(title)) return "maintenance";
+    if ((body.match(technicalLabel) || []).length >= 2) return "raw_changelog";
+    if (/\b(?:sponsored post|paid partnership|you won't believe|top \d+ (?:prompts|tools|ways)|best \d+ (?:prompts|tools)|giveaway)\b/i.test(title)) return "clickbait";
+    return "";
+}
+export function editorialImpact(article) {
+    const title = String(article?.title || "");
+    if (/\b(?:frontier|flagship|new (?:ai |language |reasoning )?model|open[- ]weight|general availability|major release|critical vulnerability|security advisory|acquisition|acquires|funding|raises)\b/i.test(title)) return 30;
+    if (/\b(?:launch\w*|introduc\w*|unveil\w*|announc\w*|releas\w*|benchmark\w*|research|study|new feature|new tool|deprecat\w*)\b/i.test(title)) return 18;
+    if (/\b(?:fix(?:es|ed)?|patch(?:es|ed)?|maintenance|changelog|dependency|telemetry)\b/i.test(title)) return -20;
+    return 0;
+}
 const comparable = text => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 function useful(text) {
@@ -14,7 +57,7 @@ function useful(text) {
 export function editorialExcerpt(title, value, { official = false } = {}) {
     const cleanTitle = compact(title);
     const raw = String(value || "");
-    if (cleanTitle.length < 9 || version.test(cleanTitle) || noise.test(cleanTitle) ||
+    if (editorialIssue({ title: cleanTitle, excerpt: raw }) || cleanTitle.length < 9 || version.test(cleanTitle) || noise.test(cleanTitle) ||
         /(?:https?:\/\/[^\s]+\s*){3,}/i.test(raw)) return "";
     const headline = comparable(cleanTitle);
     const paragraphs = raw.replace(/<\/(?:p|blockquote)>/gi, "$&\n\n").split(/\n\s*\n/).map(compact)
@@ -29,7 +72,7 @@ export function editorialExcerpt(title, value, { official = false } = {}) {
 }
 
 export function articleQuality(article) {
-    if (!article?.source || !article?.originalUrl || !Number.isFinite(Date.parse(article.publishedAt))) return false;
-    const official = article.official === true || ["official-rss", "github"].includes(article.providerId);
+    if (editorialIssue(article) || !article?.source || !article?.originalUrl || !Number.isFinite(Date.parse(article.publishedAt))) return false;
+    const official = article.official === true || article.providerId === "official-rss";
     return Boolean(editorialExcerpt(article.title, article.excerpt || article.description, { official }));
 }

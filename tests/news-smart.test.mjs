@@ -6,7 +6,7 @@ import { articleBrand, brandImagePath, newsBrands } from "../src/shared/news-bra
 import { getTopic } from "../server/news/topics.js";
 import { createAggregator, newsCacheKey } from "../server/news/aggregate.js";
 import { normalizeArticle } from "../server/news/articles.js";
-import { articleQuality, editorialExcerpt } from "../server/news/quality.js";
+import { articleQuality, editorialExcerpt, cleanNewsText, editorialImpact } from "../server/news/quality.js";
 import { memoryStore, update } from "../server/news/store.js";
 import { ProviderError } from "../server/news/http.js";
 
@@ -139,4 +139,24 @@ test("matches a named product or technology in an article ahead of the category 
     assert.ok(newsBrands.filter(brand => brand.logo).length >= 20);
     assert.equal(newsBrands.find(brand => brand.id === "openai").logo, "");
     assert.equal(articleQuality({ ...raw("v2.1.336"), originalUrl: "https://example.org/a" }), false);
+});
+
+test("blocks all GitHub release URLs/providers and rejects raw technical logs", async () => {
+    const spec = getTopic("Anthropic", "en-US");
+    const title = "anthropic-sdk-python v2.20.0";
+    const log = "* **api:** add project filtering and grouping to the usage and cost reports * **api:** add telemetry destinations * **client:** record resource IDs on spans for union responses";
+    const release = raw(title, { description: log, link: "https://github.com/anthropics/anthropic-sdk-python/releases/tag/v2.20.0" });
+    assert.equal(normalizeArticle(release, spec, publicProvider, now), null);
+    assert.equal(editorialExcerpt(title, log, { official: true }), "");
+    const old = { title, excerpt: log, description: log, providerId: "github", source: "Anthropic", originalUrl: release.link, publishedAt: release.publishedAt };
+    assert.equal(articleQuality(old), false);
+    assert.equal(articleQuality({ ...old, title: "Anthropic announces a new model", excerpt, providerId: "official-rss" }), false);
+    const local = memoryStore();
+    await update(local, newsCacheKey(spec), () => ({ items: [old], expiresAt: now + day, savedAt: now }));
+    const load = createAggregator({ store: null, local, now: () => now, log() {}, select: () => [{ ...publicProvider,
+        load: async () => [raw("Anthropic announces a new Claude model")] }] });
+    const result = await load(spec);
+    assert.deepEqual(result.items.map(a => a.title), ["Anthropic announces a new Claude model"]);
+    assert.ok(editorialImpact({ title: "Anthropic unveils a new model" }) > editorialImpact({ title: "Anthropic fixes a telemetry bug" }));
+    assert.equal(cleanNewsText("**New tools** for developers.\n* More features"), "New tools for developers.\n• More features");
 });

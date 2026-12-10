@@ -3,7 +3,6 @@ const entries = [
     ["Google AI", "https://blog.google/innovation-and-ai/technology/ai/rss/", "Google AI & DeepMind|AI Research|World Models|Multimodal AI|AI Creative Tools|AI Image Generation|AI Video Generation|AI Music Generation|AI Benchmarks|AI Avatars"],
     ["Google DeepMind", "https://deepmind.google/blog/rss.xml", "Google AI & DeepMind|AI Research|World Models|AI Safety & Alignment|Multimodal AI"],
     ["Microsoft Foundry", "https://devblogs.microsoft.com/foundry/feed/", "Microsoft AI|AI APIs & SDKs|AI Agents|AI Observability & Evals"],
-    ["Claude Code Releases", "https://github.com/anthropics/claude-code/releases.atom", "Anthropic|Agentic Coding|Harness Engineering|Context Engineering|Computer Use"],
     ["NVIDIA", "https://blogs.nvidia.com/feed/", "NVIDIA|AI Hardware|AI Inference|AI 3D Generation|World Models|AI Voice & Speech|On-Device AI"],
     ["Hugging Face", "https://huggingface.co/blog/feed.xml", "Hugging Face|Open-Weight Models|AI Training & Fine-Tuning|Local AI & LLMs|AI Inference|AI 3D Generation|AI Benchmarks|AI Voice & Speech|AI Music Generation|Multimodal AI|AI Avatars|Mistral AI|DeepSeek|Alibaba Qwen"],
     ["Meta Engineering", "https://engineering.fb.com/feed/", "Meta AI|AI Training & Fine-Tuning"],
@@ -28,10 +27,8 @@ const entries = [
     ["Cloudflare", "https://blog.cloudflare.com/rss/", "Cloud & Serverless|Cybersecurity|AI Inference|API & Software Architecture|AI Workflows & Automation|Multi-Agent Systems & A2A|RAG & Vector Search"],
     ["Kubernetes", "https://kubernetes.io/feed.xml", "DevOps & CI/CD|Cloud & Serverless"],
     ["GitHub Changelog", "https://github.blog/changelog/feed/", "DevOps & CI/CD|Agentic Coding|Harness Engineering|Cybersecurity|AI Observability & Evals|Computer Use"],
-    ["GitHub Releases", "https://github.com/modelcontextprotocol/typescript-sdk/releases.atom", "Model Context Protocol (MCP)|AI APIs & SDKs"],
     ["NASA", "https://www.nasa.gov/feed/", "SpaceX"],
-    ["xAI SDK Releases", "https://github.com/xai-org/xai-sdk-python/releases.atom", "xAI"],
-    ["GitHub Releases", "https://github.com/ollama/ollama/releases.atom", "Local AI & LLMs|Open-Weight Models"],
+    ["TechCrunch AI", "https://techcrunch.com/category/artificial-intelligence/feed/", "Anthropic|Agentic Coding|Harness Engineering|Context Engineering|Computer Use|Model Context Protocol (MCP)|AI APIs & SDKs|xAI|Local AI & LLMs|Open-Weight Models", false],
 ];
 
-export const feedCatalog = entries.map(([label, url, tags]) => ({ label, url, topics: tags.split("|") }));
+export const feedCatalog = entries.map(([label, url, tags, official = true]) => ({ label, url, topics: tags.split("|"), official }));

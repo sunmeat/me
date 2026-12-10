@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { editorialImage } from "../../src/shared/news-images.js";
 import { plainText } from "./rss.js";
-import { editorialExcerpt } from "./quality.js";
+import { editorialExcerpt, editorialImpact, isGitHubRelease } from "./quality.js";
 
 const day = 86400000;
 const incidental = /\b(?:match highlights|player transfer|box office|celebrity gossip|election polling|campaign rally|sports scores)\b/i;
@@ -70,10 +70,11 @@ export function normalizeArticle(raw, topic, provider, now) {
     const published = dateOf(raw.publishedAt, now);
     const age = Math.max(0, now - published);
     if (!title || !originalUrl || !canonicalUrl || !Number.isFinite(published) || published > now + 3600000 || age >= (topic.maxAgeDays || 31) * day) return null;
+    if (isGitHubRelease({ providerId: provider.id, provider: provider.label, originalUrl, canonicalUrl })) return null;
     const official = Boolean(provider.official);
     const description = editorialExcerpt(title, raw.description, { official });
     const relevanceScore = scoreFor(topic, title, plainText(raw.description).slice(0, 650),
-        provider.trustedTopic || official && provider.id === "github");
+        provider.trustedTopic);
     if (relevanceScore < 23) return null;
     const source = plainText(raw.source).slice(0, 90) || new URL(originalUrl).hostname.replace(/^www\./, "");
     return {
@@ -103,13 +104,13 @@ export function sameStory(left, right) {
 
 export function deduplicate(articles, now = Date.now()) {
     const results = [];
-    const ranked = [...articles].sort((left, right) => right.relevanceScore - left.relevanceScore
+    const ranked = [...articles].sort((left, right) => (right.relevanceScore + editorialImpact(right)) - (left.relevanceScore + editorialImpact(left))
         || Date.parse(right.publishedAt) - Date.parse(left.publishedAt));
     for (const article of ranked) if (!results.some(other => sameStory(article, other))) results.push(article);
     const bucket = article => {
         const age = now - Date.parse(article.publishedAt);
         return age <= day ? 0 : age <= 7 * day ? 1 : age <= 30 * day ? 2 : 3;
     };
-    return results.sort((left, right) => bucket(left) - bucket(right) || right.relevanceScore - left.relevanceScore
+    return results.sort((left, right) => bucket(left) - bucket(right) || (right.relevanceScore + editorialImpact(right)) - (left.relevanceScore + editorialImpact(left))
         || Date.parse(right.publishedAt) - Date.parse(left.publishedAt));
 }

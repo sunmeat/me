@@ -1,4 +1,5 @@
 import { publicUrl } from "../news/articles.js";
+import { cleanNewsText, editorialIssue } from "../news/quality.js";
 
 export const html = value => String(value).replace(/[&<>"']/g, c => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -14,10 +15,10 @@ const date = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Kyiv", dateSty
 export const editionDate = at => date.format(at);
 export function linkedEvent(article, marker, detail = 115) {
     const url = publicUrl(article.originalUrl || article.canonicalUrl);
-    if (!url || /(^|\.)sunmeat\.dev$/i.test(new URL(url).hostname)) return null;
+    if (editorialIssue(article) || !url || /(^|\.)sunmeat\.dev$/i.test(new URL(url).hostname)) return null;
     const title = clip(article.title, 155);
     if (!title) return null;
-    const excerpt = detail ? clip(article.excerpt || article.description, detail) : "";
+    const excerpt = detail ? clip(cleanNewsText(article.excerpt || article.description), detail) : "";
     const link = '<a href="' + html(url) + '">' + html(title) + "</a>";
     return marker + " " + link + (excerpt ? " — " + html(excerpt) : "");
 }
