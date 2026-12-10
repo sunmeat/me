@@ -1,3 +1,4 @@
+import { editorialImage } from "../src/shared/news-images.js";
 import { DEFAULT_TOPIC, NEWS_LOCALES, TOPICS } from "../src/shared/news-topics.js";
 import { createAggregator } from "../server/news/aggregate.js";
 import { enrich, mayEnrich } from "../server/news/metadata.js";
@@ -75,7 +76,7 @@ export function createNewsHandler({ load = getNews, loadMetadata = enrich } = {}
             }
             return res.status(200).json({
                 status: "ok", expiresAt: entry.expiresAt, stale: Boolean(entry.stale), savedAt: entry.savedAt,
-                items: entry.items,
+                items: entry.items.map(item => ({ ...item, imageUrl: editorialImage(item.imageUrl) })),
                 enrichId: entry.items[0] && mayEnrich(entry.items[0]) ? entry.items[0].id : null,
             });
         } catch {

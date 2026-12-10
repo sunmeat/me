@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { editorialImage } from "../../src/shared/news-images.js";
 import { plainText } from "./rss.js";
 
 const day = 86400000;
@@ -70,8 +71,8 @@ export function normalizeArticle(raw, topic, provider, now) {
     return {
         id: createHash("sha256").update(canonicalUrl).digest("hex").slice(0, 32),
         title, description, excerpt: description && description.toLowerCase() !== title.toLowerCase() ? description : "",
-        imageUrl: publicUrl(raw.image, raw.base), originalUrl, canonicalUrl,
-        source, provider: provider.label, author: plainText(raw.author).slice(0, 100),
+        imageUrl: editorialImage(raw.image, raw.base), imageKind: raw.imageKind || "provider", originalUrl, canonicalUrl,
+        source, providerId: provider.id, provider: provider.label, author: plainText(raw.author).slice(0, 100),
         publishedAt: new Date(published).toISOString(), fetchedAt: new Date(now).toISOString(),
         language: topic.language, category: topic.category, tags: [topic.name], relevanceScore,
     };
@@ -81,7 +82,7 @@ function words(title) {
     return new Set(normalized(title).split(/\s+/).filter(word => word.length > 2));
 }
 
-function sameStory(left, right) {
+export function sameStory(left, right) {
     if (left.canonicalUrl === right.canonicalUrl) return true;
     const sameDate = Math.abs(Date.parse(left.publishedAt) - Date.parse(right.publishedAt)) <= 3 * day;
     if (!sameDate) return false;

@@ -13,6 +13,11 @@ const readLabels = {
     hv: "Sȳrī sȳz gīmigon", qya: "Henta i quetta quanta",
 };
 
+const illustrationLabels = {
+    uk: "Ілюстрація", fr: "Illustration", "pt-BR": "Ilustração", es: "Ilustración", zh: "示意图",
+    "ko-KP": "삽화", ar: "رسم توضيحي", sa: "चित्रम्", de: "Illustration", ja: "イメージ画像",
+};
+
 function NewsFeed({ mobile = window.matchMedia(mobileQuery).matches }) {
     const { language } = useLanguage();
     const locale = newsLocale(language);
@@ -116,7 +121,7 @@ function NewsFeed({ mobile = window.matchMedia(mobileQuery).matches }) {
 
                     <div className="news__stage">
                         {currentItem && <NewsCard key={currentItem.id} article={currentItem}
-                            topic={activeTopic} locale={locale} label={readLabel} />}
+                            topic={activeTopic} locale={locale} label={readLabel} illustrationLabel={illustrationLabels[language] || "Illustration"} />}
                         {loading && !currentItem && (
                             <div className="news__skeleton" role="status">
                                 <div className="news__skeleton-title" aria-hidden="true" />

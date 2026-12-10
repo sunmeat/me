@@ -63,7 +63,7 @@ export function parseFeed(xml, { source, base, google = false } = {}) {
             link: google ? googlePublisherUrl(item, url) : url, base, source: publisher,
             publishedAt: plainText(tag(item, "pubDate") || tag(item, "published") || tag(item, "updated") || tag(item, "dc:date")),
             description: google ? "" : plainText(tag(item, "description") || tag(item, "summary")),
-            image: google ? "" : media?.url,
+            image: google ? "" : media?.url, imageKind: "rss",
             author: plainText(tag(item, "dc:creator") || tag(tag(item, "author"), "name")),
         };
     });

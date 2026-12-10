@@ -107,7 +107,7 @@ export function useNews(topic, locale) {
                     const [first, ...rest] = entry.items;
                     entry = {
                         ...entry, items: [{
-                            ...first, imageUrl: first.imageUrl || metadata.imageUrl,
+                            ...first, imageUrl: metadata.imageUrl || first.imageUrl,
                             excerpt: first.excerpt || metadata.excerpt, canonicalUrl: metadata.canonicalUrl || first.canonicalUrl,
                         }, ...rest],
                     };

@@ -1,19 +1,13 @@
-import { useState } from "react";
-
+import { NewsImage } from "./NewsImage.jsx";
 import { getTopicColor } from "./topic-color.js";
 
-export function NewsCard({ article, topic, locale, label }) {
-    const [failedImage, setFailedImage] = useState("");
-    const showImage = article.imageUrl && failedImage !== article.imageUrl;
+export function NewsCard({ article, topic, locale, label, illustrationLabel }) {
     const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(article.publishedAt));
     const color = getTopicColor(topic);
 
     return (
         <article className="news__card news__story">
-            <div className="news__media" style={{ "--news-topic-color": color }}>
-                {showImage && <img src={article.imageUrl} alt="" loading="lazy" decoding="async"
-                    referrerPolicy="no-referrer" onError={() => setFailedImage(article.imageUrl)} />}
-            </div>
+            <NewsImage article={article} topic={topic} illustrationLabel={illustrationLabel} />
             <div className="news__story-body">
                 <div className="news__card-top">
                     <span className="news__card-tag" style={{ color }}>{topic}</span>
