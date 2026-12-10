@@ -194,6 +194,16 @@ export const SITES = [
         desc: "An in-browser radio player with a live audio-reactive visualizer, built on the Web Audio API for real-time frequency analysis.",
     },
     {
+        id: "odesa-walks",
+        name: "Odesa Walks",
+        url: "https://odesa-walks.vercel.app/",
+        domain: "odesa-walks.vercel.app",
+        mono: "🚋",
+        tag: "3D City Simulator",
+        status: "live",
+        desc: "Explore a 3D recreation of Odesa in your browser. Walk through historic streets, discover landmarks, ride public transport and enjoy the Black Sea coast.",
+    },
+    {
         id: "u-viktorii",
         name: "Solenya",
         url: "https://uviktorii.vercel.app/",

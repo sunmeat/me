@@ -8,6 +8,7 @@ import {diffDescription} from "../diff-copy.js";
 import {morphDescription} from "../morph-copy.js";
 import {forgeDescription} from "../forge-copy.js";
 import {alexflowCopy} from "../alexflow-copy.js";
+import {odesaWalksCopy} from "../odesa-walks-copy.js";
 
 // Explicit card translations keep technical names intact even in experimental locales.
 const PRISM_COPY = {
@@ -31,7 +32,8 @@ const catalogCardNames = {"sunmeat-nexus":"Nexus","sunmeat-lens":"Lens","sunmeat
 function SiteCard({site,downloads}) {
     const {language} = useLanguage();
     const isAlexFlow = site.id === "alexflow";
-    const flowCopy = isAlexFlow ? alexflowCopy(language) : null;
+    const isOdesaWalks = site.id === "odesa-walks";
+    const flowCopy = isOdesaWalks ? odesaWalksCopy(language) : isAlexFlow ? alexflowCopy(language) : null;
     const isPrism = site.id === "sunmeat-prism";
     const isPulse = site.id === "sunmeat-pulse";
     const isGuard = site.id === "sunmeat-guard";
@@ -45,12 +47,12 @@ function SiteCard({site,downloads}) {
     const status = isLibrary ? "live" : site.status;
 
     return (
-        <a className="site-card" translate={isLibrary || isAlexFlow ? "no" : undefined} href={site.url} target="_blank" rel="noopener noreferrer">
+        <a className="site-card" translate={isLibrary || isAlexFlow || isOdesaWalks ? "no" : undefined} href={site.url} target="_blank" rel="noopener noreferrer">
             <div className="site-card__top">
                 <div className="site-card__icon">{site.mono}</div>
                 <div className="site-card__heading">
-                    <h3>{isAlexFlow ? "AlexFlow" : site.name}</h3>
-                    <span className="site-card__domain">{isLibrary ? formatNugetDownloads(downloads?.[site.name.toLowerCase()],language) : isAlexFlow ? "alexflow.vercel.app" : site.domain}</span>
+                    <h3>{isOdesaWalks ? "Odesa Walks" : isAlexFlow ? "AlexFlow" : site.name}</h3>
+                    <span className="site-card__domain">{isLibrary ? formatNugetDownloads(downloads?.[site.name.toLowerCase()],language) : isOdesaWalks ? "odesa-walks.vercel.app" : isAlexFlow ? "alexflow.vercel.app" : site.domain}</span>
                 </div>
             </div>
             <p className="site-card__desc">{flowCopy ? flowCopy[1] : prismCopy ? prismCopy[1] : site.desc}</p>

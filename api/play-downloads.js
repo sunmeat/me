@@ -41,11 +41,13 @@ export default async function handler(req,res) {
     }
     const downloads = await loadPlayDownloads();
     const complete = Object.keys(downloads).length === APPS.length;
-    res.setHeader("Cache-Control",complete
-        ? "public, s-maxage=3600, stale-while-revalidate=86400"
-        : "public, s-maxage=60, stale-while-revalidate=300");
+    // Browser must revalidate; Vercel may share a fresh response for five minutes.
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Vercel-CDN-Cache-Control", complete
+        ? "public, s-maxage=300, stale-while-revalidate=60"
+        : "public, s-maxage=60");
     if (!Object.keys(downloads).length) {
-        res.setHeader("Cache-Control","no-store");
+        res.setHeader("Vercel-CDN-Cache-Control","no-store");
         return res.status(502).json({error:"Google Play totals unavailable"});
     }
     return res.status(200).json({downloads});
