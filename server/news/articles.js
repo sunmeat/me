@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { editorialImage } from "../../src/shared/news-images.js";
 import { plainText } from "./rss.js";
-import { editorialExcerpt, editorialImpact, isGitHubRelease } from "./quality.js";
+import { editorialExcerpt, editorialImpact, editorialIssue } from "./quality.js";
 
 const day = 86400000;
 const incidental = /\b(?:match highlights|player transfer|box office|celebrity gossip|election polling|campaign rally|sports scores)\b/i;
@@ -70,7 +70,7 @@ export function normalizeArticle(raw, topic, provider, now) {
     const published = dateOf(raw.publishedAt, now);
     const age = Math.max(0, now - published);
     if (!title || !originalUrl || !canonicalUrl || !Number.isFinite(published) || published > now + 3600000 || age >= (topic.maxAgeDays || 31) * day) return null;
-    if (isGitHubRelease({ providerId: provider.id, provider: provider.label, originalUrl, canonicalUrl })) return null;
+    if (editorialIssue({ title, excerpt: raw.description, source: raw.source, providerId: provider.id, provider: provider.label, originalUrl, canonicalUrl })) return null;
     const official = Boolean(provider.official);
     const description = editorialExcerpt(title, raw.description, { official });
     const relevanceScore = scoreFor(topic, title, plainText(raw.description).slice(0, 650),

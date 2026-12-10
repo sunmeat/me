@@ -6,7 +6,7 @@ import { articleBrand, brandImagePath, newsBrands } from "../src/shared/news-bra
 import { getTopic } from "../server/news/topics.js";
 import { createAggregator, newsCacheKey } from "../server/news/aggregate.js";
 import { normalizeArticle } from "../server/news/articles.js";
-import { articleQuality, editorialExcerpt, cleanNewsText, editorialImpact } from "../server/news/quality.js";
+import { articleQuality, editorialExcerpt, cleanNewsText, editorialImpact, editorialIssue } from "../server/news/quality.js";
 import { memoryStore, update } from "../server/news/store.js";
 import { ProviderError } from "../server/news/http.js";
 
@@ -159,4 +159,26 @@ test("blocks all GitHub release URLs/providers and rejects raw technical logs", 
     assert.deepEqual(result.items.map(a => a.title), ["Anthropic announces a new Claude model"]);
     assert.ok(editorialImpact({ title: "Anthropic unveils a new model" }) > editorialImpact({ title: "Anthropic fixes a telemetry bug" }));
     assert.equal(cleanNewsText("**New tools** for developers.\n* More features"), "New tools for developers.\n• More features");
+});
+
+test("rejects Show HN, Ask HN, repository links and community questions, even from another provider", async () => {
+    const spec = getTopic("AI Agents", "en-US");
+    const title = "Show HN: Experimenting with agentic AI to create a new browser engine";
+    const body = "Hi. I'm trying to experiment with agentic AI for it to create a completely new browser engine. The agent selected Rust as the language to create it. Let me know what your think about it. Thanks :)";
+    const fixture = raw(title, { description: body, link: "https://github.com/example/browser-engine" });
+    assert.equal(normalizeArticle(fixture, spec, publicProvider, now), null);
+    const saved = { title, excerpt: body, source: "github.com", providerId: "hacker-news", originalUrl: fixture.link, publishedAt: fixture.publishedAt };
+    assert.equal(articleQuality(saved), false);
+    assert.equal(editorialIssue({ title: "Ask HN: Which AI agent should I use?", originalUrl: "https://example.org/news" }), "community_post");
+    assert.equal(editorialIssue({ title: "AI agent update", originalUrl: "https://github.com/example/agent/discussions/5" }), "community_source");
+    assert.equal(editorialIssue({ title: "AI agent update", originalUrl: "https://github.com/example/agent/issues/5" }), "community_source");
+    assert.equal(editorialIssue({ title: "AI agent update", originalUrl: "https://github.com/example/agent/pull/5" }), "community_source");
+    assert.equal(editorialIssue({ title: "AI agent update", originalUrl: "https://news.ycombinator.com/item?id=123" }), "community_source");
+    assert.equal(editorialIssue({ title: "My agent experiment", excerpt: body }), "community_post");
+    assert.equal(editorialIssue({ title: "GitHub announces new Copilot tools", originalUrl: "https://github.blog/news/copilot" }), "");
+    const local = memoryStore();
+    await update(local, newsCacheKey(spec), () => ({ items: [saved], expiresAt: now + day, savedAt: now }));
+    const load = createAggregator({ store: null, local, now: () => now, log() {}, select: () => [{ ...publicProvider,
+        load: async () => [raw("AI agents get a new orchestration platform")] }] });
+    assert.deepEqual((await load(spec)).items.map(a => a.title), ["AI agents get a new orchestration platform"]);
 });

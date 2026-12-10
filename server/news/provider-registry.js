@@ -1,6 +1,6 @@
 import * as newsApis from "./providers/news-apis.js";
 import * as searchApis from "./providers/search-apis.js";
-import { devCommunity, googleNews, hackerNews, officialSources } from "./public-providers.js";
+import { devCommunity, googleNews, officialSources } from "./public-providers.js";
 
 export const creditedProviders = [
     { id: "gnews", label: "GNews", env: "GNEWS_API_KEY", daily: 100, cost: 1, reset: "daily", load: newsApis.gnews },
@@ -27,9 +27,6 @@ export function selectProviders(topic) {
         { id: "google-news", label: "Google News", priority: 24, load: googleNews },
         { id: "google-news", label: "Google News", priority: 55,
             load: (spec, context) => googleNews({ ...spec, googleQuery: spec.expandedGoogleQuery }, context) },
-        topic.language === "en" && {
-            id: "hacker-news", label: "Hacker News", priority: specialized ? 42 : 32, load: hackerNews,
-        },
         topic.language === "en" && topic.devTag && {
             id: "dev-community", label: "DEV Community", priority: specialized ? 19 : 40, load: devCommunity,
         },

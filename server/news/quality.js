@@ -27,6 +27,20 @@ export function isGitHubRelease(article) {
     return article?.providerId === "github" || /github releases|sdk releases|claude code releases/i.test(article?.provider || "")
         || isGitHubReleaseUrl(article?.originalUrl) || isGitHubReleaseUrl(article?.canonicalUrl);
 }
+// Repository pages and community threads are primary evidence, not editorial articles.
+export function isDiscussionUrl(value) {
+    try {
+        const url = new URL(value);
+        const host = url.hostname.toLowerCase().replace(/^www\./, "");
+        const path = decodeURIComponent(url.pathname);
+        return ["github.com", "api.github.com", "gist.github.com", "raw.githubusercontent.com", "news.ycombinator.com", "hn.algolia.com"].includes(host)
+            || /(?:^|\.)reddit\.com$/.test(host) && /\/(?:comments|r\/[^/]+\/s)\//i.test(path)
+            || /(?:^|\.)(?:stackoverflow\.com|stackexchange\.com|superuser\.com|serverfault\.com)$/.test(host) && /^\/questions(?:\/|$)/i.test(path);
+    } catch { return false; }
+}
+const communityTitle = /^(?:(?:show|ask|tell|launch|who is hiring|who wants to be hired)\s+HN\s*[:—–-]|(?:discussion|question|help wanted|feedback wanted|request for feedback|looking for feedback|seeking advice)\s*[:—–-]|\[(?:question|discussion|help|feedback|showcase)\])/i;
+const personalOpening = /^(?:hi|hey|hello)(?:\s+(?:everyone|folks|all|guys|HN|there))?[!.,:]?\s+(?:i(?:['’]m|\s+am|\s+have|\s+was|\s+want|\s+recently|\s+built|\s+made|\s+started|\s+tried)|we(?:['’]re|\s+are|\s+have))/i;
+const solicitation = /\b(?:let me know what you(?:r)? think|what do you (?:all )?think|any (?:feedback|suggestions|advice)|looking for feedback|would love (?:your|some) feedback|can anyone help|has anyone (?:tried|used)|thanks in advance)\b/i;
 const technicalLabel = /(?:^|[\s•*])(?:\*{0,2})(?:api|client|internal|deps|dependencies|chore|fix|refactor|test|build|ci|docs|types|bug fixes|miscellaneous)(?:\*{0,2}):(?:\*{0,2})(?=\s|$)/gi;
 const mechanicalTitle = /^(?:[\w@./+-]+(?:\s+[\w@./+-]+){0,4}\s+)?(?:release\s+|version\s+|v\s*)?\d+(?:\.\d+){1,4}(?:[-+][\w.-]+)?(?:\s+(?:release|changelog|release notes))?$/i;
 const maintenance = /\b(?:bump(?:s|ed)? dependencies|dependency updates?|automated release|maintenance release|routine patch|minor bug fixes|typo fixes|update lockfile|changelog only)\b/i;
@@ -34,6 +48,8 @@ export function editorialIssue(article) {
     const title = String(article?.title || "").trim();
     const body = String(article?.excerpt || article?.description || "");
     if (isGitHubRelease(article)) return "github_release";
+    if (article?.providerId === "hacker-news" || /^(?:hacker news|github\.com|gist\.github\.com)$/i.test(article?.source || "") || isDiscussionUrl(article?.originalUrl) || isDiscussionUrl(article?.canonicalUrl)) return "community_source";
+    if (communityTitle.test(title) || personalOpening.test(body.trim()) && solicitation.test(body)) return "community_post";
     if (mechanicalTitle.test(title)) return "version_only";
     if (maintenance.test(title)) return "maintenance";
     if ((body.match(technicalLabel) || []).length >= 2) return "raw_changelog";

@@ -11,7 +11,7 @@ const minute = 60000;
 const staleWindow = 7 * 86400000;
 const budget = 8500;
 const target = 12;
-const qualityVersion = 4;
+const qualityVersion = 5;
 export const newsCacheKey = topic => `feed:${topic.locale}:${topic.name}`;
 const stale = (entry, now) => entry?.items?.length && entry.savedAt + staleWindow > now ? entry : null;
 const removeLowQuality = entry => {

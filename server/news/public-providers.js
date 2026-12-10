@@ -30,13 +30,3 @@ export async function devCommunity(topic, context) {
     }));
 }
 
-export async function hackerNews(topic, context) {
-    const data = await request(context, "https://hn.algolia.com/api/v1/search_by_date", {
-        query: { query: topic.search, tags: "story", hitsPerPage: 25 },
-    });
-    return data.hits.map(article => ({
-        title: article.title, link: article.url || `https://news.ycombinator.com/item?id=${article.objectID}`,
-        publishedAt: article.created_at, author: article.author, description: article.story_text,
-    }));
-}
-

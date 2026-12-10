@@ -344,3 +344,13 @@ test("rejects GitHub releases in Telegram, removes Markdown from valid editorial
     assert.doesNotMatch(message.text, /\*\*/);
     assert.match(message.text, /OpenAI has trained a new model/);
 });
+
+test("community submissions are rejected before Telegram formatting or ranking", () => {
+    const post = item(1, { title: "Show HN: Experimenting with agentic AI to create a new browser engine",
+        source: "github.com", providerId: "hacker-news", originalUrl: "https://github.com/example/browser" });
+    assert.deepEqual(rankArticles([post], config(), start), []);
+    assert.equal(formatPublication(post, start), null);
+    const discussion = item(1, { originalUrl: "https://github.com/example/agent/discussions/4" });
+    assert.deepEqual(rankArticles([discussion], config(), start), []);
+    assert.equal(formatPublication(discussion, start), null);
+});
