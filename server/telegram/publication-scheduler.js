@@ -32,10 +32,19 @@ export function publicationSchedule(now, state = {}) {
     return { format: "breaking", kind: "breaking", id: "breaking:" + slot, at: slot, slot, day: publicationDay(now) };
 }
 export function publicationGate(state, now, config) {
-    const last = Math.max(state.lastAttemptAt || 0, state.lastSuccessAt || 0, state.recoveryHoldAt || 0);
-    const retryMs = Math.max(0, last + Math.max(HALF_HOUR, config.minInterval || 0) - now);
+    const slot = utcSlot(now);
+    const last = Math.max(state.lastAttemptAt || 0, state.lastSuccessAt || 0);
+    // A reservation counts for its slot even if the worker crashes before writing a receipt.
+    if (state.lastSlot === slot || (last > 0 && utcSlot(last) >= slot))
+        return { reason: "slot_already_published" };
+    // Default 30-minute cadence tolerates up to two minutes of cron/network jitter.
+    // Explicitly longer intervals and uncertain-reservation recovery remain strict.
+    const configured = Math.max(HALF_HOUR, config.minInterval || 0);
+    const minimum = configured === HALF_HOUR ? HALF_HOUR - 120000 : configured;
+    const recovery = state.recoveryHoldAt || 0;
+    const retryMs = Math.max(0, last ? last + minimum - now : 0,
+        recovery ? recovery + configured - now : 0);
     if (retryMs) return { reason: "minimum_interval", retryMs };
-    if (state.lastSlot === utcSlot(now)) return { reason: "slot_already_published" };
     if (state.day === publicationDay(now) && state.dailyCount >= Math.min(48, config.limitPerDay || 48))
         return { reason: "daily_limit" };
     return null;

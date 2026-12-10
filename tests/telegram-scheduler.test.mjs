@@ -37,7 +37,7 @@ test("Kyiv weekday/weekend schedule and DST", () => {
     assert.equal(config({}).minInterval,1800000);
     assert.equal(telegramConfig({TELEGRAM_MIN_POST_INTERVAL_MINUTES:"1"}).minInterval,1800000);
 });
-test("delayed digest takes priority, completed slot does not repeat, shared gate is elapsed time", () => {
+test("delayed digest takes priority, completed slot does not repeat, shared gate tolerates cron jitter", () => {
     const at=ms("2026-12-07T07:00Z");
     const first=publicationSchedule(at+7*60000);
     const delayed=publicationSchedule(at+37*60000,{pendingEdition:first,lastRunAt:at+7*60000});
@@ -191,5 +191,33 @@ test("failed refreshes cannot block ordinary slots or cause duplicate sends",asy
     at+=30*60000;
     await update(store,newsCacheKey(getTopic("OpenAI","en-US")),()=>({items:[{...article(1,at),title:"Anthropic launches Claude developer platform"}]}));
     assert.equal((await worker()).format,"breaking");
+    assert.equal(sends,2);
+});
+
+test("22:30 cron is not skipped because previous delivery ended 22 seconds late", () => {
+    const last = ms("2026-12-10T20:01:21Z");
+    const now = ms("2026-12-10T20:30:59Z");
+    const state = { lastAttemptAt:last, lastSuccessAt:last, lastSlot:ms("2026-12-10T20:00:00Z") };
+    assert.equal(publicationGate(state,now,config()),null);
+    assert.equal(publicationGate(state,last+27*60000,config()).reason,"slot_already_published");
+    assert.equal(publicationGate({lastAttemptAt:ms("2026-12-10T20:03:00Z")},now,config()).reason,"minimum_interval");
+    assert.equal(publicationGate({lastAttemptAt:ms("2026-12-10T20:02:00Z")},ms("2026-12-10T20:30:00Z"),config()),null);
+    assert.equal(publicationGate(state,now,config({minInterval:60*60000})).reason,"minimum_interval");
+    assert.equal(publicationGate({...state,recoveryHoldAt:last+60000},now,config()).reason,"minimum_interval");
+    assert.equal(publicationGate({lastSlot:ms("2026-12-10T20:30:00Z")},now,config()).reason,"slot_already_published");
+});
+test("live adjacent slots allow 29m38s but retries within the same slot never send twice", async()=>{
+    let at=ms("2026-12-10T20:01:21Z"), sends=0;
+    const store=storeOf();
+    const titles=["OpenAI publishes robotics navigation research","Anthropic launches Claude developer platform","Google introduces Gemini video generation"];
+    await update(store,newsCacheKey(getTopic("OpenAI","en-US")),()=>({items:titles.map((title,i)=>({...article(i,at),title}))}));
+    const worker=()=>fixture(store,()=>at,{send:async()=>({status:"published",messageId:++sends})})();
+    assert.equal((await worker()).status,"published");
+    at=ms("2026-12-10T20:30:59Z");
+    assert.equal((await worker()).status,"published");
+    at+=120000;
+    const retry=await worker();
+    assert.equal(retry.status,"queued");
+    assert.equal(retry.reason,"slot_already_published");
     assert.equal(sends,2);
 });

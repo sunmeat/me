@@ -209,7 +209,7 @@ export function createPublisher({
 
             // Compare all cached AI topics; rotation is only for live refresh.
             selected = await candidates(fallback ? fallback.items : await readTopicCache(store), "cache_fallback");
-            const due = !(state.lastAttemptAt + config.minInterval > started);
+            const due = !publicationGate(state, started, config);
             const hasEligible = () => [...pending, ...selected].some(item => item.nextAttemptAt <= now());
             const hasAlternative = () => [...pending, ...selected].some(item => different(item) && item.nextAttemptAt <= now());
             let refreshFailures = fallback?.failures || 0;
