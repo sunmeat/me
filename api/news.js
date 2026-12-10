@@ -49,7 +49,6 @@ export default async function handler(req, res) {
 
         const xml = await response.text();
         const items = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)]
-            .slice(0, 10)
             .map(([, item]) => {
                 const source = getTag(item, "source");
                 const title = getTag(item, "title");
@@ -67,7 +66,9 @@ export default async function handler(req, res) {
                     author: source,
                 };
             })
-            .filter(item => item.title && item.link);
+            .filter(item => item.title && item.link)
+            .sort((a, b) => new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime())
+            .slice(0, 15);
 
         return res.status(200).json({ status: "ok", items });
     } catch (error) {
