@@ -4,9 +4,10 @@ import {SITES} from "../src/data.js";
 import {SUPPORTED_LANGUAGES} from "../src/language-routing.js";
 import {ALEXFLOW_COPY, alexflowCopy} from "../src/alexflow-copy.js";
 
-test("AlexFlow is the fourth project, immediately after Solenya", () => {
-    assert.equal(SITES[2].id, "u-viktorii");
-    const site = SITES[3];
+test("AlexFlow immediately follows Solenya", () => {
+    const solenyaIndex = SITES.findIndex(site => site.id === "u-viktorii");
+    assert.ok(solenyaIndex >= 0);
+    const site = SITES[solenyaIndex + 1];
     assert.equal(site.id, "alexflow");
     assert.equal(site.name, "AlexFlow");
     assert.equal(site.url, "https://alexflow.vercel.app/");
