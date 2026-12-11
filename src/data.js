@@ -214,6 +214,16 @@ export const SITES = [
         desc: "A bright website for an authentic Korean pickles brand in Odesa, featuring product showcases, market locations, and nationwide delivery details.",
     },
     {
+        id: "sanya-gpt",
+        name: "sanyaGPT",
+        url: "https://t.me/sanyaGPT",
+        domain: "t.me/sanyaGPT",
+        mono: "🤖",
+        tag: "AI News Channel",
+        status: "live",
+        desc: "Follow AI news in English on Telegram: model releases, research, coding tools and industry updates. An automated pipeline selects relevant stories, filters duplicates and links to original sources.",
+    },
+    {
         id: "alexflow",
         name: "AlexFlow",
         url: "https://alexflow.vercel.app/",
