@@ -20,7 +20,6 @@ const signals = [
     [/\b(?:open[- ](?:source|weight))\b/i, "OpenSource"], [/\b(?:llm|language model)\b/i, "LLM"],
     [/\b(?:generative|image generation|video generation)\b/i, "GenerativeAI"],
 ];
-const shortDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
 const escaped = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escape = text => text.replace(/[&<>"']/g, char => escaped[char]);
 
@@ -57,9 +56,8 @@ export function formatPublication(article, now, username) {
     if (editorialIssue(article) || !url || !Number.isFinite(date.getTime())) return null;
     const title = clip(article.title, 180);
     const source = clip(article.source || new URL(url).hostname, 75);
-    const dateLine = `📅 ${shortDate.format(date)}`;
     const tagLine = hashtags(article, now, username).join(" ");
-    const footer = `📰 Source: ${escape(source)}\n${dateLine}` + (tagLine ? `\n\n${tagLine}` : "");
+    const footer = `📰 Source: ${escape(source)}` + (tagLine ? `\n\n${tagLine}` : "");
     const heading = `<b>${escape(title)}</b>`;
     let budget = Math.max(0, 897 - heading.length - footer.length);
     const paragraphs = [];
