@@ -5,7 +5,7 @@ export const topicTerms = {
     "Google AI & DeepMind": "Google AI|DeepMind|Gemini|Google AI Studio|Gemma|NotebookLM|Vertex AI",
     "Microsoft AI": "Microsoft Copilot|Azure AI|Microsoft AI|Microsoft Foundry|Azure OpenAI|Phi model",
     xAI: "xAI|Grok|Grok API|Grok Imagine",
-    "Meta AI": "Meta AI|Llama|PyTorch|Meta Superintelligence Labs|SAM 3",
+    "Meta AI": "Meta AI|Llama|PyTorch|Meta Superintelligence Labs|SAM 3|Meta Muse|Muse for Small Business",
     NVIDIA: "NVIDIA|CUDA|TensorRT|Blackwell GPU|GPU|AI inference|NVIDIA NIM|GeForce RTX",
     "Mistral AI": "Mistral AI|Mistral model|Codestral|Magistral|Le Chat|Mistral Small",
     DeepSeek: "DeepSeek|Deep Seek|DeepSeek V3|DeepSeek R1",

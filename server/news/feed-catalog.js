@@ -6,6 +6,8 @@ const entries = [
     ["NVIDIA", "https://blogs.nvidia.com/feed/", "NVIDIA|AI Hardware|AI Inference|AI 3D Generation|World Models|AI Voice & Speech|On-Device AI"],
     ["Hugging Face", "https://huggingface.co/blog/feed.xml", "Hugging Face|Open-Weight Models|AI Training & Fine-Tuning|Local AI & LLMs|AI Inference|AI 3D Generation|AI Benchmarks|AI Voice & Speech|AI Music Generation|Multimodal AI|AI Avatars|Mistral AI|DeepSeek|Alibaba Qwen"],
     ["Meta Engineering", "https://engineering.fb.com/feed/", "Meta AI|AI Training & Fine-Tuning"],
+    ["Meta ML Engineering", "https://engineering.fb.com/category/ml-applications/feed/", "Meta AI"],
+    ["Meta Newsroom", "https://about.fb.com/news/feed/", "Meta AI|AI Agents|AI Creative Tools"],
     ["Kotlin", "https://blog.jetbrains.com/kotlin/feed/", "Kotlin & Multiplatform|Jetpack Compose"],
     ["Android Developers", "https://developer.android.com/static/blog/atom.xml", "Android Development|Kotlin & Multiplatform|Jetpack Compose|On-Device AI|Flutter|React Native"],
     ["Apple Developer", "https://developer.apple.com/news/rss/", "iOS & SwiftUI|On-Device AI"],
