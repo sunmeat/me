@@ -39,13 +39,19 @@ function dateOf(value, now) {
     return relative ? now - Number(relative[1]) * unit[relative[2].toLowerCase()] : Date.parse(value);
 }
 
+const termPatterns = new Map();
 function contains(text, phrase, japanese) {
+    const key = japanese ? `ja:${phrase}` : phrase;
+    const saved = termPatterns.get(key);
+    if (saved) return saved.test(text);
     const word = normalized(phrase);
     if (!word) return false;
     // Treat dotted/hyphenated product variants as normalized words. Latin terms in Japanese can touch kana.
     const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const edge = japanese ? "[a-z0-9+#]" : "[\\p{L}\\p{N}+#]";
-    return new RegExp(`(?<!${edge})${escaped}s?(?!${edge})`, "u").test(text);
+    const pattern = new RegExp(`(?<!${edge})${escaped}s?(?!${edge})`, "u");
+    termPatterns.set(key, pattern);
+    return pattern.test(text);
 }
 
 function scoreFor(topic, title, description, official) {
@@ -65,6 +71,9 @@ function scoreFor(topic, title, description, official) {
 
 export function normalizeArticle(raw, topic, provider, now) {
     const title = plainText(raw.title).slice(0, 300);
+    const relevanceScore = scoreFor(topic, title, plainText(raw.description).slice(0, 650),
+        provider.trustedTopic);
+    if (relevanceScore < 23) return null;
     const originalUrl = publicUrl(raw.link, raw.base);
     const canonicalUrl = canonicalize(raw.canonical || originalUrl, raw.base);
     const published = dateOf(raw.publishedAt, now);
@@ -73,9 +82,6 @@ export function normalizeArticle(raw, topic, provider, now) {
     if (editorialIssue({ title, excerpt: raw.description, source: raw.source, providerId: provider.id, provider: provider.label, originalUrl, canonicalUrl })) return null;
     const official = Boolean(provider.official);
     const description = editorialExcerpt(title, raw.description, { official, trusted: sourceTier({ originalUrl }) > 0 });
-    const relevanceScore = scoreFor(topic, title, plainText(raw.description).slice(0, 650),
-        provider.trustedTopic);
-    if (relevanceScore < 23) return null;
     const source = plainText(raw.source).slice(0, 90) || new URL(originalUrl).hostname.replace(/^www\./, "");
     return {
         id: createHash("sha256").update(canonicalUrl).digest("hex").slice(0, 32),

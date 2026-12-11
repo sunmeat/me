@@ -12,6 +12,10 @@ const day = 86400000;
 const halfHour = 1800000;
 const primary = "en-US";
 const topics = TOPICS.map(name => getTopic(name, primary));
+const officialFeeds = feedCatalog.filter(feed => feed.official);
+const editorialFeeds = feedCatalog.filter(feed => !feed.official);
+const feeds = Array.from({ length: Math.max(officialFeeds.length, editorialFeeds.length) },
+    (_, index) => [officialFeeds[index], editorialFeeds[index]]).flat().filter(Boolean);
 const specs = new Map();
 const topicSpec = (name, locale) => {
     const key = locale + ":" + name;
@@ -80,7 +84,7 @@ export function cachedNewsLoader(store, now = Date.now) {
 
 export async function collectNews(store, { at = Date.now(), fetcher = fetch, log = () => {} } = {}) {
     const started = Date.now();
-    const stop = AbortSignal.timeout(10500);
+    const stop = AbortSignal.timeout(11500);
     const batches = new Map();
     const rejected = {};
     const failed = {};
@@ -90,7 +94,7 @@ export async function collectNews(store, { at = Date.now(), fetcher = fetch, log
     const reject = reason => { rejected[reason] = (rejected[reason] || 0) + 1; };
 
     async function source(label, load, targets, provider) {
-        const signal = AbortSignal.any([stop, AbortSignal.timeout(3300)]);
+        const signal = AbortSignal.any([stop, AbortSignal.timeout(provider.id === "google-news" ? 3300 : 4000)]);
         let rows;
         try {
             rows = await load({ fetch: fetcher, signal });
@@ -131,15 +135,19 @@ export async function collectNews(store, { at = Date.now(), fetcher = fetch, log
         }
     }
 
-    const rss = feedCatalog.map(feed => {
-        const targets = feed.official ? topics.filter(topic => feed.topics.includes(topic.name)) : topics;
-        const trusted = new Set(topics.filter(topic =>
-            officialSources(topic).some(p => p.label === feed.label && p.trustedTopic)).map(topic => topic.name));
-        if (feed.official && feed.topics.length === 1) trusted.add(feed.topics[0]);
-        return source(feed.label, async context => parseFeed(await request(context, feed.url, { xml: true }),
-            { source: feed.label, base: feed.url }), targets, {
-            id: feed.official ? "official-rss" : "editorial-rss", label: feed.label, official: feed.official, trusted, language: "en",
-        });
+    const feedQueue = [...feeds];
+    const rssWorkers = Array.from({ length: 12 }, async () => {
+        while (!stop.aborted && feedQueue.length) {
+            const feed = feedQueue.shift();
+            const targets = feed.official ? topics.filter(topic => feed.topics.includes(topic.name)) : topics;
+            const trusted = new Set(targets.filter(topic =>
+                officialSources(topic).some(p => p.label === feed.label && p.trustedTopic)).map(topic => topic.name));
+            if (feed.official && feed.topics.length === 1) trusted.add(feed.topics[0]);
+            await source(feed.label, async context => parseFeed(await request(context, feed.url, { xml: true }),
+                { source: feed.label, base: feed.url }), targets, {
+                id: feed.official ? "official-rss" : "editorial-rss", label: feed.label, official: feed.official, trusted, language: "en",
+            });
+        }
     });
 
     // Every English topic gets a search over three slots. The two localized editions
@@ -153,7 +161,7 @@ export async function collectNews(store, { at = Date.now(), fetcher = fetch, log
             .map(topic => topicSpec(topic.name, locale))),
     ];
     // Prioritize fixed feeds and share the search work across a small number of workers.
-    const searchWorkers = Array.from({ length: 5 }, async () => {
+    const searchWorkers = Array.from({ length: 3 }, async () => {
         while (!stop.aborted && !searchLimited && searchTopics.length) {
             const topic = searchTopics.shift();
             const items = batches.get(newsCacheKey(topic)) || [];
@@ -164,7 +172,7 @@ export async function collectNews(store, { at = Date.now(), fetcher = fetch, log
                 { id: "google-news", label: "Google News" });
         }
     });
-    await Promise.all([...rss, ...searchWorkers]);
+    await Promise.all([...rssWorkers, ...searchWorkers]);
 
     const cached = new Map();
     const keys = new Set([...topics.map(newsCacheKey), ...batches.keys()]);
@@ -204,7 +212,7 @@ export async function collectNews(store, { at = Date.now(), fetcher = fetch, log
     }
     log({
         workingSources: working, emptySources: empty.length, empty, rssSources: feedCatalog.length, searches, searchLimited,
-        skippedSearches: searchTopics.length, failed, received, accepted,
+        skippedRss: feedQueue.length, skippedSearches: searchTopics.length, failed, received, accepted,
         rejected, duplicates, topicsReady: topics.filter(topic => cached.get(newsCacheKey(topic))?.length).length,
         storageErrors: writes.filter(result => result.status === "rejected").length,
         durationMs: Date.now() - started,
