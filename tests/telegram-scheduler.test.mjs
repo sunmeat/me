@@ -222,3 +222,56 @@ test("live adjacent slots keep the full 30 minute interval and publish once per 
     assert.equal(retry.reason,"slot_already_published");
     assert.equal(sends,2);
 });
+
+test("ordinary slots send five stories and scheduled slots send the edition fifth", async () => {
+    for (const [time, kind] of [
+        ["2026-12-11T06:01Z", null],
+        ["2026-12-11T07:01Z", "digest"],
+        ["2026-12-11T13:01Z", "digest"],
+        ["2026-12-11T19:01Z", "digest"],
+        ["2026-12-13T10:01Z", "weekly"],
+    ]) {
+        let at = ms(time);
+        const store = storeOf();
+        const items = Array.from({ length: 15 }, (_, i) => article(i, at));
+        const sent = [];
+        const worker = fixture(store, () => at, {
+            collect: async () => items,
+            send: async a => ({ status: "published", messageId: sent.push(a.id) }),
+            sendText: async message => {
+                assert.match(message.text, kind === "weekly" ? /WEEKLY REVIEW/ : /AI DIGEST/);
+                return { status: "published", messageId: sent.push("edition") };
+            },
+        });
+        const results = await Promise.all([worker(), worker()]);
+        const success = results.find(result => result.status === "published");
+        assert.equal(success?.posts, 5, time);
+        assert.deepEqual(success.message_ids, [1, 2, 3, 4, 5]);
+        assert.equal(new Set(sent).size, 5);
+        assert.equal(sent[4] === "edition", Boolean(kind));
+        assert.equal((await publicationRepository(store).state()).dailyCount, 5);
+        at += 120000;
+        assert.equal((await worker()).reason, "slot_already_published");
+        assert.equal(sent.length, 5);
+    }
+});
+
+test("a failed third send records two successful messages and does not retry the slot", async () => {
+    let at = ms("2026-12-11T06:01Z");
+    const store = storeOf();
+    const items = Array.from({ length: 8 }, (_, i) => article(i, at));
+    let attempts = 0;
+    const worker = fixture(store, () => at, {
+        collect: async () => items,
+        send: async () => ++attempts === 3 ? { status: "pending", retryMs: 110000 } :
+            { status: "published", messageId: attempts },
+    });
+    const partial = await worker();
+    assert.equal(partial.status, "pending");
+    assert.deepEqual(partial.message_ids, [1, 2]);
+    assert.equal(partial.posts, 2);
+    assert.equal((await publicationRepository(store).state()).dailyCount, 2);
+    at += 120000;
+    assert.equal((await worker()).reason, "slot_already_published");
+    assert.equal(attempts, 3);
+});

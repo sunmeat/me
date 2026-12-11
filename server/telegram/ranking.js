@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { articleQuality, editorialIssue, editorialImpact, editorialExcerpt, sourceTier } from "../news/quality.js";
-import { canonicalize, sameStory } from "../news/articles.js";
+import { canonicalize, releasedModels, sameStory } from "../news/articles.js";
 import { creditedProviders } from "../news/provider-registry.js";
 
 export const rotatingTopics = [
@@ -33,7 +33,7 @@ export function publicationTopic(article) {
 }
 
 const metered = new Set(creditedProviders.flatMap(p => [p.id, p.label]));
-const noise = /\b(?:best prompts|top \d+|you won't believe|sponsored|buy now|rumou?rs?|unconfirmed|how to|tutorial|election|political party|football|celebrit(?:y|ies)|giveaway)\b/i;
+const noise = /\b(?:best prompts|top \d+|you won't believe|sponsored|buy now|rumou?rs?|unconfirmed|how to|tutorial|election|political party|football|celebrit(?:y|ies)|giveaway|with every release)\b/i;
 const ai = /\b(?:ai|llms?|gpt|chatgpt|gemini|claude|openai|anthropic|deepseek|models?|inference|agentic|agents?|codex|robotics|agi|mcp|benchmarks?|grok|copilot|qwen|deepmind|neural|nvidia|blackwell|llama|mistral|hugging face|xai|machine learning|generative|transcription|speech recognition|music synthesis)\b/i;
 const event = /\b(?:introduc\w*|launch\w*|releas\w*|announc\w*|publish\w*|research|study|rais\w*|funding|benchmark\w*|updat\w*|partner\w*|train\w*|deploy\w*)\b/i;
 const officialHosts = /(?:^|\.)(?:openai\.com|anthropic\.com|deepmind\.google|blog\.google|microsoft\.com|nvidia\.com|huggingface\.co|mistral\.ai|deepseek\.com|meta\.com|x\.ai|qwenlm\.github\.io)$/i;
@@ -76,7 +76,9 @@ export function rankArticles(articles, config, now, rejected = {}) {
         if (!tier) return reject("unverified_publisher");
         const impact = editorialImpact(article);
         if (!ai.test(`${title} ${excerpt}`) && !(config.technology && impact >= 12)) return reject("not_ai_news");
-        if (impact < 0 || impact === 0 && tier < 2 && !event.test(excerpt) &&
+        if (impact < 0 || impact === 0 && !event.test(excerpt) &&
+            !(tier === 2 && /\b(?:model|agent|platform|tool|feature|system)\b/i.test(excerpt) &&
+                /\b(?:available|released|introduced|launched|trained|published|announced|unveiled)\b/i.test(excerpt)) &&
             !/\b(?:wins?|loses?|blocks?|bans?|backs?|invests?|stops?|settles?|signs?|builds?|tests?|cuts?|faces?|shuts down|pulls?|removes?)\b/i.test(title))
             return reject("low_editorial_impact");
         if (noise.test(title)) return reject("editorial_noise");
@@ -85,7 +87,7 @@ export function rankArticles(articles, config, now, rejected = {}) {
         const normalized = normalizedTitle(title);
         return [{
             ...article, title, excerpt, canonicalUrl: url, official, normalizedTitle: normalized,
-            hash: hash(url), storyHash: hash(normalized),
+            hash: hash(url), storyHash: hash(normalized), modelVersions: releasedModels({ title, excerpt }),
             score: tier * 8 + impact * 1.5 + (event.test(title) ? 10 : 0) + Math.min(article.relevanceScore || 0, 85) * 0.25
                 + (ai.test(`${title} ${excerpt}`) ? 5 : 0) + (event.test(excerpt) ? 5 : 0)
                 + (1 - Math.max(age, 0) / config.maxAge) * 35,
@@ -100,8 +102,8 @@ function eventTokens(title) {
 
 export function equivalent(left, right) {
     if (left.hash === right.hash || left.storyHash === right.storyHash || sameStory(left, right)) return true;
-    if (!(Math.abs(Date.parse(left.publishedAt) - Date.parse(right.publishedAt)) < 36 * 3600000) ||
-        !left.tags.some(tag => right.tags.includes(tag))) return false;
+    const hoursApart = Math.abs(Date.parse(left.publishedAt) - Date.parse(right.publishedAt)) / 3600000;
+    if (!(hoursApart < 36) || !left.tags.some(tag => right.tags.includes(tag))) return false;
     const a = eventTokens(left.normalizedTitle);
     const b = eventTokens(right.normalizedTitle);
     const overlap = [...a].filter(word => b.has(word)).length;

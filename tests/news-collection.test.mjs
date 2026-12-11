@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { cachedNewsLoader, collectNews } from "../server/news/collection.js";
+import { sameStory } from "../server/news/articles.js";
 import { memoryStore } from "../server/news/store.js";
 import { getTopic } from "../server/news/topics.js";
 
@@ -50,4 +51,19 @@ test("collects direct stories once across topics, retains their dates and serves
     assert.deepEqual(results.map(entry => entry.items[0].originalUrl), [url, url, url]);
     assert.equal(fetchCalls, before);
     assert.equal((await load.lookup(spec, item.id)).publishedAt, item.publishedAt);
+});
+
+test("recognizes two publishers covering the same named model launch", () => {
+    const left = {
+        title: "Google releases Gemini Transcribe 1 and Gemini Transcribe Live 1 with lower prices and fewer errors",
+        canonicalUrl: "https://the-decoder.com/transcribe", source: "The Decoder", publishedAt: date(start),
+    };
+    const right = {
+        title: "Google’s new Gemini transcription models are built right into the app",
+        excerpt: "Google is launching two new AI models, Gemini Transcribe Live 1 and Gemini Transcribe 1.",
+        canonicalUrl: "https://www.theverge.com/ai/332/example", source: "The Verge", publishedAt: date(start + 3600000),
+    };
+    assert.equal(sameStory(left, right), true);
+    assert.equal(sameStory(left, { ...right, title: "Gemini adds enterprise controls to the transcription dashboard",
+        excerpt: "The feature works with Gemini Transcribe 1." }), false);
 });

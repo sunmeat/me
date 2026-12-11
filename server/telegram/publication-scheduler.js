@@ -31,10 +31,13 @@ export function publicationGate(state, now, config) {
         return { reason: "slot_already_published" };
     const configured = Math.max(HALF_HOUR, config.minInterval || 0);
     const recovery = state.recoveryHoldAt || 0;
-    const retryMs = Math.max(0, last ? last + configured - now : 0,
+    const intervalFrom = config.postsPerSlot > 1 && state.lastBatchAt
+        ? (configured === HALF_HOUR ? utcSlot(state.lastBatchAt) : state.lastBatchAt)
+        : last;
+    const retryMs = Math.max(0, intervalFrom ? intervalFrom + configured - now : 0,
         recovery ? recovery + configured - now : 0);
     if (retryMs) return { reason: "minimum_interval", retryMs };
-    if (state.day === publicationDay(now) && state.dailyCount >= Math.min(48, config.limitPerDay || 48))
+    if (state.day === publicationDay(now) && state.dailyCount >= (config.limitPerDay || 48))
         return { reason: "daily_limit" };
     return null;
 }

@@ -14,6 +14,7 @@ export const eventIdentity = article => ({
     hash: article.hash, storyHash: article.storyHash, title: article.title,
     normalizedTitle: article.normalizedTitle, canonicalUrl: article.canonicalUrl,
     publishedAt: article.publishedAt, tags: article.tags, source: article.source,
+    ...(article.modelVersions?.length && { modelVersions: article.modelVersions }),
 });
 const archiveArticle = article => ({
     ...eventIdentity(article), id: article.id || article.hash, originalUrl: article.originalUrl || article.canonicalUrl,

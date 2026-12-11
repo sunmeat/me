@@ -19,6 +19,7 @@ export function telegramConfig(env = process.env) {
         configured: /^\d{5,20}:[\w-]{20,120}$/.test(token) && /^(-100\d{6,}|@[a-zA-Z][\w]{4,31})$/.test(chatId)
             && secret.length >= 32 && (env.TELEGRAM_LANGUAGE || "en") === "en",
         allowCredits: env.TELEGRAM_ALLOW_CREDIT_APIS === "true",
+        postsPerSlot: 5,
         limitPerRun: bounded(env.TELEGRAM_MAX_POSTS_PER_RUN, 1, 2, 2),
         limitPerDay: bounded(env.TELEGRAM_MAX_POSTS_PER_DAY, 1, 48, 48),
         maxAge: 48 * hour,

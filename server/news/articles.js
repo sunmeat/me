@@ -91,11 +91,27 @@ function words(title) {
     return new Set(normalized(title).split(/\s+/).filter(word => word.length > 2));
 }
 
+const versionedModel = /\b(?:gemini|claude|gpt|llama|grok|qwen|deepseek|mistral)(?:[ -][a-z]+){0,3}[ -]v?\d+(?:[.-]\d+)*\b/gi;
+const modelLaunch = /\b(?:launch\w*|releas\w*|introduc\w*|unveil\w*|debut\w*)\b/i;
+export function releasedModels(article) {
+    if (article.modelVersions) return article.modelVersions;
+    const title = String(article.title || "").toLowerCase();
+    const text = `${title} ${article.excerpt || ""}`.toLowerCase();
+    if (!modelLaunch.test(text)) return [];
+    return (title.match(versionedModel) || text.match(versionedModel) || [])
+        .map(model => model.replaceAll("-", " ").replace(/\s+v(?=\d)/, " "))
+        .filter(model => title.includes(model.split(" ")[0]));
+}
+
 export function sameStory(left, right) {
     if (left.canonicalUrl === right.canonicalUrl) return true;
-    const sameDate = Math.abs(Date.parse(left.publishedAt) - Date.parse(right.publishedAt)) <= 3 * day;
-    if (!sameDate) return false;
+    const distance = Math.abs(Date.parse(left.publishedAt) - Date.parse(right.publishedAt));
+    if (!(distance <= 3 * day)) return false;
     if (normalized(left.title) === normalized(right.title)) return true;
+    if (distance < day && left.source !== right.source) {
+        const models = releasedModels(left);
+        if (models.length && releasedModels(right).some(model => models.includes(model))) return true;
+    }
     const a = words(left.title);
     const b = words(right.title);
     const common = [...a].filter(word => b.has(word)).length;
