@@ -4,10 +4,17 @@ import {SITES} from "../src/data.js";
 import {SUPPORTED_LANGUAGES} from "../src/language-routing.js";
 import {ALEXFLOW_COPY, alexflowCopy} from "../src/alexflow-copy.js";
 
-test("AlexFlow immediately follows Solenya", () => {
+test("Sanya GPT is the fifth project between Solenya and AlexFlow", () => {
     const solenyaIndex = SITES.findIndex(site => site.id === "u-viktorii");
     assert.ok(solenyaIndex >= 0);
-    const site = SITES[solenyaIndex + 1];
+    const channel = SITES[solenyaIndex + 1];
+    assert.equal(solenyaIndex, 3);
+    assert.equal(channel.id, "sanya-gpt");
+    assert.equal(channel.name, "Sanya GPT");
+    assert.equal(channel.url, "https://t.me/sanyaGPT");
+    assert.equal(channel.status, "live");
+    assert.equal(SITES.filter(item => item.id === channel.id).length, 1);
+    const site = SITES[solenyaIndex + 2];
     assert.equal(site.id, "alexflow");
     assert.equal(site.name, "AlexFlow");
     assert.equal(site.url, "https://alexflow.vercel.app/");
