@@ -27,13 +27,119 @@ const PRISM_COPY = {
     "qya": [".NET Parma","Minë nat. Ilya canta. Latyaine C# tengwi-parma: minë API Prism Binary, JSON, XML, YAML, TOML ar CBOR-n. Hírima NuGet-essë, .NET 8, 9, 10 ar 11-n.","Latyaina","Á cenë"],
 };
 
+const SANYA_GPT_COPY = {
+    "en": [
+        "AI News",
+        "A Telegram channel covering artificial intelligence, language models, AI coding, neural networks, and new AI tools.",
+        "Live",
+        "Visit"
+    ],
+    "uk": [
+        "Новини ШІ",
+        "Telegram-канал про штучний інтелект, мовні моделі, програмування з ШІ, нейронні мережі та нові ШІ-інструменти.",
+        "Працює",
+        "Перейти"
+    ],
+    "ru": [
+        "Новости ИИ",
+        "Telegram-канал об искусственном интеллекте, языковых моделях, AI-кодинге, нейросетях и новых ИИ-инструментах.",
+        "Работает",
+        "Перейти"
+    ],
+    "fr": [
+        "Actualités IA",
+        "Une chaîne Telegram consacrée à l’intelligence artificielle, aux modèles de langage, au développement assisté par IA, aux réseaux neuronaux et aux nouveaux outils IA.",
+        "En ligne",
+        "Visiter"
+    ],
+    "pt-BR": [
+        "Notícias de IA",
+        "Canal do Telegram sobre inteligência artificial, modelos de linguagem, programação com IA, redes neurais e novas ferramentas de IA.",
+        "No ar",
+        "Visitar"
+    ],
+    "es": [
+        "Noticias de IA",
+        "Canal de Telegram sobre inteligencia artificial, modelos de lenguaje, programación con IA, redes neuronales y nuevas herramientas de IA.",
+        "En línea",
+        "Visitar"
+    ],
+    "zh": [
+        "人工智能资讯",
+        "关注人工智能、语言模型、AI 编程、神经网络和新型 AI 工具的 Telegram 频道。",
+        "已上线",
+        "访问"
+    ],
+    "ko-KP": [
+        "인공지능 소식",
+        "인공지능, 언어모형, 인공지능을 리용한 프로그람작성, 신경망 및 새로운 인공지능도구를 소개하는 Telegram 통로입니다.",
+        "운영중",
+        "방문"
+    ],
+    "ar": [
+        "أخبار الذكاء الاصطناعي",
+        "قناة على تيليغرام تتناول الذكاء الاصطناعي والنماذج اللغوية والبرمجة بمساعدة الذكاء الاصطناعي والشبكات العصبية والأدوات الجديدة.",
+        "متاح",
+        "زيارة"
+    ],
+    "sa": [
+        "कृत्रिमबुद्धिवार्ता",
+        "कृत्रिमबुद्धिः, भाषाप्रतिमानानि, कृत्रिमबुद्धिसहायेन सङ्गणककार्यक्रमरचना, तन्त्रिकाजालानि नूतनोपकरणानि च विषये Telegram वार्ताप्रवाहः।",
+        "उपलब्धम्",
+        "पश्यतु"
+    ],
+    "de": [
+        "KI-Nachrichten",
+        "Ein Telegram-Kanal über künstliche Intelligenz, Sprachmodelle, KI-gestütztes Programmieren, neuronale Netze und neue KI-Werkzeuge.",
+        "Online",
+        "Besuchen"
+    ],
+    "ja": [
+        "AI ニュース",
+        "人工知能、言語モデル、AI コーディング、ニューラルネットワーク、新しい AI ツールを紹介する Telegram チャンネル。",
+        "公開中",
+        "開く"
+    ],
+    "od": [
+        "Новости по ИИ",
+        "Канал в Telegram про искусственный интеллект, языковые модели, AI-кодинг, нейросети и новые инструменты, шоб быть в курсе.",
+        "В эфире",
+        "Заглянуть"
+    ],
+    "av": [
+        "Вести цифрового разума",
+        "Дорогие мои, канал в Телеграме об искусственном интеллекте, языковых моделях, программировании, нейронных сетях и новых цифровых инструментах!",
+        "В эфире",
+        "Заглянуть"
+    ],
+    "cu": [
+        "Вѣсти искусственнаго разума",
+        "Каналъ Telegram о искусственномъ разумѣ, языковыхъ образцахъ, программированїи, нейронныхъ сѣтяхъ и новыхъ орудїяхъ.",
+        "Явлено",
+        "Зри"
+    ],
+    "hv": [
+        "Arlie gīmigon udra",
+        "Telegram vēzos: AI, udir henkar, AI dārys, neural networks se arlie AI henkar.",
+        "Hēnkirī",
+        "Gīmigon"
+    ],
+    "qya": [
+        "Handë-carmë sinyar",
+        "Telegram: sinyar handë-carmëo, lambë-carmaron, AI carmëo, neural networks ar vinya AI tammar.",
+        "Latyaina",
+        "Á cenë"
+    ]
+};
+
 const catalogCardNames = {"sunmeat-nexus":"Nexus","sunmeat-lens":"Lens","sunmeat-signal":"Signal","sunmeat-vault":"Vault","sunmeat-portal":"Portal","sunmeat-flux":"Flux"};
 
 function SiteCard({site,downloads}) {
     const {language} = useLanguage();
+    const isSanyaGPT = site.id === "sanya-gpt";
     const isAlexFlow = site.id === "alexflow";
     const isOdesaWalks = site.id === "odesa-walks";
-    const flowCopy = isOdesaWalks ? odesaWalksCopy(language) : isAlexFlow ? alexflowCopy(language) : null;
+    const flowCopy = isSanyaGPT ? (SANYA_GPT_COPY[language] || SANYA_GPT_COPY.en) : isOdesaWalks ? odesaWalksCopy(language) : isAlexFlow ? alexflowCopy(language) : null;
     const isPrism = site.id === "sunmeat-prism";
     const isPulse = site.id === "sunmeat-pulse";
     const isGuard = site.id === "sunmeat-guard";
@@ -47,7 +153,7 @@ function SiteCard({site,downloads}) {
     const status = isLibrary ? "live" : site.status;
 
     return (
-        <a className="site-card" translate={isLibrary || isAlexFlow || isOdesaWalks ? "no" : undefined} href={site.url} target="_blank" rel="noopener noreferrer">
+        <a className="site-card" translate={isLibrary || isSanyaGPT || isAlexFlow || isOdesaWalks ? "no" : undefined} href={site.url} target="_blank" rel="noopener noreferrer">
             <div className="site-card__top">
                 <div className="site-card__icon">{site.mono}</div>
                 <div className="site-card__heading">
