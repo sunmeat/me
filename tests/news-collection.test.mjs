@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { cachedNewsLoader, collectNews } from "../server/news/collection.js";
 import { sameStory } from "../server/news/articles.js";
-import { memoryStore } from "../server/news/store.js";
+import { memoryStore, update } from "../server/news/store.js";
+import { newsCacheKey } from "../server/news/aggregate.js";
 import { getTopic } from "../server/news/topics.js";
+import { TOPICS } from "../src/shared/news-topics.js";
 
 const start = Date.parse("2026-12-10T20:00Z");
 const spec = getTopic("OpenAI", "en-US");
@@ -66,4 +68,22 @@ test("recognizes two publishers covering the same named model launch", () => {
     assert.equal(sameStory(left, right), true);
     assert.equal(sameStory(left, { ...right, title: "Gemini adds enterprise controls to the transcription dashboard",
         excerpt: "The feature works with Gemini Transcribe 1." }), false);
+});
+
+test("searches the uncached English topic before refreshing cached topics", async () => {
+    const store = memoryStore();
+    const missing = getTopic("Harness Engineering", "en-US");
+    const item = {
+        title: "OpenAI introduces a new model", originalUrl: "https://openai.com/news/example",
+        canonicalUrl: "https://openai.com/news/example", tags: ["OpenAI"],
+        source: "OpenAI", publishedAt: new Date(start).toISOString(), official: true, providerId: "official-rss",
+    };
+    await Promise.all(TOPICS.filter(name => name !== missing.name).map(name =>
+        update(store, newsCacheKey(getTopic(name, "en-US")), () => ({ items: [item], savedAt: start }))));
+    const queries = [];
+    await collectNews(store, { at: start, fetcher: async url => {
+        if (url.hostname === "news.google.com") queries.push(url.searchParams.get("q"));
+        return rss();
+    } });
+    assert.equal(queries[0], missing.expandedGoogleQuery);
 });

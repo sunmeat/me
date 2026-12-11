@@ -84,6 +84,11 @@ export function cachedNewsLoader(store, now = Date.now) {
 
 export async function collectNews(store, { at = Date.now(), fetcher = fetch, log = () => {} } = {}) {
     const started = Date.now();
+    const englishCache = new Map(await Promise.all(topics.map(async topic => {
+        const key = newsCacheKey(topic);
+        const record = await store.read(key).catch(() => null);
+        return [key, { record, items: current(record?.value, at) }];
+    })));
     const stop = AbortSignal.timeout(11500);
     const batches = new Map();
     const rejected = {};
@@ -150,13 +155,19 @@ export async function collectNews(store, { at = Date.now(), fetcher = fetch, log
         }
     });
 
-    // Every English topic gets a search over three slots. The two localized editions
-    // rotate independently and can use the English cache while they fill.
+    // Search gaps first, then rotate through the remaining English topics.
+    // The two localized editions can use the English cache while they fill.
     const slot = Math.floor(at / halfHour);
     const english = topics.filter((_, index) => index % 3 === slot % 3);
     const offset = Math.floor(slot / 3) % english.length;
-    const searchTopics = [
+    const missing = topics.filter(topic => !englishCache.get(newsCacheKey(topic)).items.length);
+    const gapOffset = missing.length ? slot % missing.length : 0;
+    const priority = [...new Set([
+        ...missing.slice(gapOffset), ...missing.slice(0, gapOffset),
         ...english.slice(offset), ...english.slice(0, offset),
+    ])].slice(0, Math.ceil(topics.length / 3));
+    const searchTopics = [
+        ...priority,
         ...["fr-FR", "ja-JP"].flatMap(locale => topics.filter((_, index) => index % 16 === slot % 16)
             .map(topic => topicSpec(topic.name, locale))),
     ];
@@ -181,8 +192,9 @@ export async function collectNews(store, { at = Date.now(), fetcher = fetch, log
         const articles = deduplicate(incoming, at);
         duplicates += incoming.length - articles.length;
         cached.set(key, articles);
-        const { value, version } = await store.read(key);
-        const previous = current(value, at);
+        const cachedEnglish = englishCache.get(key);
+        const { value, version } = cachedEnglish?.record || await store.read(key);
+        const previous = cachedEnglish?.record ? cachedEnglish.items : current(value, at);
         const earlier = new Map(previous.map(item => [item.canonicalUrl, item.publishedAt]));
         const updated = articles.map(item => {
             const publishedAt = earlier.get(item.canonicalUrl);
