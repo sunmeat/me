@@ -4,6 +4,7 @@ import { createAggregator } from "../news/aggregate.js";
 import { FirestoreError } from "../news/store.js";
 import { getTopic } from "../news/topics.js";
 import { resolveNewsImages } from "../../src/shared/news-images.js";
+import { TOPICS } from "../../src/shared/news-topics.js";
 import { publicationDay } from "./config.js";
 import { formatPublication } from "./message-formatter.js";
 import { eventIdentity, publicationRepository } from "./publication-repository.js";
@@ -17,6 +18,9 @@ const topicAt = index => getTopic(rotatingTopics[index % rotatingTopics.length],
 const replace = (entries, record) => entries.map(item => item.hash === record.hash ? record : item);
 const compact = ({ article, ...record }) => ({ ...record, topic: record.topic || publicationTopic(article || record) });
 const logEvent = event => console[event.level === "error" ? "error" : "info"](JSON.stringify(event));
+const hour = 3600000;
+const ageBucket = (item, now) => [6, 12, 24, 48].findIndex(hours => now - Date.parse(item.publishedAt) <= hours * hour);
+const queueTarget = 45;
 
 function queueEntry(article, now) {
     return {
@@ -27,7 +31,7 @@ function queueEntry(article, now) {
 }
 
 export function createPublisher({
-    config, store, aggregator = createAggregator({ store }), send = sendPublication,
+    config, store, collect, aggregator = createAggregator({ store }), send = sendPublication,
     checkAccess = checkTelegramAccess, sendText = sendEdition, now = Date.now, logger = logEvent,
 }) {
     return async function publish(runId = randomUUID()) {
@@ -57,14 +61,29 @@ export function createPublisher({
                 return finish("busy");
             }
             owner = config.dryRun ? null : state.owner;
-            let edition = publicationSchedule(started, config.dryRun ? { ...state, previousRunAt: started } : state);
+            let edition = publicationSchedule(started, state);
             log("schedule", { format: edition.format, kind: edition.kind, slot: edition.slot,
                 kyiv: kyivClock(started), previousSuccessAt: state.lastSuccessAt || state.entries.filter(e => e.sentAt).reduce((m,e) => Math.max(m,e.sentAt), 0) || null });
+            let gate = !config.dryRun && publicationGate(state, started, config);
+            if (gate?.reason === "slot_already_published") return finish("queued", { format: edition.format, ...gate });
+            let sharedItems;
+            if (collect && !config.dryRun) {
+                stage = "collection";
+                try {
+                    sharedItems = await collect(store, { at: started, log: data => log("collection", data) });
+                } catch {
+                    log("collection_failed", { level: "error" });
+                }
+                gate = publicationGate(state, now(), config);
+                if (gate?.reason === "minimum_interval" && gate.retryMs <= 12000 && now === Date.now) {
+                    await new Promise(resolve => setTimeout(resolve, gate.retryMs));
+                    gate = publicationGate(state, now(), config);
+                }
+            }
             if (!config.dryRun) {
                 const pendingEdition = edition.format === "breaking" ? null : edition;
                 if (!await repository.change(owner, now(), latest => ({ ...latest, pendingEdition })))
                     return finish("storage_unavailable", { stage: "schedule" });
-                const gate = publicationGate(state, started, config);
                 if (gate) return finish(gate.reason === "daily_limit" ? "limited" : "queued", { format: edition.format, ...gate });
             }
             const counts = {};
@@ -88,7 +107,7 @@ export function createPublisher({
             let fallback = null;
             if (edition.format !== "breaking") {
                 stage = "edition_selection";
-                const context = { edition, state, repository, store, aggregator, config, now, log };
+                const context = { edition, state, repository, store, aggregator, config, now, log, sharedItems, precollected: Boolean(collect) };
                 const result = await (edition.format === "weekly" ? prepareWeekly(context) : prepareDigest(context));
                 const prepared = result.prepared;
                 if (config.dryRun) return finish("dry_run", { format: edition.format, kind: edition.kind,
@@ -103,6 +122,7 @@ export function createPublisher({
                             kind: edition.kind, format: edition.format, status: "skipped", events: [] }],
                     }))) return finish("storage_unavailable", { stage: "edition_skip" });
                     log("edition_fallback", { format: edition.format, reason: "insufficient_edition_material", refreshFailures: result.failures });
+                    if (collect) return finish("no_news", { format: edition.format, queued: 0, reason: "insufficient_edition_material" });
                     fallback = result;
                     edition = { ...edition, format: "breaking", kind: "breaking", id: "breaking:" + edition.slot, at: edition.slot };
                 } else {
@@ -157,17 +177,21 @@ export function createPublisher({
 
             stage = "selection";
             const previous = state.entries.filter(item => item.status !== "pending").map(compact);
+            const published = collect ? [
+                ...previous,
+                ...state.editionHistory.filter(e => ["published", "uncertain"].includes(e.status)).flatMap(e => e.events),
+            ] : previous;
             const rejectedPending = {};
             const pending = state.entries.filter(item => {
                 if (item.status !== "pending") return false;
                 const reason = !articleQuality(item.article) ? "quality" :
                     Date.parse(item.publishedAt) + config.maxAge <= started ? "freshness" :
-                    previous.some(entry => equivalent(item, entry)) ? "duplicate" :
+                    published.some(entry => equivalent(item, entry)) ? "duplicate" :
                     !formatPublication(item.article, started, config.chatId) ? "invalid_caption" : null;
                 if (reason) rejectedPending[reason] = (rejectedPending[reason] || 0) + 1;
                 return !reason;
             }).map(item => {
-                const article = rankArticles([item.article], { ...config, allowCredits: true }, started)[0];
+                const article = rankArticles([item.article], { ...config, allowCredits: true, technology: Boolean(collect) }, started)[0];
                 return article ? { ...item, article } : null;
             }).filter(Boolean);
             log("queue_screened", { pending: pending.length, rejected: rejectedPending });
@@ -177,6 +201,7 @@ export function createPublisher({
             const different = item => Boolean(lastTopic && publicationTopic(item.article || item) !== lastTopic);
             const priority = item => (item.article?.score || item.score || 0) + (different(item) ? 16 : 0);
             const byPriority = (a, b) => priority(b) - priority(a);
+            const byWindow = (a, b) => ageBucket(a, started) - ageBucket(b, started) || byPriority(a, b);
             let advance = fallback?.advance || 0;
             let selected = [];
             let archiveItems = [];
@@ -185,19 +210,20 @@ export function createPublisher({
                 const rejected = {};
                 archiveItems.push(...items);
                 // Reading already-cached news consumes no provider credits. Live refreshes remain free-only.
-                const ranked = rankArticles(items, source === "cache" || source === "cache_fallback" ? { ...config, allowCredits: true } : config, now(), rejected)
-                    .sort(byPriority);
+                const ranked = rankArticles(items, source === "cache" || source === "cache_fallback"
+                    ? { ...config, allowCredits: true, technology: Boolean(collect) } : config, now(), rejected)
+                    .sort(collect ? byWindow : byPriority);
                 const accepted = [];
                 let duplicates = 0;
                 let deferred = 0;
                 for (const article of ranked) {
-                    if ([...previous, ...pending, ...selected, ...accepted].some(entry => equivalent(article, entry))) {
+                    if ([...published, ...pending, ...selected, ...accepted].some(entry => equivalent(article, entry))) {
                         duplicates++;
                     } else if (!formatPublication(article, now(), config.chatId)) {
                         rejected.invalid_caption = (rejected.invalid_caption || 0) + 1;
-                    } else if (accepted.length >= config.limitPerRun) {
+                    } else if (accepted.length >= (collect ? queueTarget : config.limitPerRun)) {
                         deferred++;
-                    } else if (await repository.known(article)) {
+                    } else if (!collect && await repository.known(article)) {
                         duplicates++;
                     } else {
                         accepted.push(queueEntry(article, now()));
@@ -208,12 +234,13 @@ export function createPublisher({
             }
 
             // Compare all cached AI topics; rotation is only for live refresh.
-            selected = await candidates(fallback ? fallback.items : await readTopicCache(store), "cache_fallback");
+            selected = await candidates(sharedItems?.length ? sharedItems :
+                fallback ? fallback.items : await readTopicCache(store, collect ? TOPICS : undefined), "cache_fallback");
             const due = !publicationGate(state, started, config);
             const hasEligible = () => [...pending, ...selected].some(item => item.nextAttemptAt <= now());
             const hasAlternative = () => [...pending, ...selected].some(item => different(item) && item.nextAttemptAt <= now());
             let refreshFailures = fallback?.failures || 0;
-            if (!fallback && !config.dryRun && due) {
+            if (!collect && !fallback && !config.dryRun && due) {
                 const deadline = now() + 17000;
                 for (let requests = 0; requests < 3 && now() < deadline; requests++) {
                     if (hasEligible() && (!lastTopic || hasAlternative())) break;
@@ -259,7 +286,7 @@ export function createPublisher({
             stage = "archive_write";
             await repository.saveArchive(archiveItems, now(), config);
             stage = "queue_write";
-            const queue = [...pending, ...selected];
+            const queue = collect ? [...pending, ...selected].sort(byWindow).slice(0, queueTarget) : [...pending, ...selected];
             const next = await repository.change(owner, now(), latest => ({
                 ...latest, cursor: (latest.cursor + Math.max(1, advance)) % rotatingTopics.length,
                 entries: [...previous, ...queue].slice(-240),
@@ -271,7 +298,7 @@ export function createPublisher({
             stage = "candidate_history";
             let candidate;
             const eligible = queue.filter(item => item.nextAttemptAt <= now())
-                .sort(byPriority);
+                .sort(collect ? byWindow : byPriority);
             let historyDuplicates = 0;
             for (const entry of eligible) {
                 const known = await repository.known(entry);
@@ -289,7 +316,9 @@ export function createPublisher({
             }
             const queued = queue.length - historyDuplicates;
             log("candidate_selection", { eligible: eligible.length, historyDuplicates, candidates: Number(Boolean(candidate)) });
-            if (!candidate) return finish(queued ? "queued" : refreshFailures ? "news_unavailable" : "no_news", { queued });
+            if (!candidate) return finish(queued ? "queued" : refreshFailures ? "news_unavailable" : "no_news", {
+                queued, reason: queued ? "retry_pending" : "no_eligible_unpublished_material",
+            });
 
             stage = "bot_access";
             if (!access) {

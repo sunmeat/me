@@ -1,11 +1,12 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { firestoreStore } from "../../server/news/store.js";
+import { collectNews } from "../../server/news/collection.js";
 import { telegramConfig } from "../../server/telegram/config.js";
 import { createPublisher } from "../../server/telegram/publisher.js";
 
 const digest = value => createHash("sha256").update(value).digest();
 const config = telegramConfig();
-const publish = createPublisher({ config, store: firestoreStore() });
+const publish = createPublisher({ config, store: firestoreStore(), collect: collectNews });
 
 const errors = {
     unconfigured: 503, storage_unavailable: 503, news_unavailable: 502,

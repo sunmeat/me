@@ -1,13 +1,13 @@
 import { editorialImage } from "../src/shared/news-images.js";
 import { DEFAULT_TOPIC, NEWS_LOCALES, TOPICS } from "../src/shared/news-topics.js";
-import { createAggregator } from "../server/news/aggregate.js";
+import { cachedNewsLoader } from "../server/news/collection.js";
 import { enrich, mayEnrich } from "../server/news/metadata.js";
 import { creditedProviders } from "../server/news/provider-registry.js";
 import { firestoreStore } from "../server/news/store.js";
 import { getTopic } from "../server/news/topics.js";
 
 const store = firestoreStore();
-const getNews = createAggregator({ store });
+const getNews = cachedNewsLoader(store);
 const allowed = new Set(TOPICS);
 const ipWindows = new Map();
 const accepted = new Set(["locale", "topic", "refresh", "article", "prefetch", "v"]);

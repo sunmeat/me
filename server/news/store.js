@@ -64,9 +64,10 @@ export function firestoreStore(env = process.env, fetcher = fetch) {
     }
 
     async function call(key, options = {}, query = "") {
+        const authorization = `Bearer ${await accessToken()}`;
         const result = await fetcher(`${root}/${hash(key)}${query}`, {
             ...options, redirect: "error", signal: AbortSignal.timeout(900),
-            headers: { Authorization: `Bearer ${await accessToken()}`, "Content-Type": "application/json" },
+            headers: { Authorization: authorization, "Content-Type": "application/json" },
         });
         if (result.status === 401) token = null;
         return result;

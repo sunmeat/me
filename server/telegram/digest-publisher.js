@@ -49,17 +49,17 @@ export async function readTopicCache(store, names = rotatingTopics) {
     const values = await Promise.all(names.map(name => store.read(newsCacheKey(getTopic(name, "en-US")))));
     return values.flatMap(({ value }) => value?.items || []);
 }
-export async function collectEdition({ edition, state, repository, store, aggregator = createAggregator({ store }), config, now, log }) {
+export async function collectEdition({ edition, state, repository, store, aggregator = createAggregator({ store }), config, now, log, sharedItems, precollected }) {
     const history = (state.editionHistory || []).filter(e => e.format === edition.format)
         .flatMap(e => e.events || []);
-    let items = [...await repository.archive(now()), ...await readTopicCache(store)];
+    let items = [...await repository.archive(now()), ...(sharedItems?.length ? sharedItems : await readTopicCache(store))];
     const rejected = {};
     let result = selectEdition(items, history, edition, config, rejected);
     let failures = 0, advance = 0;
     const deadline = now() + 16000;
     const target = edition.format === "weekly" ? 15 : 8;
     if (!config.dryRun) {
-        if (result.chosen.length < target && now() < deadline) {
+        if (!precollected && result.chosen.length < target && now() < deadline) {
             advance = 3;
             // The aggregator's shared admission, quota and per-topic lease checks
             // remain in force; only independent topic refreshes run concurrently.

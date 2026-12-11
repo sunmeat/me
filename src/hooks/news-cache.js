@@ -38,24 +38,21 @@ export async function cachedNews(topic, locale) {
             resource.onsuccess = () => resolve(resource.result);
             resource.onerror = () => resolve(null);
         });
-        if (usable(entry) && !memory.has(key)) memory.set(key, entry);
+        if (usable(entry) && (!memory.has(key) || (entry.items.length && !memory.get(key).items.length))) memory.set(key, entry);
         return memory.get(key);
     } catch {
         return null;
     }
 }
 
-export async function saveNews(topic, locale, entry) {
+export function saveNews(topic, locale, entry) {
     const key = keyFor(topic, locale);
     const prior = memory.get(key);
     if (usable(prior) && prior.items.length && !entry.items.length) return prior;
     memory.set(key, entry);
-    try {
-        const db = await openCache();
+    if (entry.items.length) void openCache().then(db => {
         db?.transaction("feeds", "readwrite").objectStore("feeds").put(entry, key);
-    } catch {
-        // The memory entry remains available.
-    }
+    }).catch(() => {});
     return entry;
 }
 
@@ -82,12 +79,12 @@ export function fetchNews(topic, locale, { signal, refresh = false, prefetch = f
         flight = { controller, leases: 0 };
         const current = flight;
         current.promise = getJson(urlFor(topic, locale) + params, AbortSignal.any([controller.signal, AbortSignal.timeout(11000)]))
-            .then(async data => {
+            .then(data => {
                 if (!Array.isArray(data.items)) throw new Error("Malformed news response");
                 if (prefetch && (!data.items.length || data.stale)) return data;
-                return await saveNews(topic, locale, {
+                return saveNews(topic, locale, {
                     ...data, savedAt: data.savedAt || Date.now(),
-                    retryAt: refresh && data.stale ? Date.now() + 60000 : 0,
+                    retryAt: data.stale ? Date.now() + 60000 : 0,
                 });
             }).finally(() => {
                 if (flights.get(key) === current) flights.delete(key);
@@ -146,7 +143,7 @@ export async function prefetchNews(topic, locale) {
         if (fresh(entry) || !canPrefetch() || controller.signal.aborted) return;
         if (flights.has(key)) return;
         requested.add(key);
-        await fetchNews(topic, locale, { prefetch: true, refresh: usable(entry), signal: controller.signal });
+        await fetchNews(topic, locale, { prefetch: true, signal: controller.signal });
     } catch {
         // An idle request may be cancelled or rejected by server admission.
     } finally {

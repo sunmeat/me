@@ -13,7 +13,8 @@ export function useNewsPrefetch(topic, locale, group, ready) {
         let cancelled = false;
         let idle;
         let timer;
-        const neighbors = group.tags.filter(tag => tag !== topic).slice(0, 2);
+        const neighbors = [...new Set([group.tags[0], group.tags[1], "Google AI & DeepMind", "AI Agents", "Agentic Coding"])]
+            .filter(tag => tag && tag !== topic).slice(0, 4);
         const load = async () => {
             for (const tag of neighbors) {
                 if (cancelled) return;

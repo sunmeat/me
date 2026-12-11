@@ -21,7 +21,7 @@ export function telegramConfig(env = process.env) {
         allowCredits: env.TELEGRAM_ALLOW_CREDIT_APIS === "true",
         limitPerRun: bounded(env.TELEGRAM_MAX_POSTS_PER_RUN, 1, 2, 2),
         limitPerDay: bounded(env.TELEGRAM_MAX_POSTS_PER_DAY, 1, 48, 48),
-        maxAge: bounded(env.TELEGRAM_MAX_NEWS_AGE_HOURS, 1, 24, 24) * hour,
+        maxAge: 48 * hour,
         minInterval: bounded(env.TELEGRAM_MIN_POST_INTERVAL_MINUTES, 30, 1440, 30) * minute,
         imageHosts: new Set((env.NEWS_IMAGE_REUSE_APPROVED_HOSTS || "").split(",").map(host => host.toLowerCase().trim()).filter(Boolean)),
     };

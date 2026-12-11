@@ -51,7 +51,7 @@ export const topicTerms = {
     "On-Device AI": "on-device AI|edge AI|ML Kit|Gemini Nano|Core ML|TensorFlow Lite|ExecuTorch|Apple Foundation Models",
     "JavaScript & TypeScript": "JavaScript|TypeScript|ECMAScript|TC39|ESLint|tsc|JS",
     "React & Next.js": "React|Next.js|ReactJS|NextJS|React Compiler|React Server Components",
-    "Vue & Nuxt": "Vue.js|Nuxt|Vue|VueJS|Nuxt.js|Volar|Pinia",
+    "Vue & Nuxt": "Vue.js|Nuxt|Vue|VueJS|Nuxt.js|Devframe|Pinia|Volar",
     "Web Platform & PWA": "web platform|progressive web app|PWA|WebKit|Chrome Developers|service worker|WebAssembly",
     "UI/UX & Design Systems": "design system|UI design|UX design|design tokens|WCAG|Figma|web accessibility",
     "Python & Django & FastAPI": "Python|Django|FastAPI|CPython|PyPI|ASGI|Pydantic",

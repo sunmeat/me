@@ -16,25 +16,19 @@ export function useNews(topic, locale) {
     useEffect(() => {
         const controller = new AbortController();
         const { signal } = controller;
-        let timer;
         let entry = memoryNews(topic, locale);
         const show = (value, issue) => { if (!signal.aborted) setState(display(key, value, issue)); };
 
-        async function load(refresh, retried = false) {
+        async function load() {
             try {
-                entry = await fetchNews(topic, locale, { signal, refresh });
+                const next = await fetchNews(topic, locale, { signal });
+                if (!usable(entry) || next.items.length) entry = next;
                 show(entry);
-                if (entry.stale && !refresh) {
-                    void load(true);
-                } else if (entry.enrichId && !signal.aborted) {
+                if (entry.enrichId && !signal.aborted) {
                     void enrichFirst(topic, locale, entry, signal).then(show).catch(() => {});
                 }
             } catch (error) {
                 if (signal.aborted) return;
-                if (!retried && error.kind === "loading" && error.retry > 0 && error.retry <= 3) {
-                    timer = setTimeout(() => { void load(refresh, true); }, error.retry * 1000);
-                    return;
-                }
                 if (usable(entry) && entry.items.length) {
                     entry = { ...entry, stale: true, retryAt: Date.now() + 60000 };
                     void saveNews(topic, locale, entry);
@@ -43,31 +37,22 @@ export function useNews(topic, locale) {
             }
         }
 
-        async function start() {
-            if (!usable(entry)) {
-                // An unavailable browser database cannot postpone a foreground request.
-                let diskTimer;
-                const lookup = cachedNews(topic, locale);
-                void lookup.then(value => {
-                    if (signal.aborted || !usable(value) || usable(entry)) return;
-                    entry = value;
-                    show(value);
-                });
-                try {
-                    const result = await Promise.race([
-                        lookup, new Promise(resolve => { diskTimer = setTimeout(resolve, 750); }),
-                    ]);
-                    if (usable(result)) entry = result;
-                } finally {
-                    clearTimeout(diskTimer);
-                }
+        let diskTimer;
+        const lookup = usable(entry) ? Promise.resolve(entry) : cachedNews(topic, locale);
+        void lookup.then(value => {
+            if (!signal.aborted && value?.items.length && !entry?.items.length) {
+                entry = value;
+                show(entry);
             }
+        });
+        // Give the browser cache a short head start without delaying a cold request.
+        void Promise.race([lookup, new Promise(resolve => { diskTimer = setTimeout(resolve, 180); })]).then(() => {
+            clearTimeout(diskTimer);
             if (signal.aborted) return;
             show(entry);
-            if (!fresh(entry)) void load(Boolean(usable(entry) && entry.items.length));
-        }
-        void start();
-        return () => { controller.abort(); clearTimeout(timer); };
+            if (!fresh(entry)) void load();
+        });
+        return () => controller.abort();
     }, [key, locale, topic]);
 
     return state?.key === key ? state : display(key, memoryNews(topic, locale));

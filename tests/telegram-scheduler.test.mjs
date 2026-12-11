@@ -37,11 +37,11 @@ test("Kyiv weekday/weekend schedule and DST", () => {
     assert.equal(config({}).minInterval,1800000);
     assert.equal(telegramConfig({TELEGRAM_MIN_POST_INTERVAL_MINUTES:"1"}).minInterval,1800000);
 });
-test("delayed digest takes priority, completed slot does not repeat, shared gate tolerates cron jitter", () => {
+test("a digest stays in its scheduled slot", () => {
     const at=ms("2026-12-07T07:00Z");
     const first=publicationSchedule(at+7*60000);
     const delayed=publicationSchedule(at+37*60000,{pendingEdition:first,lastRunAt:at+7*60000});
-    assert.equal(delayed.id,first.id);
+    assert.equal(delayed.kind,"breaking");
     assert.equal(publicationGate({lastSuccessAt:at+10*60000},at+37*60000,config()).reason,"minimum_interval");
     assert.equal(publicationGate({lastSuccessAt:at+10*60000},at+40*60000,config()),null);
     assert.equal(publicationSchedule(at+37*60000,{pendingEdition:first,editionHistory:[{id:first.id}]}).kind,"breaking");
@@ -121,7 +121,7 @@ test("archive preserves earlier days independently of current news cache", async
     assert.equal(archived[0].originalUrl,article(0,old).originalUrl);
 });
 
-test("a delayed ordinary message postpones the digest without losing the edition", async()=>{
+test("a digest waits for the interval to expire within the scheduled slot", async()=>{
     let at=ms("2026-12-07T07:00Z"), sends=0;
     const store=storeOf();
     const titles=["OpenAI publishes robotics navigation research","Anthropic launches Claude developer platform","Google introduces Gemini video generation","NVIDIA announces Blackwell infrastructure upgrades","Microsoft releases Copilot security features"];
@@ -130,7 +130,7 @@ test("a delayed ordinary message postpones the digest without losing the edition
         lastSuccessAt:at-20*60000,lastAttemptAt:at-20*60000,lastRunAt:at-30*60000}));
     const worker=()=>fixture(store,()=>at,{sendText:async()=>({status:"published",messageId:++sends}),send:async()=>assert.fail("breaking displaced digest")})();
     assert.equal((await worker()).reason,"minimum_interval");
-    at+=30*60000;
+    at+=10*60000;
     const result=await worker();
     assert.equal(result.format,"digest");
     assert.equal(result.kind,"morning");
@@ -194,26 +194,27 @@ test("failed refreshes cannot block ordinary slots or cause duplicate sends",asy
     assert.equal(sends,2);
 });
 
-test("22:30 cron is not skipped because previous delivery ended 22 seconds late", () => {
+test("the next slot waits until 30 full minutes have elapsed since delivery", () => {
     const last = ms("2026-12-10T20:01:21Z");
     const now = ms("2026-12-10T20:30:59Z");
     const state = { lastAttemptAt:last, lastSuccessAt:last, lastSlot:ms("2026-12-10T20:00:00Z") };
-    assert.equal(publicationGate(state,now,config()),null);
+    assert.equal(publicationGate(state,now,config()).retryMs,22000);
+    assert.equal(publicationGate(state,last+30*60000,config()),null);
     assert.equal(publicationGate(state,last+27*60000,config()).reason,"slot_already_published");
     assert.equal(publicationGate({lastAttemptAt:ms("2026-12-10T20:03:00Z")},now,config()).reason,"minimum_interval");
-    assert.equal(publicationGate({lastAttemptAt:ms("2026-12-10T20:02:00Z")},ms("2026-12-10T20:30:00Z"),config()),null);
+    assert.equal(publicationGate({lastAttemptAt:ms("2026-12-10T20:02:00Z")},ms("2026-12-10T20:30:00Z"),config()).retryMs,120000);
     assert.equal(publicationGate(state,now,config({minInterval:60*60000})).reason,"minimum_interval");
     assert.equal(publicationGate({...state,recoveryHoldAt:last+60000},now,config()).reason,"minimum_interval");
     assert.equal(publicationGate({lastSlot:ms("2026-12-10T20:30:00Z")},now,config()).reason,"slot_already_published");
 });
-test("live adjacent slots allow 29m38s but retries within the same slot never send twice", async()=>{
+test("live adjacent slots keep the full 30 minute interval and publish once per slot", async()=>{
     let at=ms("2026-12-10T20:01:21Z"), sends=0;
     const store=storeOf();
     const titles=["OpenAI publishes robotics navigation research","Anthropic launches Claude developer platform","Google introduces Gemini video generation"];
     await update(store,newsCacheKey(getTopic("OpenAI","en-US")),()=>({items:titles.map((title,i)=>({...article(i,at),title}))}));
     const worker=()=>fixture(store,()=>at,{send:async()=>({status:"published",messageId:++sends})})();
     assert.equal((await worker()).status,"published");
-    at=ms("2026-12-10T20:30:59Z");
+    at=ms("2026-12-10T20:31:21Z");
     assert.equal((await worker()).status,"published");
     at+=120000;
     const retry=await worker();

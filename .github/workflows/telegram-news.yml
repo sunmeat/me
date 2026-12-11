@@ -1,7 +1,5 @@
 name: Telegram AI news
 on:
-  schedule:
-    - cron: '7,37 * * * *'
   workflow_dispatch:
 
 permissions: {}

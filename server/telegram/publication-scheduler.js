@@ -17,18 +17,10 @@ function scheduled(at) {
     return kind ? { id: p.day + ":" + kind, kind, format: kind === "weekly" ? "weekly" : "digest", at,
         day: p.day, windowHours: kind === "weekly" ? 168 : kind === "morning" ? (p.weekday === "Mon" ? 60 : 12) : 6 } : null;
 }
-// No retroactive catch-up before the first invocation. A delayed edition is retained
-// across subsequent slots, until a newer edition takes precedence or the local day ends.
 export function publicationSchedule(now, state = {}) {
     const slot = utcSlot(now);
-    const previous = state.previousRunAt ?? state.lastRunAt ?? slot;
-    const completed = new Set((state.editionHistory || []).map(e => e.id));
-    let due = state.pendingEdition?.day === publicationDay(now) ? state.pendingEdition : null;
-    for (let at = Math.max(slot - 24 * 3600000, utcSlot(previous)); at <= slot; at += HALF_HOUR) {
-        const edition = scheduled(at);
-        if (edition?.day === publicationDay(now) && (!due || edition.at >= due.at)) due = edition;
-    }
-    if (due && !completed.has(due.id)) return { ...due, slot };
+    const due = scheduled(slot);
+    if (due && !(state.editionHistory || []).some(e => e.id === due.id)) return { ...due, slot };
     return { format: "breaking", kind: "breaking", id: "breaking:" + slot, at: slot, slot, day: publicationDay(now) };
 }
 export function publicationGate(state, now, config) {
@@ -37,12 +29,9 @@ export function publicationGate(state, now, config) {
     // A reservation counts for its slot even if the worker crashes before writing a receipt.
     if (state.lastSlot === slot || (last > 0 && utcSlot(last) >= slot))
         return { reason: "slot_already_published" };
-    // Default 30-minute cadence tolerates up to two minutes of cron/network jitter.
-    // Explicitly longer intervals and uncertain-reservation recovery remain strict.
     const configured = Math.max(HALF_HOUR, config.minInterval || 0);
-    const minimum = configured === HALF_HOUR ? HALF_HOUR - 120000 : configured;
     const recovery = state.recoveryHoldAt || 0;
-    const retryMs = Math.max(0, last ? last + minimum - now : 0,
+    const retryMs = Math.max(0, last ? last + configured - now : 0,
         recovery ? recovery + configured - now : 0);
     if (retryMs) return { reason: "minimum_interval", retryMs };
     if (state.day === publicationDay(now) && state.dailyCount >= Math.min(48, config.limitPerDay || 48))

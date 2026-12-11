@@ -60,11 +60,11 @@ export function rankArticles(articles, config, now, rejected = {}) {
     return articles.flatMap(article => {
         if (!article || !Number.isFinite(Date.parse(article.publishedAt))) return reject("invalid_date");
         if (article.language !== "en") return reject("language");
-        if (!Array.isArray(article.tags) || !article.tags.some(tag => rotatingTopics.includes(tag))) return reject("topic");
+        if (!Array.isArray(article.tags) || (!config.technology && !article.tags.some(tag => rotatingTopics.includes(tag)))) return reject("topic");
         if (!config.allowCredits && (metered.has(article.providerId) || metered.has(article.provider) ||
             article.providerId === "dev-community" || article.provider === "DEV Community")) return reject("provider");
         const title = article.title || "";
-        const excerpt = editorialExcerpt(title, article.excerpt || article.description || "", { official: article.official === true || article.providerId === "official-rss" });
+        const excerpt = editorialExcerpt(title, article.excerpt || article.description || "", { official: article.official === true || article.providerId === "official-rss", trusted: sourceTier(article) > 0 });
         const url = canonicalize(article.canonicalUrl || article.originalUrl);
         const age = now - Date.parse(article.publishedAt);
         if (!url) return reject("invalid_url");
@@ -74,9 +74,11 @@ export function rankArticles(articles, config, now, rejected = {}) {
         if (!articleQuality(article)) return reject("quality");
         const tier = sourceTier(article);
         if (!tier) return reject("unverified_publisher");
-        if (!ai.test(`${title} ${excerpt}`)) return reject("not_ai_news");
         const impact = editorialImpact(article);
-        if (impact <= 0 && !(tier === 2 && /\b(?:model|agent|platform|tool|feature|system)\b/i.test(excerpt) && /\b(?:available|released|introduced|launched|trained|published|announced|unveiled)\b/i.test(excerpt))) return reject("low_editorial_impact");
+        if (!ai.test(`${title} ${excerpt}`) && !(config.technology && impact >= 12)) return reject("not_ai_news");
+        if (impact < 0 || impact === 0 && tier < 2 && !event.test(excerpt) &&
+            !/\b(?:wins?|loses?|blocks?|bans?|backs?|invests?|stops?|settles?|signs?|builds?|tests?|cuts?|faces?|shuts down|pulls?|removes?)\b/i.test(title))
+            return reject("low_editorial_impact");
         if (noise.test(title)) return reject("editorial_noise");
         if (!looksEnglish(`${title} ${excerpt}`)) return reject("language_heuristic");
         const official = article.official === true || article.providerId === "official-rss" || officialHosts.test(new URL(url).hostname);

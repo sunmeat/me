@@ -61,7 +61,8 @@ export function parseFeed(xml, { source, base, google = false } = {}) {
         return {
             title: google && publisher && title.endsWith(` - ${publisher}`) ? title.slice(0, -publisher.length - 3) : title,
             link: google ? googlePublisherUrl(item, url) : url, base, source: publisher,
-            publishedAt: plainText(tag(item, "pubDate") || tag(item, "published") || tag(item, "updated") || tag(item, "dc:date")),
+            publishedAt: plainText(tag(item, "pubDate") || tag(item, "published") || tag(item, "dc:date")),
+            ...(google && { publisherUrl: attributes(item.match(/<source\b[^>]*>/i)?.[0]).url }),
             description: google ? "" : (tag(item, "description") || tag(item, "summary") ||
                 (/<content[^>]*type=["']xhtml|<content(?:\s|>)/i.test(item) ? tag(item, "content") : "") || "")
                 .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").slice(0, 1900),

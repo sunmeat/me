@@ -128,6 +128,8 @@ function NewsFeed({ mobile = window.matchMedia(mobileQuery).matches }) {
                                 className={`news__topic${activeGroup === group ? " is-active" : ""}`}
                                 aria-pressed={activeGroup === group}
                                 onClick={() => { if (activeGroup !== group) selectTopic(group.tags[0]); }}
+                                onPointerEnter={event => { if (event.pointerType === "mouse") hoverTopic(group.tags[0]); }}
+                                onPointerLeave={stopHover}
                             >
                                 {group.name}
                             </button>

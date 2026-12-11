@@ -42,9 +42,9 @@ const communityTitle = /^(?:(?:show|ask|tell|launch|who is hiring|who wants to b
 const personalOpening = /^(?:hi|hey|hello)(?:\s+(?:everyone|folks|all|guys|HN|there))?[!.,:]?\s+(?:i(?:['’]m|\s+am|\s+have|\s+was|\s+want|\s+recently|\s+built|\s+made|\s+started|\s+tried)|we(?:['’]re|\s+are|\s+have))/i;
 const solicitation = /\b(?:let me know what you(?:r)? think|what do you (?:all )?think|any (?:feedback|suggestions|advice)|looking for feedback|would love (?:your|some) feedback|can anyone help|has anyone (?:tried|used)|thanks in advance)\b/i;
 const blockedDomains = /(?:^|\.)(?:dev\.to|forem\.com|reddit\.com|redd\.it|stackoverflow\.com|stackexchange\.com|superuser\.com|serverfault\.com|quora\.com|producthunt\.com|medium\.com|hashnode\.com|hashnode\.dev|linkedin\.com|facebook\.com|twitter\.com|x\.com|tiktok\.com|youtube\.com|youtu\.be|discord\.com|discord\.gg|t\.me)$/i;
-const nonArticlePath = /\/(?:careers|jobs|vacancies|webinars?|courses|tutorials|coupons?|affiliate|sponsored|promoted|deals|login|signup)(?:\/|$)/i;
-const editorialMedia = /(?:^|\.)(?:reuters\.com|apnews\.com|techcrunch\.com|theverge\.com|arstechnica\.com|wired\.com|venturebeat\.com|theregister\.com|spectrum\.ieee\.org|zdnet\.com|technologyreview\.com|theguardian\.com|bbc\.com|bbc\.co\.uk|ft\.com|bloomberg\.com|wsj\.com|cnbc\.com|theinformation\.com|axios\.com|engadget\.com|tomshardware\.com|computerworld\.com|infoworld\.com|techradar\.com|siliconangle\.com|sdtimes\.com|infoq\.com|techxplore\.com|nature\.com|science\.org|quantamagazine\.org|lemonde\.fr|lesechos\.fr|numerama\.com|01net\.com|itmedia\.co\.jp|impress\.co\.jp|nikkei\.com)$/i;
-const primaryDomains = /(?:^|\.)(?:openai\.com|anthropic\.com|google\.com|microsoft\.com|nvidia\.com|huggingface\.co|mistral\.ai|deepseek\.com|meta\.com|x\.ai|qwenlm\.github\.io|qwen\.ai|alibabacloud\.com|perplexity\.ai|cohere\.com|ai21\.com|allenai\.org|arxiv\.org|acm\.org|ieee\.org|github\.blog|vercel\.com|cloudflare\.com|supabase\.com|jetbrains\.com|apple\.com|python\.org|djangoproject\.com|nodejs\.org|react\.dev|vuejs\.org|webkit\.org|reactnative\.dev|postgresql\.org|spring\.io|kubernetes\.io|spacex\.com|nasa\.gov|ollama\.com|cursor\.com|windsurf\.com|lovable\.dev|replit\.com|runwayml\.com|suno\.com|udio\.com|elevenlabs\.io|adobe\.com|stability\.ai|luma\.ai|fal\.ai|together\.ai|groq\.com|cerebras\.ai|fireworks\.ai|amd\.com|intel\.com|pytorch\.org|tensorflow\.org|deepmind\.google|blog\.google|ai\.google\.dev)$/i;
+const nonArticlePath = /\/(?:docs|documentation|careers|jobs|vacancies|webinars?|courses|tutorials|coupons?|affiliate|sponsored|promoted|deals|login|signup)(?:\/|$)/i;
+const editorialMedia = /(?:^|\.)(?:reuters\.com|apnews\.com|techcrunch\.com|theverge\.com|arstechnica\.com|wired\.com|venturebeat\.com|theregister\.com|spectrum\.ieee\.org|zdnet\.com|technologyreview\.com|theguardian\.com|bbc\.com|bbc\.co\.uk|ft\.com|bloomberg\.com|wsj\.com|cnbc\.com|theinformation\.com|axios\.com|engadget\.com|tomshardware\.com|computerworld\.com|infoworld\.com|techradar\.com|siliconangle\.com|sdtimes\.com|infoq\.com|techxplore\.com|nature\.com|science\.org|quantamagazine\.org|thenewstack\.io|visualstudiomagazine\.com|the-decoder\.com|xda-developers\.com|technode\.com|variety\.com|androidpolice\.com|9to5google\.com|sifted\.eu|fortune\.com|time\.com|lemonde\.fr|lesechos\.fr|numerama\.com|01net\.com|itmedia\.co\.jp|impress\.co\.jp|nikkei\.com)$/i;
+const primaryDomains = /(?:^|\.)(?:openai\.com|anthropic\.com|google\.com|aws\.amazon\.com|ibm\.com|berkeley\.edu|flutter\.dev|nextjs\.org|nuxt\.com|bun\.sh|microsoft\.com|nvidia\.com|huggingface\.co|mistral\.ai|deepseek\.com|meta\.com|x\.ai|qwenlm\.github\.io|qwen\.ai|alibabacloud\.com|perplexity\.ai|cohere\.com|ai21\.com|allenai\.org|arxiv\.org|acm\.org|ieee\.org|github\.blog|vercel\.com|cloudflare\.com|supabase\.com|jetbrains\.com|apple\.com|python\.org|djangoproject\.com|nodejs\.org|react\.dev|vuejs\.org|webkit\.org|reactnative\.dev|postgresql\.org|spring\.io|kubernetes\.io|spacex\.com|nasa\.gov|ollama\.com|cursor\.com|windsurf\.com|lovable\.dev|replit\.com|runwayml\.com|suno\.com|udio\.com|elevenlabs\.io|adobe\.com|stability\.ai|luma\.ai|fal\.ai|together\.ai|groq\.com|cerebras\.ai|fireworks\.ai|amd\.com|intel\.com|pytorch\.org|tensorflow\.org|deepmind\.google|blog\.google|ai\.google\.dev)$/i;
 export function sourceTier(article) {
     try {
         const host = new URL(article?.originalUrl || article?.canonicalUrl).hostname;
@@ -54,7 +54,7 @@ export function sourceTier(article) {
 function lowValueUrl(value) {
     try {
         const url = new URL(value);
-        return blockedDomains.test(url.hostname) || nonArticlePath.test(decodeURIComponent(url.pathname))
+        return blockedDomains.test(url.hostname) || /^docs\./i.test(url.hostname) || nonArticlePath.test(decodeURIComponent(url.pathname))
             || /^(?:groups|sites)\.google\.com$/i.test(url.hostname) || url.hostname === "sunmeat.dev" || url.hostname.endsWith(".sunmeat.dev");
     } catch { return false; }
 }
@@ -99,7 +99,7 @@ function useful(text) {
     return text.length >= 220 || sentences.length >= 2;
 }
 
-export function editorialExcerpt(title, value, { official = false } = {}) {
+export function editorialExcerpt(title, value, { official = false, trusted = false } = {}) {
     const cleanTitle = compact(title);
     const raw = String(value || "");
     if (editorialIssue({ title: cleanTitle, excerpt: raw }) || cleanTitle.length < 9 || version.test(cleanTitle) || noise.test(cleanTitle) ||
@@ -110,6 +110,7 @@ export function editorialExcerpt(title, value, { official = false } = {}) {
     const text = paragraphs.slice(0, 2).join("\n\n");
     const letters = text.match(/\p{L}/gu)?.length || 0;
     if (letters < text.length * 0.35 || !(useful(text) ||
+        (trusted && text.length >= 75) ||
         (official && (text.length >= 85 || /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text) && text.length >= 55)))) return "";
     if (text.length <= 560) return text;
     const end = text.lastIndexOf(" ", 556);
@@ -119,5 +120,5 @@ export function editorialExcerpt(title, value, { official = false } = {}) {
 export function articleQuality(article) {
     if (editorialIssue(article) || !article?.source || !article?.originalUrl || !Number.isFinite(Date.parse(article.publishedAt))) return false;
     const official = article.official === true || article.providerId === "official-rss";
-    return Boolean(editorialExcerpt(article.title, article.excerpt || article.description, { official }));
+    return Boolean(editorialExcerpt(article.title, article.excerpt || article.description, { official, trusted: sourceTier(article) > 0 }));
 }

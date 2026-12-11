@@ -72,7 +72,7 @@ export function normalizeArticle(raw, topic, provider, now) {
     if (!title || !originalUrl || !canonicalUrl || !Number.isFinite(published) || published > now + 3600000 || age >= (topic.maxAgeDays || 31) * day) return null;
     if (editorialIssue({ title, excerpt: raw.description, source: raw.source, providerId: provider.id, provider: provider.label, originalUrl, canonicalUrl })) return null;
     const official = Boolean(provider.official);
-    const description = editorialExcerpt(title, raw.description, { official });
+    const description = editorialExcerpt(title, raw.description, { official, trusted: sourceTier({ originalUrl }) > 0 });
     const relevanceScore = scoreFor(topic, title, plainText(raw.description).slice(0, 650),
         provider.trustedTopic);
     if (relevanceScore < 23) return null;
