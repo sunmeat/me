@@ -1,4 +1,6 @@
+import { reviewedFeeds } from "./reviewed-feeds.js";
 const entries = [
+    ...reviewedFeeds.map(([name, url]) => [name, url, "", false]),
     ["OpenAI", "https://openai.com/news/rss.xml", "OpenAI|AI Research|AI Safety & Alignment|AI Agents|AI APIs & SDKs|Agentic Coding|AI Image Generation|AI Video Generation|AI Voice & Speech|Reasoning Models|Large Language Models"],
     ["Google AI", "https://blog.google/innovation-and-ai/technology/ai/rss/", "Google AI & DeepMind|AI Research|World Models|Multimodal AI|AI Creative Tools|AI Image Generation|AI Video Generation|AI Music Generation|AI Benchmarks|AI Avatars"],
     ["Google DeepMind", "https://deepmind.google/blog/rss.xml", "Google AI & DeepMind|AI Research|World Models|AI Safety & Alignment|Multimodal AI"],
@@ -28,10 +30,8 @@ const entries = [
     ["PostgreSQL", "https://www.postgresql.org/news.rss", "Databases & PostgreSQL"],
     ["Firebase", "https://firebase.blog/rss.xml", "Firebase & Supabase"],
     ["Supabase", "https://supabase.com/rss.xml", "Firebase & Supabase|Databases & PostgreSQL|RAG & Vector Search"],
-    ["Vercel", "https://vercel.com/atom", "React & Next.js|Cloud & Serverless|AI APIs & SDKs|Model Context Protocol (MCP)|AI Workflows & Automation|AI Agents"],
     ["Cloudflare", "https://blog.cloudflare.com/rss/", "Cloud & Serverless|Cybersecurity|AI Inference|API & Software Architecture|AI Workflows & Automation|Multi-Agent Systems & A2A|RAG & Vector Search"],
     ["Kubernetes", "https://kubernetes.io/feed.xml", "DevOps & CI/CD|Cloud & Serverless"],
-    ["GitHub Changelog", "https://blog.github.com/changelog/feed/", "DevOps & CI/CD|Agentic Coding|Harness Engineering|Cybersecurity|AI Observability & Evals|Computer Use"],
     ["Ars Technica", "https://feeds.arstechnica.com/arstechnica/index", "", false],
     ["WIRED", "https://www.wired.com/feed/rss", "", false],
     ["VentureBeat", "https://venturebeat.com/category/ai/feed", "", false],
@@ -44,7 +44,6 @@ const entries = [
     ["The New Stack", "https://thenewstack.io/feed/", "", false],
     ["Google", "https://blog.google/rss/", "Google AI & DeepMind|Android Development|AI Creative Tools|AI Agents|Web Platform & PWA|On-Device AI|Multimodal AI"],
     ["Microsoft", "https://blogs.microsoft.com/feed/", "Microsoft AI|AI Agents|AI Research|Cybersecurity|Cloud & Serverless|Agentic Coding"],
-    ["Apple Newsroom", "https://www.apple.com/newsroom/rss-feed.rss", "iOS & SwiftUI|On-Device AI|AI Hardware"],
     ["BBC Technology", "https://feeds.bbci.co.uk/news/technology/rss.xml", "", false],
     ["TechRadar", "https://www.techradar.com/feeds.xml", "", false],
     ["Tom's Hardware", "https://www.tomshardware.com/feeds.xml", "", false],

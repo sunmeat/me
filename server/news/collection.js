@@ -5,13 +5,17 @@ import { feedCatalog } from "./feed-catalog.js";
 import { request } from "./http.js";
 import { googleNews, officialSources } from "./public-providers.js";
 import { articleQuality, editorialImpact, editorialIssue, sourceTier } from "./quality.js";
-import { parseFeed } from "./rss.js";
+import { parseFeed, plainText } from "./rss.js";
 import { getTopic } from "./topics.js";
+import { rotate, recordSource, discover } from "./rotation.js";
+import { mayEnrich, enrich } from "./metadata.js";
 
 const day = 86400000;
 const halfHour = 1800000;
 const primary = "en-US";
 const topics = TOPICS.map(name => getTopic(name, primary));
+const aiTopics = topics.filter(t => (t.category === "Companies" && t.name !== "SpaceX") ||
+    t.category.startsWith("AI") || t.category === "Generative AI");
 const officialFeeds = feedCatalog.filter(feed => feed.official);
 const editorialFeeds = feedCatalog.filter(feed => !feed.official);
 const feeds = Array.from({ length: Math.max(officialFeeds.length, editorialFeeds.length) },
@@ -82,14 +86,23 @@ export function cachedNewsLoader(store, now = Date.now) {
     return load;
 }
 
-export async function collectNews(store, { at = Date.now(), fetcher = fetch, log = () => {} } = {}) {
+export async function collectNews(store, { at = Date.now(), fetcher = fetch, log = () => {},
+    slot: cycle = at, mode = "empty", continuation = false, budgetMs = 21000, allowCredits = false, env = process.env } = {}) {
     const started = Date.now();
+    const healthKey = "news:v3:source-health";
+    const health = await store.read(healthKey).catch(() => null);
+    const stats = health?.value || {};
+    const deadline = started + Math.min(budgetMs, 21000);
+    const stop = AbortSignal.timeout(Math.max(1, deadline - started));
+    const active = () => !stop.aborted && Date.now() < deadline;
+    let unchanged = 0, extractions = 0;
+    const seen = new Set();
     const englishCache = new Map(await Promise.all(topics.map(async topic => {
         const key = newsCacheKey(topic);
         const record = await store.read(key).catch(() => null);
         return [key, { record, items: current(record?.value, at) }];
     })));
-    const stop = AbortSignal.timeout(11500);
+
     const batches = new Map();
     const rejected = {};
     const failed = {};
@@ -100,18 +113,42 @@ export async function collectNews(store, { at = Date.now(), fetcher = fetch, log
 
     async function source(label, load, targets, provider) {
         const signal = AbortSignal.any([stop, AbortSignal.timeout(provider.id === "google-news" ? 3300 : 4000)]);
+        const before = Date.now();
+        const previous = stats[label] || {};
+        const result = { received: 0, accepted: 0, rejected: 0, fresh: 0, duplicates: 0, updated: 0 };
         let rows;
         try {
-            rows = await load({ fetch: fetcher, signal });
+            rows = await load({ fetch: fetcher, signal, validators: result });
+            if (result.unchanged) {
+                unchanged++;
+                working++;
+                stats[label] = recordSource(previous, { ...result, ms: Date.now() - before }, at);
+                return;
+            }
         } catch (error) {
-            failed[label] = error.status || (signal.aborted ? "timeout" : "network_or_format");
-            if (provider.id === "google-news" && error.status === 429) searchLimited = true;
+            failed[label] = error.status || (signal.aborted ? "timeout" : error.message === "Invalid news feed" ? "parsing_error" : "network_or_format");
+            if (provider.feed) stats[label] = recordSource(previous, { error }, at);
+            if (provider.id === "google-news" && error.status === 429 && !searchLimited) {
+                searchLimited = true;
+                stats.google = recordSource(stats.google, { error }, at);
+                expandFeeds();
+            }
             return;
         }
         if (!rows.length) empty.push(label);
         else working++;
         received += rows.length;
+        result.received = rows.length;
         for (const row of rows) {
+            if (!active()) {
+                // Re-fetch an interrupted feed rather than committing its validators.
+                delete stats[label];
+                return;
+            }
+            const date = Date.parse(row.publishedAt);
+            if (date <= at) result.updated = Math.max(date, result.updated);
+            if (row.content && plainText(row.description).length < 75 && row.content.length > 75)
+                row.description = row.content;
             const issue = editorialIssue({ ...row, originalUrl: row.link, canonicalUrl: row.canonical, providerId: provider.id });
             if (issue || !row.link || !row.title) { reject(issue || "invalid"); continue; }
             if (!row.publishedAt) { reject("missing_original_date"); continue; }
@@ -119,6 +156,13 @@ export async function collectNews(store, { at = Date.now(), fetcher = fetch, log
                 (editorialIssue({ originalUrl: row.publisherUrl }) || !sourceTier({ originalUrl: row.publisherUrl }))) {
                 reject("unverified_publisher");
                 continue;
+            }
+            if (extractions < 5 && at - date <= 2 * day && plainText(row.description).length < 52 &&
+                mayEnrich({ originalUrl: row.link }) && deadline - Date.now() > 5000) {
+                extractions++;
+                const metadata = await enrich({ originalUrl: row.link, canonicalUrl: row.link }, store).catch(() => ({}));
+                if (metadata.excerpt) row.description = metadata.excerpt;
+                if (metadata.canonicalUrl) row.canonical = metadata.canonicalUrl;
             }
             let matched = false;
             let usable = false;
@@ -135,21 +179,48 @@ export async function collectNews(store, { at = Date.now(), fetcher = fetch, log
                 if (!batches.has(key)) batches.set(key, []);
                 batches.get(key).push(item);
             }
-            if (usable) accepted++;
+            if (usable) {
+                accepted++;
+                result.accepted++;
+                if (seen.has(row.link)) result.duplicates++;
+                else if (date > at - 2 * day && date > (previous.updated || 0)) result.fresh++;
+                seen.add(row.link);
+            }
             else reject(matched ? "insufficient_editorial_content" : "irrelevant_or_invalid_date");
         }
+        if (provider.feed) stats[label] = recordSource(previous, { ...result, ms: Date.now() - before,
+            rejected: rows.length - result.accepted }, at);
     }
 
-    const feedQueue = [...feeds];
+    const feedQueue = continuation ?
+        rotate(feeds.filter(f => stats[f.label]?.checked < cycle - 300000 || !stats[f.label]), stats, at, "normal").slice(0, 10) :
+        rotate(feeds, stats, at, mode);
+    const planned = feedQueue.length;
+    const selectedFeeds = new Set(feedQueue);
+    let alternatives = 0;
+    function expandFeeds() {
+        if (continuation || alternatives) return;
+        const extra = rotate(feeds.filter(f => !selectedFeeds.has(f)), stats, at, "normal").slice(0, 8);
+        feedQueue.push(...extra);
+        alternatives = extra.length;
+    }
+    if (stats.google?.retryAt > at) expandFeeds();
     const rssWorkers = Array.from({ length: 12 }, async () => {
-        while (!stop.aborted && feedQueue.length) {
+        while (active() && feedQueue.length) {
             const feed = feedQueue.shift();
             const targets = feed.official ? topics.filter(topic => feed.topics.includes(topic.name)) : topics;
             const trusted = new Set(targets.filter(topic =>
                 officialSources(topic).some(p => p.label === feed.label && p.trustedTopic)).map(topic => topic.name));
             if (feed.official && feed.topics.length === 1) trusted.add(feed.topics[0]);
-            await source(feed.label, async context => parseFeed(await request(context, feed.url, { xml: true }),
-                { source: feed.label, base: feed.url }), targets, {
+            await source(feed.label, async context => {
+                const prior = stats[feed.label] || {};
+                const headers = {
+                    ...(prior.etag && { "If-None-Match": prior.etag }),
+                    ...(prior.modified && { "If-Modified-Since": prior.modified }),
+                };
+                const xml = await request(context, feed.url, { xml: true, headers });
+                return context.validators.unchanged ? [] : parseFeed(xml, { source: feed.label, base: feed.url });
+            }, targets, { feed: true,
                 id: feed.official ? "official-rss" : "editorial-rss", label: feed.label, official: feed.official, trusted, language: "en",
             });
         }
@@ -157,23 +228,24 @@ export async function collectNews(store, { at = Date.now(), fetcher = fetch, log
 
     // Search gaps first, then rotate through the remaining English topics.
     // The two localized editions can use the English cache while they fill.
-    const slot = Math.floor(at / halfHour);
-    const english = topics.filter((_, index) => index % 3 === slot % 3);
+    const slot = Math.floor(cycle / halfHour);
+    const english = aiTopics.filter((_, index) => index % 3 === slot % 3);
     const offset = Math.floor(slot / 3) % english.length;
-    const missing = topics.filter(topic => !englishCache.get(newsCacheKey(topic)).items.length);
+    const missing = aiTopics.filter(topic => !englishCache.get(newsCacheKey(topic)).items.length);
     const gapOffset = missing.length ? slot % missing.length : 0;
     const priority = [...new Set([
         ...missing.slice(gapOffset), ...missing.slice(0, gapOffset),
         ...english.slice(offset), ...english.slice(0, offset),
     ])].slice(0, Math.ceil(topics.length / 3));
-    const searchTopics = [
-        ...priority,
-        ...["fr-FR", "ja-JP"].flatMap(locale => topics.filter((_, index) => index % 16 === slot % 16)
+    const searchTopics = continuation ? [] : [
+        ...priority.slice(0, { normal: 3, deficit: 5, critical: 8, empty: 12 }[mode]),
+        ...["fr-FR", "ja-JP"].flatMap(locale => aiTopics.filter((_, index) => index % 16 === slot % 16)
             .map(topic => topicSpec(topic.name, locale))),
     ];
     // Prioritize fixed feeds and share the search work across a small number of workers.
+    if (stats.google?.retryAt > at) searchLimited = true;
     const searchWorkers = Array.from({ length: 3 }, async () => {
-        while (!stop.aborted && !searchLimited && searchTopics.length) {
+        while (active() && !searchLimited && searchTopics.length) {
             const topic = searchTopics.shift();
             const items = batches.get(newsCacheKey(topic)) || [];
             if (items.length >= 15 && items.filter(item => at - Date.parse(item.publishedAt) < 2 * day).length >= 8) continue;
@@ -183,7 +255,9 @@ export async function collectNews(store, { at = Date.now(), fetcher = fetch, log
                 { id: "google-news", label: "Google News" });
         }
     });
-    await Promise.all([...rssWorkers, ...searchWorkers]);
+    const api = discover({ store, slot, mode, topics: aiTopics,
+        source, allowCredits, env, stop }).catch(() => ({ storageErrors: 1 }));
+    const [apiReport] = await Promise.all([api, ...rssWorkers, ...searchWorkers]);
 
     const cached = new Map();
     const keys = new Set([...topics.map(newsCacheKey), ...batches.keys()]);
@@ -202,13 +276,18 @@ export async function collectNews(store, { at = Date.now(), fetcher = fetch, log
         });
         const items = deduplicate([...updated, ...previous], at).slice(0, 24);
         cached.set(key, items);
-        if (!articles.length) return;
+        if (!articles.length || JSON.stringify(items) === JSON.stringify(previous)) return;
         if (!await store.write(key, { items, savedAt: at, expiresAt: at + halfHour }, version)) {
             // Another collector filled this topic between the read and the write.
             const latest = (await store.read(key)).value;
             cached.set(key, deduplicate([...items, ...current(latest, at)], at));
         }
     }));
+    if (searches && !searchLimited) delete stats.google;
+    // Only acknowledge validators after topic writes, so a failed cache
+    // update cannot hide a new article behind a subsequent HTTP 304.
+    const healthSaved = health && !writes.some(w => w.status === "rejected") &&
+        await store.write(healthKey, stats, health.version).catch(() => false);
     const all = topics.flatMap(topic => cached.get(newsCacheKey(topic)) || []);
     // Keep the tags from the matching topics when collapsing cross-topic copies.
     const byUrl = new Map();
@@ -223,10 +302,11 @@ export async function collectNews(store, { at = Date.now(), fetcher = fetch, log
         }
     }
     log({
+        ...apiReport, timedOut: !active(), continuation, mode, unchanged, extractions, alternatives, checkedSources: planned + alternatives - feedQueue.length + searches + (apiReport.apiCalls || 0),
         workingSources: working, emptySources: empty.length, empty, rssSources: feedCatalog.length, searches, searchLimited,
         skippedRss: feedQueue.length, skippedSearches: searchTopics.length, failed, received, accepted,
         rejected, duplicates, topicsReady: topics.filter(topic => cached.get(newsCacheKey(topic))?.length).length,
-        storageErrors: writes.filter(result => result.status === "rejected").length,
+        storageErrors: Number(!healthSaved) + (apiReport.storageErrors || 0) + writes.filter(result => result.status === "rejected").length,
         durationMs: Date.now() - started,
     });
     return [...byUrl.values()];

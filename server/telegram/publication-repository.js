@@ -6,13 +6,14 @@ const stateKey = "telegram:v1:queue";
 const receiptKey = hash => `telegram:v1:receipt:${hash}`;
 const titleKey = hash => `telegram:v1:title:${hash}`;
 const week = 7 * 86400000;
-const receipt = ({ article: _article, ...fields }) => fields;
+const receipt = ({ article: _article, message: _message, illustration: _illustration, ...fields }) => fields;
 const initial = () => ({ cursor: 0, entries: [], dailyCount: 0 });
 const dayMs = 86400000;
 const archiveKey = day => "telegram:v2:archive:" + (day % 9);
 export const eventIdentity = article => ({
     hash: article.hash, storyHash: article.storyHash, title: article.title,
     normalizedTitle: article.normalizedTitle, canonicalUrl: article.canonicalUrl,
+    ...(article.eventAt && { eventAt: article.eventAt }),
     publishedAt: article.publishedAt, tags: article.tags, source: article.source,
     ...(article.modelVersions?.length && { modelVersions: article.modelVersions }),
 });
@@ -33,9 +34,9 @@ export function publicationRepository(store) {
             const records = await Promise.all(Array.from({ length: 8 }, (_, i) => store.read(archiveKey(day - i))));
             return records.flatMap(({ value }, i) => value?.day === day - i ? value.items : []);
         },
-        async saveArchive(items, now, config) {
+        async saveArchive(items, now, config, reviewed = null) {
             const day = Math.floor(now / dayMs);
-            const ranked = rankArticles(items, { ...config, maxAge: week, allowCredits: true }, now);
+            const ranked = reviewed || rankArticles(items, { ...config, maxAge: week, allowCredits: true }, now);
             if (!ranked.length) return;
             const written = await update(store, archiveKey(day), old => {
                 const map = new Map((old?.day === day ? old.items : []).map(item => [item.hash, item]));

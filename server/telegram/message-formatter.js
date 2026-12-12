@@ -61,6 +61,11 @@ export function formatPublication(article, now, username) {
     const heading = `<b>${escape(title)}</b>`;
     let budget = Math.max(0, 897 - heading.length - footer.length);
     const paragraphs = [];
+    if (/\b(?:reportedly|according to (?:sources|people familiar)|sources say|is said to|people familiar with)\b/i.test(`${title} ${article.excerpt}`)) {
+        const attribution = `Reported by ${escape(source)}. Official confirmation is pending.`;
+        paragraphs.push(attribution);
+        budget -= attribution.length + 2;
+    }
     for (const value of article.excerpt.split(/\n\s*\n/).slice(0, 2)) {
         const clean = cleanNewsText(value);
         let piece = clip(clean, budget);

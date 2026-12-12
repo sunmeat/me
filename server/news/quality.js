@@ -1,4 +1,8 @@
+import { reviewedFeeds } from "./reviewed-feeds.js";
 import { plainText } from "./rss.js";
+
+const reviewed = new Set(["businessinsider.com", "koreatimes.co.kr", "macrumors.com", "thehackernews.com",
+    ...reviewedFeeds.map(([, url]) => new URL(url).hostname.replace(/^(?:www|feeds?)\./, ""))]);
 
 const version = /^(?:v(?:ersion)?\s*)?\d+(?:\.\d+){1,4}(?:[-+][\w.-]+)?$/i;
 const noise = /(?:^click here|^read more|^view (?:full )?changelog|^no release notes|^full changelog|^subscribe|^sign in|^loading\b|^advertisement|^all rights reserved)/i;
@@ -15,7 +19,8 @@ export function cleanNewsText(value) {
         .replace(/\s+\*\s+(?=\w)/g, " • ")
         .split(/\n+/).map(line => plainText(line)).filter(Boolean).join("\n");
 }
-const compact = text => cleanNewsText(text).replace(boilerplate, "").trim();
+const compact = text => cleanNewsText(text).replace(boilerplate, "")
+    .replace(/(?:^|\s)The post .{1,600} appeared first on .+$/i, "").replace(/^TL;DR\s*[:—-]?\s*/i, "").trim();
 export function isGitHubReleaseUrl(value) {
     try {
         const url = new URL(value);
@@ -42,13 +47,15 @@ const communityTitle = /^(?:(?:show|ask|tell|launch|who is hiring|who wants to b
 const personalOpening = /^(?:hi|hey|hello)(?:\s+(?:everyone|folks|all|guys|HN|there))?[!.,:]?\s+(?:i(?:['’]m|\s+am|\s+have|\s+was|\s+want|\s+recently|\s+built|\s+made|\s+started|\s+tried)|we(?:['’]re|\s+are|\s+have))/i;
 const solicitation = /\b(?:let me know what you(?:r)? think|what do you (?:all )?think|any (?:feedback|suggestions|advice)|looking for feedback|would love (?:your|some) feedback|can anyone help|has anyone (?:tried|used)|thanks in advance)\b/i;
 const blockedDomains = /(?:^|\.)(?:dev\.to|forem\.com|reddit\.com|redd\.it|stackoverflow\.com|stackexchange\.com|superuser\.com|serverfault\.com|quora\.com|producthunt\.com|medium\.com|hashnode\.com|hashnode\.dev|linkedin\.com|facebook\.com|twitter\.com|x\.com|tiktok\.com|youtube\.com|youtu\.be|discord\.com|discord\.gg|t\.me)$/i;
-const nonArticlePath = /\/(?:docs|documentation|careers|jobs|vacancies|webinars?|courses|tutorials|coupons?|affiliate|sponsored|promoted|deals|login|signup)(?:\/|$)/i;
+const nonArticlePath = /\/(?:changelogs?|release[-_]?notes|docs|documentation|careers|jobs|vacancies|webinars?|courses|tutorials|coupons?|affiliate|sponsored|promoted|deals|login|signup)(?:\/|$)/i;
 const editorialMedia = /(?:^|\.)(?:reuters\.com|apnews\.com|techcrunch\.com|theverge\.com|arstechnica\.com|wired\.com|venturebeat\.com|theregister\.com|spectrum\.ieee\.org|zdnet\.com|technologyreview\.com|theguardian\.com|bbc\.com|bbc\.co\.uk|ft\.com|bloomberg\.com|wsj\.com|cnbc\.com|theinformation\.com|axios\.com|engadget\.com|tomshardware\.com|computerworld\.com|infoworld\.com|techradar\.com|siliconangle\.com|sdtimes\.com|infoq\.com|techxplore\.com|nature\.com|science\.org|quantamagazine\.org|thenewstack\.io|bleepingcomputer\.com|scmp\.com|geekwire\.com|visualstudiomagazine\.com|the-decoder\.com|xda-developers\.com|technode\.com|variety\.com|androidpolice\.com|9to5google\.com|sifted\.eu|fortune\.com|time\.com|lemonde\.fr|lesechos\.fr|numerama\.com|01net\.com|itmedia\.co\.jp|impress\.co\.jp|nikkei\.com)$/i;
 const primaryDomains = /(?:^|\.)(?:openai\.com|anthropic\.com|google\.com|aws\.amazon\.com|ibm\.com|berkeley\.edu|flutter\.dev|nextjs\.org|nuxt\.com|bun\.sh|microsoft\.com|nvidia\.com|huggingface\.co|mistral\.ai|deepseek\.com|meta\.com|about\.fb\.com|engineering\.fb\.com|x\.ai|qwenlm\.github\.io|qwen\.ai|alibabacloud\.com|perplexity\.ai|cohere\.com|ai21\.com|allenai\.org|arxiv\.org|acm\.org|ieee\.org|github\.blog|vercel\.com|cloudflare\.com|supabase\.com|jetbrains\.com|apple\.com|python\.org|djangoproject\.com|nodejs\.org|react\.dev|vuejs\.org|webkit\.org|reactnative\.dev|postgresql\.org|spring\.io|kubernetes\.io|spacex\.com|nasa\.gov|ollama\.com|cursor\.com|windsurf\.com|lovable\.dev|replit\.com|runwayml\.com|suno\.com|udio\.com|elevenlabs\.io|adobe\.com|stability\.ai|luma\.ai|fal\.ai|together\.ai|groq\.com|cerebras\.ai|fireworks\.ai|amd\.com|intel\.com|pytorch\.org|tensorflow\.org|deepmind\.google|blog\.google|ai\.google\.dev)$/i;
 export function sourceTier(article) {
     try {
         const host = new URL(article?.originalUrl || article?.canonicalUrl).hostname;
-        return primaryDomains.test(host) && !/^(?:news|groups|sites)\.google\.com$/i.test(host) ? 2 : editorialMedia.test(host) ? 1 : 0;
+
+        if (primaryDomains.test(host) && !/^(?:news|groups|sites)\.google\.com$/i.test(host)) return 2;
+        return editorialMedia.test(host) || reviewed.has(host.replace(/^www\./, "")) ? 1 : 0;
     } catch { return 0; }
 }
 function lowValueUrl(value) {
@@ -59,6 +66,10 @@ function lowValueUrl(value) {
     } catch { return false; }
 }
 const lowValueHeadline = [
+    ["market_wrap", /\b(?:wall st(?:reet)?|stock markets?|stocks? (?:rise|fall|drop|rally|jump|crash|sell|slip|close|rebound)|shares? (?:drop|jump|slide|fall)|dow jones|nasdaq|s&p 500|market wrap|person of the year)\b/i],
+    ["roundup", /\b(?:week[’']s \d+|funding rounds|daily briefing|news roundup|weekly review|week in ai|what .+ need to know|predictions? for|predicts:|top stories|year in review|today in tech|this week in)\b/i],
+    ["speculation", /\b(?:may|might|could) (?:launch|debut|introduce|become|release|get|bring|come|arrive|soon|replace|be)\b|\?$/i],
+    ["promotion", /\b(?:sponsored|poised to|accelerate global strategy|partner content|press release|save \d+%|gift guide|flash sale|discount code|deals? of the day)\b/i],
     ["tutorial", /^(?:how to\b|a (?:beginner['’]s |step[- ]by[- ]step |complete |comprehensive )?guide to\b|beginner['’]s guide\b|tutorial\b|learn (?:how to|to)\b|getting started with\b|building (?:a|an|your)\b|introducing my\b|my (?:first|new|journey|experience|experiment)\b)|\b(?:step[- ]by[- ]step tutorial|tutorial for beginners|cheat sheet)\b/i],
     ["seo_listicle", /^(?:the )?(?:top|best)\s+(?:\d+\s+)?(?:free\s+)?(?:ai |chatgpt |claude |coding )?(?:tools|apps|prompts|alternatives|websites|courses|extensions)\b|^\d+\s+(?:best|ways|tips|tricks|prompts|tools)\b|\b(?:ultimate guide|everything you need to know|you need to try|you should be using|must-have tools)\b/i],
     ["promotion", /\b(?:affiliate links?|sponsored (?:content|article)|advertorial|promo code|coupon code|limited[- ]time offer|black friday deals|cyber monday deals|buy now|sign up today)\b/i],
@@ -74,11 +85,11 @@ export function editorialIssue(article) {
     const body = String(article?.excerpt || article?.description || "");
     if (isGitHubRelease(article)) return "github_release";
     if (article?.providerId === "dev-community" || /^(?:DEV Community|dev\.to)$/i.test(article?.source || "") || lowValueUrl(article?.originalUrl) || lowValueUrl(article?.canonicalUrl)) return "low_value_source";
-    for (const [reason, pattern] of lowValueHeadline) if (pattern.test(title)) return reason;
     if (article?.providerId === "hacker-news" || /^(?:hacker news|github\.com|gist\.github\.com)$/i.test(article?.source || "") || isDiscussionUrl(article?.originalUrl) || isDiscussionUrl(article?.canonicalUrl)) return "community_source";
     if (communityTitle.test(title) || personalOpening.test(body.trim()) && solicitation.test(body)) return "community_post";
+    for (const [reason, pattern] of lowValueHeadline) if (pattern.test(title)) return reason;
     if (mechanicalTitle.test(title)) return "version_only";
-    if (maintenance.test(title)) return "maintenance";
+    if (/\b(?:changelog|release notes|bug fixes|security patch|patch v?\d|fixes (?:a )?bug|dependency bump)\b/i.test(title) || maintenance.test(title)) return "maintenance";
     if (/\b(?:this post contains affiliate links|this is a sponsored (?:post|article)|we may earn (?:a )?commission)\b/i.test(body)) return "promotion";
     if ((body.match(technicalLabel) || []).length >= 2) return "raw_changelog";
     if (/\b(?:sponsored post|paid partnership|you won't believe|top \d+ (?:prompts|tools|ways)|best \d+ (?:prompts|tools)|giveaway)\b/i.test(title)) return "clickbait";
@@ -110,7 +121,7 @@ export function editorialExcerpt(title, value, { official = false, trusted = fal
     const text = paragraphs.slice(0, 2).join("\n\n");
     const letters = text.match(/\p{L}/gu)?.length || 0;
     if (letters < text.length * 0.35 || !(useful(text) ||
-        (trusted && text.length >= 75) ||
+        (trusted && text.length >= 52) ||
         (official && (text.length >= 85 || /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text) && text.length >= 55)))) return "";
     if (text.length <= 560) return text;
     const end = text.lastIndexOf(" ", 556);

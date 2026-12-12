@@ -13,7 +13,7 @@ const errors = {
     failed: 502, uncertain: 502, paused: 503, pending: 429, telegram_unavailable: 502,
 };
 
-const noErrors = new Set(["published", "dry_run", "disabled", "busy", "limited", "queued", "no_news"]);
+const noErrors = new Set(["published", "dry_run", "disabled", "busy", "limited", "queued", "filtered", "no_news"]);
 
 export function createTelegramHandler({ secret = config.secret, run = publish, now = Date.now } = {}) {
     let limitUntil = 0;

@@ -15,7 +15,7 @@ const ms = Date.parse;
 const config = overrides => ({ ...telegramConfig({ TELEGRAM_ENABLED:"true", TELEGRAM_DRY_RUN:"false", TELEGRAM_LIVE_APPROVED:"true" }),
     configured:true, token:"fake", chatId:"@fake", ...overrides });
 const storeOf = () => ({ ...memoryStore(), shared:true });
-const article = (n, at) => ({ id:String(n), title:"OpenAI announces a new " + ["robotics", "speech", "vision", "developer", "reasoning", "science", "music", "video", "image", "hardware", "safety", "inference", "training", "search", "agent"][n] + " system",
+const article = (n, at) => ({ id:String(n), title:"OpenAI announces a new " + ["robotics", "speech", "vision", "developer", "reasoning", "science", "music", "video", "image", "hardware", "safety", "inference", "training", "search", "agent", "audio", "voice", "weather", "writing"][n] + " system",
     originalUrl:"https://openai.com/news/test-" + n, source:"OpenAI", official:true, providerId:"official-rss",
     excerpt:"The research team has published a new system for developers. The announcement includes new tools and details for teams.",
     language:"en", tags:["OpenAI"], category:"Companies", publishedAt:new Date(at - 60000).toISOString(), relevanceScore:90 });
@@ -28,7 +28,7 @@ const fixture = (store, now, options={}) => createPublisher({ store, now, config
 test("Kyiv weekday/weekend schedule and DST", () => {
     for (const [time,kind] of [
         ["2026-12-07T07:00Z","morning"], ["2026-12-09T13:00Z","afternoon"], ["2026-12-11T19:00Z","evening"],
-        ["2026-12-12T07:00Z","breaking"], ["2026-12-13T10:00Z","weekly"], ["2026-12-13T10:30Z","breaking"],
+        ["2026-12-12T07:00Z","morning"], ["2026-12-13T10:00Z","weekly"], ["2026-12-13T10:30Z","breaking"],
         ["2026-03-29T09:00Z","weekly"], ["2026-10-25T10:00Z","weekly"], ["2026-07-06T06:00Z","morning"],
     ]) assert.equal(publicationSchedule(ms(time)).kind,kind,time);
     assert.equal(kyivClock(ms("2026-03-29T01:00Z")).hour,4);
@@ -48,7 +48,7 @@ test("a digest stays in its scheduled slot", () => {
     assert.equal(publicationGate({day:publicationDay(at),dailyCount:48},at,config()).reason,"daily_limit");
 });
 test("three read-only dry runs with no Telegram or provider calls", async () => {
-    for (const [time,format] of [["2026-12-12T07:00Z","breaking"],["2026-12-09T13:00Z","digest"],["2026-12-13T10:00Z","weekly"]]) {
+    for (const [time,format] of [["2026-12-12T07:30Z","breaking"],["2026-12-09T13:00Z","digest"],["2026-12-13T10:00Z","weekly"]]) {
         const at=ms(time), store=storeOf();
         // Distinct events avoid lexical similarity between synthetic fixtures.
         const titles=["OpenAI publishes robotics navigation research","Anthropic launches Claude developer platform","Google introduces Gemini video generation",
@@ -200,7 +200,7 @@ test("the next slot waits until 30 full minutes have elapsed since delivery", ()
     const state = { lastAttemptAt:last, lastSuccessAt:last, lastSlot:ms("2026-12-10T20:00:00Z") };
     assert.equal(publicationGate(state,now,config()).retryMs,22000);
     assert.equal(publicationGate(state,last+30*60000,config()),null);
-    assert.equal(publicationGate(state,last+27*60000,config()).reason,"slot_already_published");
+    assert.equal(publicationGate(state,last+22*60000,config()).reason,"slot_already_published");
     assert.equal(publicationGate({lastAttemptAt:ms("2026-12-10T20:03:00Z")},now,config()).reason,"minimum_interval");
     assert.equal(publicationGate({lastAttemptAt:ms("2026-12-10T20:02:00Z")},ms("2026-12-10T20:30:00Z"),config()).retryMs,120000);
     assert.equal(publicationGate(state,now,config({minInterval:60*60000})).reason,"minimum_interval");
@@ -233,7 +233,7 @@ test("ordinary slots send five stories and scheduled slots send the edition fift
     ]) {
         let at = ms(time);
         const store = storeOf();
-        const items = Array.from({ length: 15 }, (_, i) => article(i, at));
+        const items = Array.from({ length: kind === "weekly" ? 19 : 15 }, (_, i) => article(i, at));
         const sent = [];
         const worker = fixture(store, () => at, {
             collect: async () => items,

@@ -88,6 +88,7 @@ export function normalizeArticle(raw, topic, provider, now) {
         title, description, excerpt: description, official,
         imageUrl: editorialImage(raw.image, raw.base), imageKind: raw.imageKind || "provider", originalUrl, canonicalUrl,
         source, providerId: provider.id, provider: provider.label, author: plainText(raw.author).slice(0, 100),
+        ...(Number.isFinite(Date.parse(raw.eventAt)) && Date.parse(raw.eventAt) <= now && { eventAt: raw.eventAt }),
         publishedAt: new Date(published).toISOString(), fetchedAt: new Date(now).toISOString(),
         language: provider.language || topic.language, category: topic.category, tags: [topic.name], relevanceScore,
     };
@@ -98,25 +99,46 @@ function words(title) {
 }
 
 const versionedModel = /\b(?:gemini|claude|gpt|llama|grok|qwen|deepseek|mistral)(?:[ -][a-z]+){0,3}[ -]v?\d+(?:[.-]\d+)*\b/gi;
+const modelText = text => String(text || "").toLowerCase().replace(/[‐‑‒–—−]/g, "-");
 const modelLaunch = /\b(?:launch\w*|releas\w*|introduc\w*|unveil\w*|debut\w*)\b/i;
 export function releasedModels(article) {
-    if (article.modelVersions) return article.modelVersions;
-    const title = String(article.title || "").toLowerCase();
-    const text = `${title} ${article.excerpt || ""}`.toLowerCase();
+    if (article.modelVersions?.length) return article.modelVersions;
+    const title = modelText(article.title);
+    const text = modelText(`${title} ${article.excerpt || ""}`);
     if (!modelLaunch.test(text)) return [];
     return (title.match(versionedModel) || text.match(versionedModel) || [])
         .map(model => model.replaceAll("-", " ").replace(/\s+v(?=\d)/, " "))
         .filter(model => title.includes(model.split(" ")[0]));
 }
 
+export function distinctChanges(left, right) {
+    const change = title => [
+        /\b(?:price|pricing|subscription|tariff|rates?|cheaper|fees?)s?\b/i,
+        /\b(?:general availability|public access|available to all|opens access)\b/i,
+        /\b(?:private beta|closed preview|early access)\b/i,
+        /\b(?:lawsuit|sues?|court)\b/i,
+        /\b(?:outage|down|restored)\b/i,
+    ].findIndex(pattern => pattern.test(title));
+    const a = change(left.title), b = change(right.title);
+    if (a !== b && [left, right].some(item => /\b(?:cuts?|reduces?|raises?|doubles?|changes?) (?:the |its )?(?:price|cost|subscription)|general availability|closed preview|opens access|public access|available to all\b/i.test(item.title))) return true;
+    const versions = item => (modelText(item.title).match(versionedModel) || []).map(v => v.replaceAll("-", " "));
+    const x = versions(left), y = versions(right);
+    return (a !== b && (a >= 0 && b >= 0 || ![left, right].every(i => releasedModels(i).length))) ||
+        (x.length && y.length && !x.some(v => y.includes(v)));
+}
+
 export function sameStory(left, right) {
-    if (left.canonicalUrl === right.canonicalUrl) return true;
+    if (left.canonicalUrl && left.canonicalUrl === right.canonicalUrl) return true;
     const distance = Math.abs(Date.parse(left.publishedAt) - Date.parse(right.publishedAt));
     if (!(distance <= 3 * day)) return false;
     if (normalized(left.title) === normalized(right.title)) return true;
-    if (distance < day && left.source !== right.source) {
-        const models = releasedModels(left);
-        if (models.length && releasedModels(right).some(model => models.includes(model))) return true;
+    if (distinctChanges(left, right)) return false;
+    const models = releasedModels(left);
+    if (models.length && releasedModels(right).some(model => models.includes(model))) return true;
+    const launches = [left, right].every(item => modelLaunch.test(item.title));
+    if (launches) {
+        const products = item => modelText(item.title).match(/\b[a-z]{3,}[ -]v?\d+(?:\.\d+)+\b/g)?.map(name => name.replace("-", " ")) || [];
+        if (products(left).some(name => products(right).includes(name))) return true;
     }
     const a = words(left.title);
     const b = words(right.title);

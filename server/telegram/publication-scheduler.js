@@ -4,7 +4,7 @@ export const HALF_HOUR = 30 * 60000;
 const clock = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Europe/Kyiv", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
-export const utcSlot = now => Math.floor(now / HALF_HOUR) * HALF_HOUR;
+export const utcSlot = now => Math.floor((now + 300000) / HALF_HOUR) * HALF_HOUR;
 export function kyivClock(now) {
     const p = Object.fromEntries(clock.formatToParts(now).map(({ type, value }) => [type, value]));
     return { day: publicationDay(now), weekday: p.weekday, hour: Number(p.hour), minute: Number(p.minute) };
@@ -13,7 +13,7 @@ function scheduled(at) {
     const p = kyivClock(at);
     if (p.minute !== 0) return null;
     const kind = p.weekday === "Sun" && p.hour === 12 ? "weekly" :
-        !["Sat", "Sun"].includes(p.weekday) ? ({ 9: "morning", 15: "afternoon", 21: "evening" })[p.hour] : null;
+        ({ 9: "morning", 15: "afternoon", 21: "evening" })[p.hour];
     return kind ? { id: p.day + ":" + kind, kind, format: kind === "weekly" ? "weekly" : "digest", at,
         day: p.day, windowHours: kind === "weekly" ? 168 : kind === "morning" ? (p.weekday === "Mon" ? 60 : 12) : 6 } : null;
 }
@@ -21,7 +21,7 @@ export function publicationSchedule(now, state = {}) {
     const slot = utcSlot(now);
     const due = scheduled(slot);
     if (due && !(state.editionHistory || []).some(e => e.id === due.id)) return { ...due, slot };
-    return { format: "breaking", kind: "breaking", id: "breaking:" + slot, at: slot, slot, day: publicationDay(now) };
+    return { format: "breaking", kind: "breaking", id: "breaking:" + slot, at: slot, slot, day: publicationDay(slot) };
 }
 export function publicationGate(state, now, config) {
     const slot = utcSlot(now);
@@ -31,13 +31,13 @@ export function publicationGate(state, now, config) {
         return { reason: "slot_already_published" };
     const configured = Math.max(HALF_HOUR, config.minInterval || 0);
     const recovery = state.recoveryHoldAt || 0;
-    const intervalFrom = config.postsPerSlot > 1 && state.lastBatchAt
+    const intervalFrom = config.slotBased && configured === HALF_HOUR ? 0 : config.postsPerSlot > 1 && state.lastBatchAt
         ? (configured === HALF_HOUR ? utcSlot(state.lastBatchAt) : state.lastBatchAt)
         : last;
     const retryMs = Math.max(0, intervalFrom ? intervalFrom + configured - now : 0,
-        recovery ? recovery + configured - now : 0);
+        recovery && !config.slotBased ? recovery + configured - now : 0);
     if (retryMs) return { reason: "minimum_interval", retryMs };
-    if (state.day === publicationDay(now) && state.dailyCount >= (config.limitPerDay || 48))
+    if (state.day === publicationDay(slot) && state.dailyCount >= (config.limitPerDay || 48))
         return { reason: "daily_limit" };
     return null;
 }

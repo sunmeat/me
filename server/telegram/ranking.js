@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { articleQuality, editorialIssue, editorialImpact, editorialExcerpt, sourceTier } from "../news/quality.js";
-import { canonicalize, releasedModels, sameStory } from "../news/articles.js";
+import { editorialIssue, editorialImpact, editorialExcerpt, sourceTier } from "../news/quality.js";
+import { canonicalize, distinctChanges, releasedModels, sameStory } from "../news/articles.js";
 import { creditedProviders } from "../news/provider-registry.js";
 
 export const rotatingTopics = [
@@ -34,7 +34,7 @@ export function publicationTopic(article) {
 
 const metered = new Set(creditedProviders.flatMap(p => [p.id, p.label]));
 const noise = /\b(?:best prompts|top \d+|you won't believe|sponsored|buy now|rumou?rs?|unconfirmed|how to|tutorial|election|political party|football|celebrit(?:y|ies)|giveaway|with every release)\b/i;
-const ai = /\b(?:ai|llms?|gpt|chatgpt|gemini|claude|openai|anthropic|deepseek|models?|inference|agentic|agents?|codex|robotics|agi|mcp|benchmarks?|grok|copilot|qwen|deepmind|neural|nvidia|blackwell|llama|mistral|hugging face|xai|machine learning|generative|transcription|speech recognition|music synthesis)\b/i;
+const ai = /\b(?:ai|llms?|gpt|chatgpt|gemini|claude|openai|anthropic|deepseek|artificial intelligence|language models?|inference|agentic|computer use|browser use|suno|midjourney|elevenlabs|perplexity|stable diffusion|machine vision|deep learning|codex|robotics|agi|mcp|model context protocol|grok|copilot|qwen|deepmind|neural|blackwell|llama|mistral|hugging face|xai|machine learning|generative|transcription|speech recognition|music synthesis)\b/i;
 const event = /\b(?:introduc\w*|launch\w*|releas\w*|announc\w*|publish\w*|research|study|rais\w*|funding|benchmark\w*|updat\w*|partner\w*|train\w*|deploy\w*)\b/i;
 const officialHosts = /(?:^|\.)(?:openai\.com|anthropic\.com|deepmind\.google|blog\.google|microsoft\.com|nvidia\.com|huggingface\.co|mistral\.ai|deepseek\.com|meta\.com|x\.ai|qwenlm\.github\.io)$/i;
 const englishWords = /\b(?:the|of|and|to|with|for|from|in|on|is|are|has|have|new|now|by|their|this|our|your|how|that|can|its|model|research|update|launches|introduces|announces|released|brings|announced|releases|introducing|trained)\b/gi;
@@ -59,36 +59,38 @@ export function rankArticles(articles, config, now, rejected = {}) {
     };
     return articles.flatMap(article => {
         if (!article || !Number.isFinite(Date.parse(article.publishedAt))) return reject("invalid_date");
-        if (article.language !== "en") return reject("language");
-        if (!Array.isArray(article.tags) || (!config.technology && !article.tags.some(tag => rotatingTopics.includes(tag)))) return reject("topic");
+        if (article.language && article.language !== "en") return reject("language");
+        if (!Array.isArray(article.tags)) article = { ...article, tags: [] };
         if (!config.allowCredits && (metered.has(article.providerId) || metered.has(article.provider) ||
             article.providerId === "dev-community" || article.provider === "DEV Community")) return reject("provider");
         const title = article.title || "";
         const excerpt = editorialExcerpt(title, article.excerpt || article.description || "", { official: article.official === true || article.providerId === "official-rss", trusted: sourceTier(article) > 0 });
         const url = canonicalize(article.canonicalUrl || article.originalUrl);
-        const age = now - Date.parse(article.publishedAt);
+        const age = now - Math.min(Date.parse(article.publishedAt), Date.parse(article.eventAt) || Infinity);
         if (!url) return reject("invalid_url");
         if (age < -300000 || age > config.maxAge) return reject("freshness");
         const issue = editorialIssue(article);
         if (issue) return reject(issue);
-        if (!articleQuality(article)) return reject("quality");
+        if (!excerpt || !article.source || !article.originalUrl) return reject("quality");
         const tier = sourceTier(article);
         if (!tier) return reject("unverified_publisher");
         const impact = editorialImpact(article);
-        if (!ai.test(`${title} ${excerpt}`) && !(config.technology && impact >= 12)) return reject("not_ai_news");
-        if (impact < 0 || impact === 0 && !event.test(excerpt) &&
-            !(tier === 2 && /\b(?:model|agent|platform|tool|feature|system)\b/i.test(excerpt) &&
-                /\b(?:available|released|introduced|launched|trained|published|announced|unveiled)\b/i.test(excerpt)) &&
-            !/\b(?:wins?|loses?|blocks?|bans?|backs?|invests?|stops?|settles?|signs?|builds?|tests?|cuts?|faces?|shuts down|pulls?|removes?)\b/i.test(title))
-            return reject("low_editorial_impact");
+        if (!ai.test(`${title} ${excerpt}`) && !(/\bnvidia\b/i.test(title) && /\b(?:inference|accelerators?|data cent(?:er|re)s?|training|cuda|chips?)\b/i.test(excerpt))) return reject("not_ai_news");
+        if (/^(?:opinion|editorial|podcast|analysis|review|why |what is |should |can |will |how |inside |newsletter|roundup|the best |watch:)|\b(?:my take|week in ai|explained|hands.on|roundup|weekly digest)\b/i.test(title))
+            return reject("editorial_noise");
+        const text = `${title} ${excerpt}`;
+        if (/(?:^|\s)(?:the post |read more:|subscribe to |sign up for our |appeared first on )/i.test(excerpt.slice(0, 50))) return reject("boilerplate");
+        const news = /\b(?:now|has|have|will|first|new|finds?|found|shows?|reports?|grants?|doubles?|cuts?|drops?|plans?|closes?|buys?|bans?|backs?|invests?|joins?|partners?|settles?|signs?|faces?|wins?|tests?|opens?|loses?|blocks?|approves?|orders?|changes?|halts?|limits?|ends?|allows?|begins?|starts?|gets?|goes|becomes?|sues?|files?|offers?|gains?|costs?|brings?|makes?|made|outage|available|adds?|secures?|introduces?|passes?|reaches?|sets?|reveals?|reduces?|warns?)\b/i;
+        if (impact <= 0 && !event.test(text) && !news.test(text) && !/\b\w{4,}ed\b/i.test(text))
+            return reject("no_event");
         if (noise.test(title)) return reject("editorial_noise");
-        if (!looksEnglish(`${title} ${excerpt}`)) return reject("language_heuristic");
+        if (!looksEnglish(text) && (article.language !== "en" || text.match(nonEnglishWords)?.length || /[^\p{Script=Latin}\P{L}]/u.test(text))) return reject("language_heuristic");
         const official = article.official === true || article.providerId === "official-rss" || officialHosts.test(new URL(url).hostname);
         const normalized = normalizedTitle(title);
         return [{
             ...article, title, excerpt, canonicalUrl: url, official, normalizedTitle: normalized,
             hash: hash(url), storyHash: hash(normalized), modelVersions: releasedModels({ title, excerpt }),
-            score: tier * 8 + impact * 1.5 + (event.test(title) ? 10 : 0) + Math.min(article.relevanceScore || 0, 85) * 0.25
+            score: (age <= 3 * 3600000 ? 15 : 0) + Math.min(8, excerpt.length / 40) + tier * 8 + impact * 1.5 + (event.test(title) ? 10 : 0) + Math.min(article.relevanceScore || 0, 85) * 0.25
                 + (ai.test(`${title} ${excerpt}`) ? 5 : 0) + (event.test(excerpt) ? 5 : 0)
                 + (1 - Math.max(age, 0) / config.maxAge) * 35,
         }];
@@ -102,6 +104,7 @@ function eventTokens(title) {
 
 export function equivalent(left, right) {
     if (left.hash === right.hash || left.storyHash === right.storyHash || sameStory(left, right)) return true;
+    if (distinctChanges(left, right)) return false;
     const hoursApart = Math.abs(Date.parse(left.publishedAt) - Date.parse(right.publishedAt)) / 3600000;
     if (!(hoursApart < 36) || !left.tags.some(tag => right.tags.includes(tag))) return false;
     const a = eventTokens(left.normalizedTitle);

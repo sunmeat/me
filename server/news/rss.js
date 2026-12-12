@@ -66,6 +66,7 @@ export function parseFeed(xml, { source, base, google = false } = {}) {
             description: google ? "" : (tag(item, "description") || tag(item, "summary") ||
                 (/<content[^>]*type=["']xhtml|<content(?:\s|>)/i.test(item) ? tag(item, "content") : "") || "")
                 .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").slice(0, 1900),
+            ...(!google && { content: plainText(tag(item, "content:encoded")).slice(0, 1100) }),
             image: google ? "" : media?.url || plainText(tag(item, "media:featuredImage")), imageKind: "rss",
             author: plainText(tag(item, "dc:creator") || tag(tag(item, "author"), "name")),
         };

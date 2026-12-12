@@ -54,6 +54,14 @@ export async function request(context, url, { query, headers, body, xml = false,
         }
         response = await context.fetch(next, options);
     }
+    if (xml && context.validators) {
+        if (response.status === 304) {
+            context.validators.unchanged = true;
+            return "";
+        }
+        context.validators.etag = response.headers.get("etag")?.slice(0, 256) || "";
+        context.validators.modified = response.headers.get("last-modified")?.slice(0, 128) || "";
+    }
     if (!response.ok) {
         const payload = await responseText(response, 16384).catch(() => "");
         const reason = /monthly (limit|quota)|month.{0,10}exhausted/i.test(payload) ? "month"

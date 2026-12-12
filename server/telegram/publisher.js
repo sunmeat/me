@@ -1,3 +1,4 @@
+import { readyQueue, replenish, buildEdition } from "./prefetch.js";
 import { randomUUID } from "node:crypto";
 import { articleQuality } from "../news/quality.js";
 import { createAggregator } from "../news/aggregate.js";
@@ -16,11 +17,11 @@ import { checkTelegramAccess, sendPublication, sendEdition } from "./telegram-cl
 
 const topicAt = index => getTopic(rotatingTopics[index % rotatingTopics.length], "en-US");
 const replace = (entries, record) => entries.map(item => item.hash === record.hash ? record : item);
-const compact = ({ article, ...record }) => ({ ...record, topic: record.topic || publicationTopic(article || record) });
+const compact = ({ article, message: _message, illustration: _illustration, ...record }) => ({ ...record, topic: record.topic || publicationTopic(article || record) });
 const logEvent = event => console[event.level === "error" ? "error" : "info"](JSON.stringify(event));
 const hour = 3600000;
 const ageBucket = (item, now) => [6, 12, 24, 48].findIndex(hours => now - Date.parse(item.publishedAt) <= hours * hour);
-const queueTarget = 45;
+const queueTarget = 20;
 
 function queueEntry(article, now) {
     return {
@@ -36,22 +37,29 @@ export function createPublisher({
     checkAccess = checkTelegramAccess, sendText = sendEdition, now = Date.now, logger = logEvent,
 }) {
     const batchSize = collect ? (config.postsPerSlot || 5) : 1;
-    const dailyLimit = config.limitPerDay * batchSize;
-    const gateConfig = { ...config, postsPerSlot: batchSize, limitPerDay: dailyLimit };
+    const dailyLimit = config.limitPerDay;
+    const live = Boolean(collect && !config.dryRun);
+    const gateConfig = { ...config, slotBased: live, postsPerSlot: batchSize, limitPerDay: dailyLimit };
     return async function publish(runId = randomUUID()) {
         const started = now();
+        const transportConfig = live ? { ...config, deadline: Date.now() + 31000 } : config;
         const log = (stage, fields = {}) => logger({ service: "telegram_publish", runId, stage,
             elapsedMs: now() - started, ...fields });
         const publishedIds = [];
-        const finish = (status, fields = {}) => {
-            if (batchSize > 1) fields = {
+        const resultOf = (status, fields = {}) => {
+            if (collect) fields = {
                 posts: publishedIds.length, message_ids: publishedIds,
                 ...(publishedIds.length && { message_id: publishedIds[0] }), ...fields,
             };
-            log("complete", { status, ...fields });
+
             return { status, runId, ...fields };
         };
-        log("start", { dryRun: config.dryRun, enabled: config.enabled, sharedStorage: Boolean(store?.shared) });
+        const finish = (status, fields) => {
+            const result = resultOf(status, fields);
+            log("complete", result);
+            return result;
+        };
+        log("start", { startedAt: started, dryRun: config.dryRun, enabled: config.enabled, sharedStorage: Boolean(store?.shared) });
         if (!config.enabled && !config.dryRun) return finish("disabled");
         if (!config.configured) return finish("unconfigured");
         if (!store?.shared) return finish("storage_unavailable");
@@ -63,7 +71,7 @@ export function createPublisher({
         let access;
         let stage = "acquire";
         try {
-            const state = config.dryRun ? await repository.state() : await repository.acquire(started, publicationDay(started));
+            let state = config.dryRun ? await repository.state() : await repository.acquire(started, publicationDay(utcSlot(started)));
             if (!state) {
                 const latest = await repository.state();
                 log("lease_skipped", { activeLease: latest.leaseUntil > started, cooldown: latest.lastRunAt + 60000 > started });
@@ -73,350 +81,420 @@ export function createPublisher({
             let edition = publicationSchedule(started, state);
             log("schedule", { format: edition.format, kind: edition.kind, slot: edition.slot,
                 kyiv: kyivClock(started), previousSuccessAt: state.lastSuccessAt || state.entries.filter(e => e.sentAt).reduce((m,e) => Math.max(m,e.sentAt), 0) || null });
-            let gate = !config.dryRun && publicationGate(state, started, gateConfig);
-            if (gate?.reason === "slot_already_published") return finish("queued", { format: edition.format, ...gate });
-            let sharedItems;
-            if (collect && !config.dryRun) {
-                stage = "collection";
-                try {
-                    sharedItems = await collect(store, { at: started, log: data => log("collection", data) });
-                } catch {
-                    log("collection_failed", { level: "error" });
-                }
-                gate = publicationGate(state, now(), gateConfig);
-                if (gate?.reason === "minimum_interval" && gate.retryMs <= 12000 && now === Date.now) {
-                    await new Promise(resolve => setTimeout(resolve, gate.retryMs));
-                    gate = publicationGate(state, now(), gateConfig);
-                }
+            const gate = !config.dryRun && publicationGate(state, started, gateConfig);
+            const rejected = {};
+            let ready = live ? readyQueue(state, config, started, rejected) : [];
+            const stats = { slot: edition.slot, queueBefore: ready.length, rejectedPending: rejected,
+                previousSuccessAt: state.lastSuccessAt || null };
+            const completed = live && state.completedSlot === edition.slot && state.collectedSlot === edition.slot;
+            if (completed) return finish("queued", { ...stats, queued: ready.length, reason: gate?.reason || "slot_already_processed" });
+            let collected = state.collectedSlot === edition.slot;
+            async function refill() {
+                collected = true;
+                stage = "prefetch";
+                state = await replenish({ store, repository, state, collect, config, slot: edition.slot,
+                    now, deadline: started + 28000, log, stats });
+                ready = readyQueue(state, config, now(), {});
             }
-            if (!config.dryRun) {
-                const pendingEdition = edition.format === "breaking" ? null : edition;
-                if (!await repository.change(owner, now(), latest => ({ ...latest, pendingEdition })))
-                    return finish("storage_unavailable", { stage: "schedule" });
-                if (gate) return finish(gate.reason === "daily_limit" ? "limited" : "queued", { format: edition.format, ...gate });
+            if (live && !gate && !collected && !ready.length && edition.format === "breaking") await refill();
+            const deliveryStart = now();
+            const collectedBeforeDelivery = collected;
+            let result;
+            try {
+                result = await publishStage();
+            } catch (error) {
+                if (!live) throw error;
+                log("stage_error", { failedStage: stage, level: "error" });
+                result = resultOf(attempted ? "uncertain" : "storage_unavailable", { stage });
             }
-            const counts = {};
-            for (const entry of state.entries) counts[entry.status] = (counts[entry.status] || 0) + 1;
-            log("queue_loaded", { counts, cursor: state.cursor, dailyCount: state.dailyCount, dailyLimit,
-                blocked: Boolean(state.blocked), retryAt: state.retryAt || null, lastAttemptAt: state.lastAttemptAt || null });
-            if (!config.dryRun && state.retryAt > started) {
-                return finish("pending", { reason: "telegram_cooldown", retryMs: state.retryAt - started });
+            if (!live) {
+                log("complete", { status: result.status, posts: publishedIds.length });
+                return result;
             }
-            if (!config.dryRun && state.dailyCount >= dailyLimit) return finish("limited");
-            if (!config.dryRun && state.blocked) {
-                stage = "check_blocked_access";
-                access = await checkAccess(config, { log });
-                log("bot_access", { status: access.status, reason: access.error });
-                if (access.status !== "ok") return finish("paused", { reason: access.error, retryMs: access.retryMs });
-                if (!await repository.change(owner, now(), latest => ({ ...latest, blocked: false }))) {
-                    return finish("storage_unavailable", { stage });
-                }
+            stats.publicationMs = now() - deliveryStart - (collectedBeforeDelivery ? 0 : stats.collectionMs || 0);
+            state = await repository.state();
+            stats.remaining = state.entries.filter(e => e.status === "pending").length;
+            if (!collected) await refill();
+            else if (result.status === "published" && ["digest", "weekly"].includes(result.format)) {
+                // Cold bootstrap only. The digest was assembled during this request.
+                // Finish the sweep with a separate RSS slice, never a second credit call.
+                state = await replenish({ store, repository, state, collect, config: { ...config, allowCredits: false },
+                    slot: edition.slot, now, deadline: started + 28000, log, stats, continuation: true });
             }
+            if (state.collectedSlot === edition.slot) {
+                state = await repository.change(owner, now(), latest => ({ ...latest, completedSlot: edition.slot }));
+                if (!state) return finish("storage_unavailable", { stage: "complete_slot" });
+            }
+            const queued = state.entries.filter(e => e.status === "pending").length;
+            if (result.status === "no_news" && stats.collectionReason) {
+                result.reason = stats.collectionReason;
+                if (["all_duplicates", "editorial_rejection"].includes(result.reason)) result.status = "filtered";
+                if (["storage_error", "collection_timeout", "sources_unavailable", "quota_exhausted"].includes(result.reason))
+                    result.status = result.reason === "storage_error" ? "storage_unavailable" : "news_unavailable";
+            }
+            return finish(result.status, { ...result, ...stats, queued, queueAfter: queued, nextReady: queued > 0,
+                lastPublicationAt: state.lastSuccessAt || null, lastCollectionAt: state.lastCollectionAt || null,
+                endedAt: now(), durationMs: now() - started });
 
-            let fallback = null;
-            let deferredEdition;
-            const scheduledEdition = edition.format !== "breaking";
-            const ordinaryLimit = batchSize > 1 && scheduledEdition ? batchSize - 1 : batchSize;
-            if (scheduledEdition) {
-                stage = "edition_selection";
-                const context = { edition, state, repository, store, aggregator, config, now, log, sharedItems, precollected: Boolean(collect) };
-                const result = await (edition.format === "weekly" ? prepareWeekly(context) : prepareDigest(context));
-                const prepared = result.prepared;
-                if (config.dryRun) return finish("dry_run", { format: edition.format, kind: edition.kind,
-                    candidates: prepared ? prepared.articles.map(a => ({ title: a.title, source: a.source })) : [],
-                    text: prepared?.message.text || null, configured: true });
-                if (!prepared) {
-                    // Finish this edition even on source errors. Reuse collected material
-                    // for one ordinary post in this slot, without another provider sweep.
-                    if (!await repository.change(owner, now(), latest => ({
-                        ...latest, pendingEdition: null,
-                        editionHistory: [...latest.editionHistory, { id: edition.id, at: edition.at,
-                            kind: edition.kind, format: edition.format, status: "skipped", events: [] }],
-                    }))) return finish("storage_unavailable", { stage: "edition_skip" });
-                    log("edition_fallback", { format: edition.format, reason: "insufficient_edition_material", refreshFailures: result.failures });
-                    if (batchSize === 1) {
-                        fallback = result;
-                        edition = { ...edition, format: "breaking", kind: "breaking", id: "breaking:" + edition.slot, at: edition.slot };
+            async function publishStage() {
+                if (gate) return resultOf(gate.reason === "daily_limit" ? "limited" : "queued", { format: edition.format, ...gate });
+                let refreshFailures = 0;
+                const counts = {};
+                for (const entry of state.entries) counts[entry.status] = (counts[entry.status] || 0) + 1;
+                log("queue_loaded", { counts, cursor: state.cursor, dailyCount: state.dailyCount, dailyLimit,
+                    blocked: Boolean(state.blocked), retryAt: state.retryAt || null, lastAttemptAt: state.lastAttemptAt || null });
+                if (!config.dryRun && state.retryAt > started) {
+                    return resultOf("pending", { reason: "telegram_cooldown", retryMs: state.retryAt - started });
+                }
+                if (!config.dryRun && state.dailyCount >= dailyLimit) return resultOf("limited");
+                if (!config.dryRun && state.blocked) {
+                    stage = "check_blocked_access";
+                    access = await checkAccess(transportConfig, { log });
+                    log("bot_access", { status: access.status, reason: access.error });
+                    if (access.status !== "ok") return resultOf("paused", { reason: access.error, retryMs: access.retryMs });
+                    if (!await repository.change(owner, now(), latest => ({ ...latest, blocked: false }))) {
+                        return resultOf("storage_unavailable", { stage });
                     }
-                } else if (batchSize > 1) {
-                    deferredEdition = prepared;
-                } else {
-                    if (!await repository.change(owner, now(), latest => ({
-                        ...latest, cursor: (latest.cursor + Math.max(1, result.advance)) % rotatingTopics.length,
-                    }))) return finish("storage_unavailable", { stage });
-                    return await deliverEdition(prepared);
                 }
-            }
 
-            async function deliverEdition(prepared, queued) {
-                stage = "edition_access";
-                access ||= await checkAccess(config, { log });
-                if (access.status !== "ok") {
-                    if (!await repository.change(owner, now(), latest => ({ ...latest, blocked: Boolean(access.blocked),
-                        retryAt: access.retryMs ? now() + access.retryMs : 0 }))) return finish("storage_unavailable", { stage });
-                    return finish(access.retryMs ? "pending" : "telegram_unavailable", { reason: access.error, retryMs: access.retryMs });
+                let fallback = null;
+                let deferredEdition;
+                const scheduledEdition = edition.format !== "breaking";
+                if (scheduledEdition && live && !collected && !ready.length && state.preparedEdition?.id !== edition.id) {
+                    const archived = await buildEdition(edition, state, repository, [], config, now()).catch(() => null);
+                    if (archived) state.preparedEdition = archived;
+                    else await refill();
                 }
-                stage = "edition_reserve";
-                const at = now();
-                if (utcSlot(at) !== edition.slot || edition.slot + 1800000 - at < 30000)
-                    return finish("queued", { reason: "slot_boundary", format: edition.format });
-                const record = { id: edition.id, format: edition.format, kind: edition.kind, at: edition.at,
-                    status: "reserved", events: prepared.articles.map(eventIdentity), reservedAt: at };
-                const locked = await repository.change(owner, at, latest => {
-                    const slotAvailable = batchSize === 1 ? !publicationGate(latest, at, gateConfig) :
-                        latest.lastSlot === edition.slot && publishedIds.length === ordinaryLimit && latest.dailyCount < dailyLimit;
-                    if (!slotAvailable || latest.leaseUntil - at < 30000 ||
-                        latest.editionHistory.some(e => e.id === record.id)) return null;
-                    return { ...latest, lastAttemptAt: at, dailyCount: latest.dailyCount + 1,
-                        editionHistory: [...latest.editionHistory, record] };
-                });
-                if (!locked) return finish("storage_unavailable", { stage });
-                const before = await repository.state();
-                if (before.owner !== owner || before.leaseUntil - now() < 30000)
-                    return finish("storage_unavailable", { stage: "edition_verify_lease" });
-                stage = "edition_send";
-                attempted = true;
-                const delivery = await sendText(prepared.message, config, { log });
-                messageId = delivery.status === "published" ? delivery.messageId : undefined;
-                if (messageId) publishedIds.push(messageId);
-                const accepted = ["published", "uncertain"].includes(delivery.status);
-                const ended = now();
-                stage = "edition_receipt";
-                const saved = await repository.change(owner, ended, latest => ({
-                    ...latest, lastAttemptAt: ended, lastSuccessAt: messageId ? ended : latest.lastSuccessAt || 0,
-                    lastSlot: accepted ? edition.slot : latest.lastSlot ?? null,
-                    dailyCount: accepted ? latest.dailyCount : latest.dailyCount - 1,
-                    pendingEdition: accepted ? null : latest.pendingEdition,
-                    editionHistory: latest.editionHistory.flatMap(e => e.id !== record.id ? [e] : accepted ?
-                        [{ ...e, status: delivery.status, sentAt: ended, messageId: messageId || null }] : []),
-                    retryAt: delivery.retryMs ? ended + delivery.retryMs : 0, blocked: Boolean(delivery.blocked),
-                }));
-                log("delivery", { format: edition.format, status: delivery.status, message_id: messageId, reason: delivery.error });
-                if (!saved) return finish("uncertain", { stage, message_id: messageId });
-                return finish(delivery.status, { format: edition.format, kind: edition.kind, articles: prepared.articles.length,
-                    message_id: messageId, reason: delivery.error, retryMs: delivery.retryMs, queued });
-            }
-
-            stage = "selection";
-            const previous = state.entries.filter(item => item.status !== "pending").map(compact);
-            const published = collect ? [
-                ...previous,
-                ...state.editionHistory.filter(e => ["published", "uncertain"].includes(e.status)).flatMap(e => e.events),
-            ] : previous;
-            const rejectedPending = {};
-            const pending = state.entries.filter(item => {
-                if (item.status !== "pending") return false;
-                const reason = !articleQuality(item.article) ? "quality" :
-                    Date.parse(item.publishedAt) + config.maxAge <= started ? "freshness" :
-                    published.some(entry => equivalent(item, entry)) ? "duplicate" :
-                    !formatPublication(item.article, started, config.chatId) ? "invalid_caption" : null;
-                if (reason) rejectedPending[reason] = (rejectedPending[reason] || 0) + 1;
-                return !reason;
-            }).map(item => {
-                const article = rankArticles([item.article], { ...config, allowCredits: true, technology: Boolean(collect) }, started)[0];
-                return article ? { ...item, article } : null;
-            }).filter(Boolean);
-            log("queue_screened", { pending: pending.length, rejected: rejectedPending });
-            const last = previous.filter(entry => ["published", "uncertain"].includes(entry.status))
-                .sort((a, b) => (b.sentAt || b.updatedAt) - (a.sentAt || a.updatedAt))[0];
-            const lastTopic = last?.topic;
-            const different = item => Boolean(lastTopic && publicationTopic(item.article || item) !== lastTopic);
-            const priority = item => (item.article?.score || item.score || 0) + (different(item) ? 16 : 0);
-            const byPriority = (a, b) => priority(b) - priority(a);
-            const byWindow = (a, b) => ageBucket(a, started) - ageBucket(b, started) || byPriority(a, b);
-            let advance = fallback?.advance || 0;
-            let selected = [];
-            let archiveItems = [];
-
-            async function candidates(items, source, topic) {
-                const rejected = {};
-                archiveItems.push(...items);
-                // Reading already-cached news consumes no provider credits. Live refreshes remain free-only.
-                const ranked = rankArticles(items, source === "cache" || source === "cache_fallback"
-                    ? { ...config, allowCredits: true, technology: Boolean(collect) } : config, now(), rejected)
-                    .sort(collect ? byWindow : byPriority);
-                const accepted = [];
-                let duplicates = 0;
-                let deferred = 0;
-                for (const article of ranked) {
-                    if ([...published, ...pending, ...selected, ...accepted].some(entry => equivalent(article, entry))) {
-                        duplicates++;
-                    } else if (!formatPublication(article, now(), config.chatId)) {
-                        rejected.invalid_caption = (rejected.invalid_caption || 0) + 1;
-                    } else if (accepted.length >= (collect ? queueTarget : config.limitPerRun)) {
-                        deferred++;
-                    } else if (!collect && await repository.known(article)) {
-                        duplicates++;
+                let ordinaryLimit = batchSize;
+                if (live) {
+                    const { hour, minute } = kyivClock(edition.slot);
+                    const remainingSlots = 47 - hour * 2 - Number(minute >= 30);
+                    const spare = dailyLimit - state.dailyCount - remainingSlots;
+                    ordinaryLimit = Math.min(batchSize, dailyLimit - state.dailyCount, Math.max(1, spare),
+                        ready.length > 14 ? 5 : ready.length >= 8 ? 3 : 1);
+                }
+                if (scheduledEdition) {
+                    stage = "edition_selection";
+                    const context = { edition, state, repository, store, aggregator, config, now, log, precollected: Boolean(collect) };
+                    const result = live ? { prepared: state.preparedEdition?.id === edition.id ? state.preparedEdition :
+                        await buildEdition(edition, state, repository, ready.map(e => e.article), config, now()).catch(() => null) } :
+                        await (edition.format === "weekly" ? prepareWeekly(context) : prepareDigest(context));
+                    const prepared = result.prepared;
+                    if (config.dryRun) return resultOf("dry_run", { format: edition.format, kind: edition.kind,
+                        candidates: prepared ? prepared.articles.map(a => ({ title: a.title, source: a.source })) : [],
+                        text: prepared?.message.text || null, configured: true });
+                    if (!prepared) {
+                        // Finish this edition even on source errors. Reuse collected material
+                        // for one ordinary post in this slot, without another provider sweep.
+                        if (!await repository.change(owner, now(), latest => ({
+                            ...latest, pendingEdition: null,
+                            editionHistory: [...latest.editionHistory, { id: edition.id, at: edition.at,
+                                kind: edition.kind, format: edition.format, status: "skipped", events: [] }],
+                        }))) return resultOf("storage_unavailable", { stage: "edition_skip" });
+                        log("edition_fallback", { format: edition.format, reason: "insufficient_edition_material", refreshFailures: result.failures });
+                        if (!live && batchSize === 1) {
+                            fallback = result;
+                            edition = { ...edition, format: "breaking", kind: "breaking", id: "breaking:" + edition.slot, at: edition.slot };
+                        }
+                    } else if (live) {
+                        deferredEdition = prepared;
+                        ordinaryLimit = Math.min(ordinaryLimit, batchSize - 1, dailyLimit - state.dailyCount - 1);
+                        if (state.preparedEdition?.id === edition.id) {
+                            // The prepared edition owns this slot's first delivery. A small queue
+                            // must not prevent it or cause a second copy of a featured story.
+                            return await deliverEdition(prepared);
+                        }
                     } else {
-                        accepted.push(queueEntry(article, now()));
+                        if (!await repository.change(owner, now(), latest => ({
+                            ...latest, cursor: (latest.cursor + Math.max(1, result.advance)) % rotatingTopics.length,
+                        }))) return resultOf("storage_unavailable", { stage });
+                        return await deliverEdition(prepared);
                     }
                 }
-                log("candidates_screened", { source, topic, found: items.length, rejected, duplicates, deferred, candidates: accepted.length });
-                return accepted;
-            }
 
-            // Compare all cached AI topics; rotation is only for live refresh.
-            selected = await candidates(sharedItems?.length ? sharedItems :
-                fallback ? fallback.items : await readTopicCache(store, collect ? TOPICS : undefined), "cache_fallback");
-            const due = !publicationGate(state, started, gateConfig);
-            const hasEligible = () => [...pending, ...selected].some(item => item.nextAttemptAt <= now());
-            const hasAlternative = () => [...pending, ...selected].some(item => different(item) && item.nextAttemptAt <= now());
-            let refreshFailures = fallback?.failures || 0;
-            if (!collect && !fallback && !config.dryRun && due) {
-                const deadline = now() + 17000;
-                for (let requests = 0; requests < 3 && now() < deadline; requests++) {
-                    if (hasEligible() && (!lastTopic || hasAlternative())) break;
-                    let topic = topicAt(state.cursor + advance++);
-                    if (topic.name === lastTopic) topic = topicAt(state.cursor + advance++);
-                    const timeout = Math.min(8500, Math.max(1, deadline - now()));
-                    log("topic_refresh", { topic: topic.name, request: requests + 1, timeoutMs: timeout });
-                    let generated;
-                    try {
-                        generated = await aggregator(topic, { refresh: true, allowCredits: false,
-                            signal: AbortSignal.timeout(timeout) });
-                    } catch {
-                        log("topic_refresh_error", { topic: topic.name, reason: "refresh_failed" });
-                        refreshFailures++;
+                async function deliverEdition(prepared, queued) {
+                    stage = "edition_access";
+                    access ||= await checkAccess(transportConfig, { log });
+                    if (access.status !== "ok") {
+                        if (!await repository.change(owner, now(), latest => ({ ...latest, blocked: Boolean(access.blocked),
+                            retryAt: access.retryMs ? now() + access.retryMs : 0 }))) return resultOf("storage_unavailable", { stage });
+                        return resultOf(access.retryMs ? "pending" : "telegram_unavailable", { reason: access.error, retryMs: access.retryMs });
+                    }
+                    stage = "edition_reserve";
+                    const at = now();
+                    if (utcSlot(at) !== edition.slot || edition.slot + 1800000 - at < 30000)
+                        return resultOf("queued", { reason: "slot_boundary", format: edition.format });
+                    const record = { id: edition.id, format: edition.format, kind: edition.kind, at: edition.at,
+                        status: "reserved", events: prepared.articles.map(eventIdentity), reservedAt: at };
+                    const locked = await repository.change(owner, at, latest => {
+                        const slotAvailable = !publishedIds.length ? !publicationGate(latest, at, gateConfig) :
+                            latest.lastSlot === edition.slot && publishedIds.length <= ordinaryLimit && latest.dailyCount < dailyLimit;
+                        if (!slotAvailable || latest.leaseUntil - at < 30000 ||
+                            latest.editionHistory.some(e => e.id === record.id)) return null;
+                        return { ...latest, lastAttemptAt: at, dailyCount: latest.dailyCount + 1,
+                            editionHistory: [...latest.editionHistory, record] };
+                    });
+                    if (!locked) return resultOf("storage_unavailable", { stage });
+                    const before = await repository.state();
+                    if (before.owner !== owner || before.leaseUntil - now() < 30000)
+                        return resultOf("storage_unavailable", { stage: "edition_verify_lease" });
+                    stage = "edition_send";
+                    attempted = true;
+                    const delivery = await sendText(prepared.message, transportConfig, { log })
+                        .catch(() => ({ status: "uncertain", error: "telegram_transport" }));
+                    messageId = delivery.status === "published" ? delivery.messageId : undefined;
+                    if (messageId) publishedIds.push(messageId);
+                    const accepted = ["published", "uncertain"].includes(delivery.status);
+                    const ended = now();
+                    stage = "edition_receipt";
+                    const saved = await repository.change(owner, ended, latest => ({
+                        ...latest, lastAttemptAt: ended, lastSuccessAt: messageId ? ended : latest.lastSuccessAt || 0,
+                        lastSlot: accepted ? edition.slot : latest.lastSlot ?? null,
+                        dailyCount: accepted ? latest.dailyCount : latest.dailyCount - 1,
+                        pendingEdition: accepted ? null : latest.pendingEdition,
+                        editionHistory: latest.editionHistory.flatMap(e => e.id !== record.id ? [e] : accepted ?
+                            [{ ...e, status: delivery.status, sentAt: ended, messageId: messageId || null }] : []),
+                        retryAt: delivery.retryMs ? ended + delivery.retryMs : 0, blocked: Boolean(delivery.blocked),
+                    }));
+                    log("delivery", { format: edition.format, status: delivery.status, message_id: messageId, reason: delivery.error });
+                    if (!saved) return resultOf("uncertain", { stage, message_id: messageId });
+                    attempted = false;
+                    return resultOf(delivery.status, { format: edition.format, kind: edition.kind, articles: prepared.articles.length,
+                        message_id: messageId, reason: delivery.error, retryMs: delivery.retryMs, queued });
+                }
+
+                let eligible;
+                if (live) {
+                    eligible = ready.filter(e => e.nextAttemptAt <= now() &&
+                        !deferredEdition?.articles.some(other => equivalent(e, other)));
+                } else {
+                    stage = "selection";
+                    const previous = state.entries.filter(item => item.status !== "pending").map(compact);
+                    const published = collect ? [
+                        ...previous,
+                        ...state.editionHistory.filter(e => ["published", "uncertain"].includes(e.status)).flatMap(e => e.events),
+                    ] : previous;
+                    const rejectedPending = {};
+                    const pending = state.entries.filter(item => {
+                        if (item.status !== "pending") return false;
+                        const reason = !articleQuality(item.article) ? "quality" :
+                            Date.parse(item.publishedAt) + config.maxAge <= started ? "freshness" :
+                            published.some(entry => equivalent(item, entry)) ? "duplicate" :
+                            !formatPublication(item.article, started, config.chatId) ? "invalid_caption" : null;
+                        if (reason) rejectedPending[reason] = (rejectedPending[reason] || 0) + 1;
+                        return !reason;
+                    }).map(item => {
+                        const article = rankArticles([item.article], { ...config, allowCredits: true, technology: Boolean(collect) }, started)[0];
+                        return article ? { ...item, article } : null;
+                    }).filter(Boolean);
+                    log("queue_screened", { pending: pending.length, rejected: rejectedPending });
+                    const last = previous.filter(entry => ["published", "uncertain"].includes(entry.status))
+                        .sort((a, b) => (b.sentAt || b.updatedAt) - (a.sentAt || a.updatedAt))[0];
+                    const lastTopic = last?.topic;
+                    const different = item => Boolean(lastTopic && publicationTopic(item.article || item) !== lastTopic);
+                    const priority = item => (item.article?.score || item.score || 0) + (different(item) ? 16 : 0);
+                    const byPriority = (a, b) => priority(b) - priority(a);
+                    const byWindow = (a, b) => ageBucket(a, started) - ageBucket(b, started) || byPriority(a, b);
+                    let advance = fallback?.advance || 0;
+                    let selected = [];
+                    let archiveItems = [];
+
+                    async function candidates(items, source, topic) {
+                        const rejected = {};
+                        archiveItems.push(...items);
+                        // Reading already-cached news consumes no provider credits. Live refreshes remain free-only.
+                        const ranked = rankArticles(items, source === "cache" || source === "cache_fallback"
+                            ? { ...config, allowCredits: true, technology: Boolean(collect) } : config, now(), rejected)
+                            .sort(collect ? byWindow : byPriority);
+                        const accepted = [];
+                        let duplicates = 0;
+                        let deferred = 0;
+                        for (const article of ranked) {
+                            if ([...published, ...pending, ...selected, ...accepted].some(entry => equivalent(article, entry))) {
+                                duplicates++;
+                            } else if (!formatPublication(article, now(), config.chatId)) {
+                                rejected.invalid_caption = (rejected.invalid_caption || 0) + 1;
+                            } else if (accepted.length >= (collect ? queueTarget : config.limitPerRun)) {
+                                deferred++;
+                            } else if (!collect && await repository.known(article)) {
+                                duplicates++;
+                            } else {
+                                accepted.push(queueEntry(article, now()));
+                            }
+                        }
+                        log("candidates_screened", { source, topic, found: items.length, rejected, duplicates, deferred, candidates: accepted.length });
+                        return accepted;
+                    }
+
+                    // Compare all cached AI topics; rotation is only for live refresh.
+                    selected = await candidates(fallback ? fallback.items : await readTopicCache(store, collect ? TOPICS : undefined), "cache_fallback");
+                    const due = !publicationGate(state, started, gateConfig);
+                    const hasEligible = () => [...pending, ...selected].some(item => item.nextAttemptAt <= now());
+                    const hasAlternative = () => [...pending, ...selected].some(item => different(item) && item.nextAttemptAt <= now());
+                    refreshFailures = fallback?.failures || 0;
+                    if (!collect && !fallback && !config.dryRun && due) {
+                        const deadline = now() + 17000;
+                        for (let requests = 0; requests < 3 && now() < deadline; requests++) {
+                            if (hasEligible() && (!lastTopic || hasAlternative())) break;
+                            let topic = topicAt(state.cursor + advance++);
+                            if (topic.name === lastTopic) topic = topicAt(state.cursor + advance++);
+                            const timeout = Math.min(8500, Math.max(1, deadline - now()));
+                            log("topic_refresh", { topic: topic.name, request: requests + 1, timeoutMs: timeout });
+                            let generated;
+                            try {
+                                generated = await aggregator(topic, { refresh: true, allowCredits: false,
+                                    signal: AbortSignal.timeout(timeout) });
+                            } catch {
+                                log("topic_refresh_error", { topic: topic.name, reason: "refresh_failed" });
+                                refreshFailures++;
+                                continue;
+                            }
+                            log("topic_refresh_result", { topic: topic.name, found: generated.items.length,
+                                unavailable: Boolean(generated.unavailable), quota: Boolean(generated.quota),
+                                pending: Boolean(generated.pending), stale: Boolean(generated.stale) });
+                            if (generated.unavailable && !generated.quota && !generated.pending) refreshFailures++;
+                            const extra = await candidates(generated.items, "refresh", topic.name);
+                            selected = [...selected, ...extra].sort(byPriority)
+                                .slice(0, config.limitPerRun);
+                        }
+                    }
+
+                    if (config.dryRun) {
+                        const preview = [...pending, ...selected].slice(0, config.limitPerRun).flatMap(item => {
+                            const message = formatPublication(item.article, started, config.chatId);
+                            if (!message) return [];
+                            const options = resolveNewsImages(item.article, { format: "png" });
+                            return [{
+                                title: item.title, source: item.article.source, caption: message.text,
+                                length: message.text.length, buttons: message.reply_markup.inline_keyboard.map(([button]) => button.text),
+                                image: options.some(option => option.original && config.imageHosts.has(new URL(option.src).hostname))
+                                    ? "approved_original" : options.length ? "illustration" : "text",
+                            }];
+                        });
+
+                        return { status: "dry_run", runId, format: "breaking", candidates: preview, configured: true };
+                    }
+
+                    stage = "archive_write";
+                    if (!scheduledEdition) await repository.saveArchive(archiveItems, now(), config);
+                    stage = "queue_write";
+                    const queue = [...pending, ...selected];
+                    const next = await repository.change(owner, now(), latest => ({
+                        ...latest, cursor: (latest.cursor + Math.max(1, advance)) % rotatingTopics.length,
+                        entries: [...previous, ...queue].slice(batchSize > 1 ? -550 : -240),
+                    }));
+                    if (!next) return resultOf("storage_unavailable", { stage });
+                    log("queue_saved", { queued: queue.length, candidates: selected.length, cursor: next.cursor });
+                    const nextGate = publicationGate(next, now(), gateConfig);
+                    if (nextGate) return resultOf("queued", { queued: queue.length, ...nextGate });
+                    eligible = queue.filter(item => item.nextAttemptAt <= now())
+                        .sort(collect ? byWindow : byPriority);
+                    log("candidate_selection", { eligible: eligible.length, batchSize });
+                }
+                const duplicates = new Set();
+                let queued = eligible.length;
+
+                for (const candidate of eligible) {
+                    if (publishedIds.length >= ordinaryLimit || live && now() - started > (deferredEdition ? 11000 : 20000)) break;
+                    stage = "candidate_history";
+                    const known = await repository.known(candidate);
+                    if (known && !(known.hash === candidate.hash && known.status === "pending" && known.nextAttemptAt <= now())) {
+                        duplicates.add(candidate.hash);
+                        queued--;
                         continue;
                     }
-                    log("topic_refresh_result", { topic: topic.name, found: generated.items.length,
-                        unavailable: Boolean(generated.unavailable), quota: Boolean(generated.quota),
-                        pending: Boolean(generated.pending), stale: Boolean(generated.stale) });
-                    if (generated.unavailable && !generated.quota && !generated.pending) refreshFailures++;
-                    const extra = await candidates(generated.items, "refresh", topic.name);
-                    selected = [...selected, ...extra].sort(byPriority)
-                        .slice(0, config.limitPerRun);
-                }
-            }
 
-            if (config.dryRun) {
-                const preview = [...pending, ...selected].slice(0, config.limitPerRun).flatMap(item => {
-                    const message = formatPublication(item.article, started, config.chatId);
-                    if (!message) return [];
-                    const options = resolveNewsImages(item.article, { format: "png" });
-                    return [{
-                        title: item.title, source: item.article.source, caption: message.text,
-                        length: message.text.length, buttons: message.reply_markup.inline_keyboard.map(([button]) => button.text),
-                        image: options.some(option => option.original && config.imageHosts.has(new URL(option.src).hostname))
-                            ? "approved_original" : options.length ? "illustration" : "text",
-                    }];
-                });
-                log("complete", { status: "dry_run", candidates: preview.length });
-                return { status: "dry_run", runId, format: "breaking", candidates: preview, configured: true };
-            }
+                    stage = "bot_access";
+                    if (!access) {
+                        access = await checkAccess(transportConfig, { log });
+                        log("bot_access", { status: access.status, reason: access.error });
+                    }
+                    if (access.status !== "ok") {
+                        if ((access.blocked || access.retryMs) && !await repository.change(owner, now(), latest => ({
+                            ...latest, blocked: Boolean(access.blocked), retryAt: access.retryMs ? now() + access.retryMs : 0,
+                        }))) return resultOf("storage_unavailable", { stage, queued });
+                        return resultOf(access.retryMs ? "pending" : "telegram_unavailable", { reason: access.error, retryMs: access.retryMs, queued });
+                    }
 
-            stage = "archive_write";
-            if (!scheduledEdition) await repository.saveArchive(archiveItems, now(), config);
-            stage = "queue_write";
-            const queue = collect ? [...pending, ...selected].sort(byWindow).slice(0, queueTarget) : [...pending, ...selected];
-            const next = await repository.change(owner, now(), latest => ({
-                ...latest, cursor: (latest.cursor + Math.max(1, advance)) % rotatingTopics.length,
-                entries: [...previous, ...queue].slice(batchSize > 1 ? -550 : -240),
-            }));
-            if (!next) return finish("storage_unavailable", { stage });
-            log("queue_saved", { queued: queue.length, candidates: selected.length, cursor: next.cursor });
-            const nextGate = publicationGate(next, now(), gateConfig);
-            if (nextGate) return finish("queued", { queued: queue.length, ...nextGate });
-            const eligible = queue.filter(item => item.nextAttemptAt <= now())
-                .sort(collect ? byWindow : byPriority);
-            log("candidate_selection", { eligible: eligible.length, batchSize });
-            const duplicates = new Set();
-            let queued = queue.length;
+                    stage = "reserve";
+                    const at = now();
+                    if (utcSlot(at) !== edition.slot || edition.slot + 1800000 - at < 30000) {
+                        return resultOf(publishedIds.length ? "published" : "queued", { reason: "slot_boundary", queued });
+                    }
+                    const channel = access.username || config.chatId;
+                    const message = candidate.message && candidate.channel === channel ? candidate.message :
+                        formatPublication(candidate.article, at, channel);
+                    const reserved = { ...candidate, attempts: candidate.attempts + 1, status: "reserved", updatedAt: at };
+                    const day = publicationDay(edition.slot);
+                    const first = publishedIds.length === 0;
+                    const locked = await repository.change(owner, at, latest => {
+                        const count = latest.day === day ? latest.dailyCount : 0;
+                        if ((first && publicationGate(latest, at, gateConfig)) || count >= dailyLimit ||
+                            latest.leaseUntil - at < 30000 || !latest.entries.some(entry => entry.hash === candidate.hash)) return null;
+                        return {
+                            ...latest, day, dailyCount: count + 1, lastAttemptAt: at,
+                            ...(batchSize > 1 && first && { lastBatchAt: at }),
+                            entries: replace(latest.entries, reserved),
+                        };
+                    });
+                    if (!locked || !await repository.protect(reserved, at)) return resultOf("storage_unavailable", { stage, queued });
+                    log("reserved", { attempts: reserved.attempts, dailyCount: locked.dailyCount });
 
-            for (const candidate of eligible) {
-                if (publishedIds.length >= ordinaryLimit) break;
-                stage = "candidate_history";
-                const known = await repository.known(candidate);
-                if (known && !(known.hash === candidate.hash && known.status === "pending" && known.nextAttemptAt <= now())) {
-                    duplicates.add(candidate.hash);
-                    queued--;
-                    continue;
-                }
-
-                stage = "bot_access";
-                if (!access) {
-                    access = await checkAccess(config, { log });
-                    log("bot_access", { status: access.status, reason: access.error });
-                }
-                if (access.status !== "ok") {
-                    if ((access.blocked || access.retryMs) && !await repository.change(owner, now(), latest => ({
-                        ...latest, blocked: Boolean(access.blocked), retryAt: access.retryMs ? now() + access.retryMs : 0,
-                    }))) return finish("storage_unavailable", { stage, queued });
-                    return finish(access.retryMs ? "pending" : "telegram_unavailable", { reason: access.error, retryMs: access.retryMs, queued });
-                }
-
-                stage = "reserve";
-                const at = now();
-                if (utcSlot(at) !== edition.slot || edition.slot + 1800000 - at < 30000) {
-                    return finish(publishedIds.length ? "published" : "queued", { reason: "slot_boundary", queued });
-                }
-                const message = formatPublication(candidate.article, at, access.username || config.chatId);
-                const reserved = { ...candidate, attempts: candidate.attempts + 1, status: "reserved", updatedAt: at };
-                const day = publicationDay(at);
-                const first = publishedIds.length === 0;
-                const locked = await repository.change(owner, at, latest => {
-                    const count = latest.day === day ? latest.dailyCount : 0;
-                    if ((first && publicationGate(latest, at, gateConfig)) || count >= dailyLimit ||
-                        latest.leaseUntil - at < 30000 || !latest.entries.some(entry => entry.hash === candidate.hash)) return null;
-                    return {
-                        ...latest, day, dailyCount: count + 1, lastAttemptAt: at,
-                        ...(batchSize > 1 && first && { lastBatchAt: at }),
-                        entries: replace(latest.entries, reserved),
+                    stage = "verify_lease";
+                    const beforeSend = await repository.state();
+                    if (beforeSend.owner !== owner || beforeSend.leaseUntil - now() < 30000) {
+                        return resultOf("storage_unavailable", { stage, queued });
+                    }
+                    stage = "send";
+                    attempted = true;
+                    const result = await send(reserved.article, message, transportConfig, { log })
+                        .catch(() => ({ status: "uncertain", error: "telegram_transport" }));
+                    if (live && result.blocked && result.status === "failed") result.status = "pending";
+                    messageId = result.status === "published" ? result.messageId : undefined;
+                    if (messageId) publishedIds.push(messageId);
+                    log("delivery", { status: result.status, reason: result.error, message_id: messageId, retryMs: result.retryMs });
+                    const outcome = {
+                        ...reserved, status: result.status === "pending" && reserved.attempts >= 3 ? "failed" : result.status,
+                        error: result.error || null, updatedAt: now(), sentAt: messageId ? now() : null,
+                        messageId: messageId || null, nextAttemptAt: result.retryMs ? now() + result.retryMs : 0,
                     };
+                    stage = "persist_receipt";
+                    if (!await repository.writeOutcome(outcome)) return resultOf("uncertain", { stage, message_id: messageId, queued });
+                    stage = "persist_queue";
+                    const persisted = await repository.change(owner, now(), latest => ({
+                        ...latest, channel, entries: replace(latest.entries, outcome.status === "pending" ? outcome : compact(outcome)),
+                        retryAt: outcome.nextAttemptAt,
+                        dailyCount: ["published", "uncertain"].includes(outcome.status) ? latest.dailyCount : latest.dailyCount - 1,
+                        lastAttemptAt: now(), lastSuccessAt: messageId ? now() : latest.lastSuccessAt || 0,
+                        lastSlot: ["published", "uncertain"].includes(outcome.status) ? edition.slot : latest.lastSlot ?? null,
+                        blocked: Boolean(result.blocked),
+                    }));
+                    if (!persisted) return resultOf("uncertain", { stage, message_id: messageId, queued });
+                    queued -= Number(outcome.status !== "pending");
+                    log("outcome_saved", { status: outcome.status, dailyCount: persisted.dailyCount, message_id: messageId });
+                    attempted = false;
+                    if (batchSize === 1 || outcome.status !== "published") {
+                        return resultOf(outcome.status, { format: "breaking", queued,
+                            reason: outcome.error || undefined, message_id: messageId, retryMs: result.retryMs });
+                    }
+                }
+
+                if (duplicates.size) {
+                    if (!await repository.change(owner, now(), latest => ({
+                        ...latest, entries: latest.entries.filter(item => !duplicates.has(item.hash)),
+                    }))) return resultOf("storage_unavailable", { stage, queued });
+                    log("history_duplicates", { duplicates: duplicates.size });
+                }
+                if (!publishedIds.length && duplicates.size && !deferredEdition && !queued && live)
+                    return resultOf("filtered", { reason: "all_duplicates", queued });
+                if (deferredEdition) return await deliverEdition(deferredEdition, queued);
+                if (publishedIds.length) return resultOf("published", { format: "breaking", queued,
+                    ...(scheduledEdition && { edition: edition.kind, reason: deferredEdition ? "insufficient_ordinary_news" : "insufficient_edition_material" }),
                 });
-                if (!locked || !await repository.protect(reserved, at)) return finish("storage_unavailable", { stage, queued });
-                log("reserved", { attempts: reserved.attempts, dailyCount: locked.dailyCount });
-
-                stage = "verify_lease";
-                const beforeSend = await repository.state();
-                if (beforeSend.owner !== owner || beforeSend.leaseUntil - now() < 30000) {
-                    return finish("storage_unavailable", { stage, queued });
-                }
-                stage = "send";
-                attempted = true;
-                const result = await send(reserved.article, message, config, { log });
-                messageId = result.status === "published" ? result.messageId : undefined;
-                if (messageId) publishedIds.push(messageId);
-                log("delivery", { status: result.status, reason: result.error, message_id: messageId, retryMs: result.retryMs });
-                const outcome = {
-                    ...reserved, status: result.status === "pending" && reserved.attempts >= 3 ? "failed" : result.status,
-                    error: result.error || null, updatedAt: now(), sentAt: messageId ? now() : null,
-                    messageId: messageId || null, nextAttemptAt: result.retryMs ? now() + result.retryMs : 0,
-                };
-                stage = "persist_receipt";
-                if (!await repository.writeOutcome(outcome)) return finish("uncertain", { stage, message_id: messageId, queued });
-                stage = "persist_queue";
-                const persisted = await repository.change(owner, now(), latest => ({
-                    ...latest, entries: replace(latest.entries, outcome.status === "pending" ? outcome : compact(outcome)),
-                    retryAt: outcome.nextAttemptAt,
-                    dailyCount: ["published", "uncertain"].includes(outcome.status) ? latest.dailyCount : latest.dailyCount - 1,
-                    lastAttemptAt: now(), lastSuccessAt: messageId ? now() : latest.lastSuccessAt || 0,
-                    lastSlot: ["published", "uncertain"].includes(outcome.status) ? edition.slot : latest.lastSlot ?? null,
-                    blocked: Boolean(result.blocked),
-                }));
-                if (!persisted) return finish("uncertain", { stage, message_id: messageId, queued });
-                queued -= Number(outcome.status !== "pending");
-                log("outcome_saved", { status: outcome.status, dailyCount: persisted.dailyCount, message_id: messageId });
-                if (batchSize === 1 || outcome.status !== "published") {
-                    return finish(outcome.status, { format: "breaking", queued,
-                        reason: outcome.error || undefined, message_id: messageId, retryMs: result.retryMs });
-                }
-                attempted = false;
+                return resultOf(queued ? "queued" : refreshFailures ? "news_unavailable" : "no_news", {
+                    queued, reason: queued ? "retry_pending" : "no_eligible_unpublished_material",
+                });
             }
-
-            if (duplicates.size) {
-                if (!await repository.change(owner, now(), latest => ({
-                    ...latest, entries: latest.entries.filter(item => !duplicates.has(item.hash)),
-                }))) return finish("storage_unavailable", { stage, queued });
-                log("history_duplicates", { duplicates: duplicates.size });
-            }
-            if (deferredEdition && publishedIds.length === ordinaryLimit) return await deliverEdition(deferredEdition, queued);
-            if (publishedIds.length) return finish("published", { format: "breaking", queued,
-                ...(scheduledEdition && { edition: edition.kind, reason: deferredEdition ? "insufficient_ordinary_news" : "insufficient_edition_material" }),
-            });
-            return finish(queued ? "queued" : refreshFailures ? "news_unavailable" : "no_news", {
-                queued, reason: queued ? "retry_pending" : "no_eligible_unpublished_material",
-            });
         } catch (error) {
             const details = error instanceof FirestoreError ? { operation: error.operation, upstreamStatus: error.status } : {};
             log("stage_error", { failedStage: stage, level: "error", ...details });

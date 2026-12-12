@@ -19,7 +19,7 @@ async function request(config, fetcher, method, payload, photo, log) {
             headers = { "Content-Type": "application/json" };
         }
         const response = await fetcher(`https://api.telegram.org/bot${config.token}/${method}`, {
-            method: "POST", body, headers, signal: AbortSignal.timeout(4500), redirect: "error",
+            method: "POST", body, headers, signal: AbortSignal.timeout(Math.max(1, Math.min(4500, (config.deadline || Infinity) - Date.now()))), redirect: "error",
         });
         const data = await response.json().catch(() => null);
         const code = response.ok && data?.ok === false && Number.isInteger(data.error_code) ? data.error_code : response.status;
