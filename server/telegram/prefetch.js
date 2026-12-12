@@ -24,7 +24,7 @@ export function readyQueue(state, config, now, rejected) {
         if (item.status !== "pending") continue;
         const reason = !(age(item, now) >= -300000 && age(item, now) < config.maxAge) ? "expired" :
             !item.article || editorialIssue(item.article) ? "invalid" :
-            previous.some(other => equivalent(item, other)) ? "duplicate" : "";
+            previous.some(other => equivalent(item, other)) || ready.some(other => equivalent(item, other)) ? "duplicate" : "";
         if (reason) {
             rejected[reason] = (rejected[reason] || 0) + 1;
             continue;

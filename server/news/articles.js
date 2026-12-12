@@ -127,12 +127,23 @@ export function distinctChanges(left, right) {
         (x.length && y.length && !x.some(v => y.includes(v)));
 }
 
+// Internal models often have only a number. Require both the same organization
+// and the same type of development before grouping differently worded coverage.
+function riskAssessment(title) {
+    if (!/\b(?:risk|risks|safety|warning threshold)\b/i.test(title)) return "";
+    const company = title.match(/\b(?:Anthropic|OpenAI|DeepMind|Google|Meta|Microsoft|xAI|Mistral|DeepSeek|Alibaba)\b/i);
+    const model = modelText(title).match(/\bmodel[ -]v?(\d+(?:\.\d+)*)\b/);
+    return company && model ? company[0].toLowerCase() + "/" + model[1] : "";
+}
+
 export function sameStory(left, right) {
     if (left.canonicalUrl && left.canonicalUrl === right.canonicalUrl) return true;
     const distance = Math.abs(Date.parse(left.publishedAt) - Date.parse(right.publishedAt));
     if (!(distance <= 3 * day)) return false;
     if (normalized(left.title) === normalized(right.title)) return true;
     if (distinctChanges(left, right)) return false;
+    const assessment = riskAssessment(left.title);
+    if (assessment && distance < 2 * day && assessment === riskAssessment(right.title)) return true;
     const models = releasedModels(left);
     if (models.length && releasedModels(right).some(model => models.includes(model))) return true;
     const launches = [left, right].every(item => modelLaunch.test(item.title));

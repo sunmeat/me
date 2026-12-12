@@ -312,3 +312,17 @@ test("distinct failure reasons and no work after the response", async () => {
     assert.equal(out.status, "no_news");
     assert.deepEqual(tasks, ["collected", "returned"]);
 });
+
+test("internal model risk coverage is checked against history and the existing reserve", async () => {
+    const { readyQueue } = await import("../server/telegram/prefetch.js");
+    const entries = ["Anthropic shares AI risk update based on data from internal ‘Model 7’",
+        'Anthropic raises automated AI research risk to "uncertain" after internal "Model 7" crosses warning threshold',
+        "Anthropic launches Model 7 for paid users", "OpenAI publishes Model 7 safety evaluations",
+        "Anthropic publishes a Model 8 risk assessment"].map((title, i) => {
+        const [article] = rankArticles([story(i, start, { title })], config, start);
+        return { ...article, article, status: "pending" };
+    });
+    assert.deepEqual(readyQueue({ entries }, config, start, {}).map(e => e.id).sort(), ["0", "2", "3", "4"]);
+    entries[0].status = "published";
+    assert.deepEqual(readyQueue({ entries }, config, start, {}).map(e => e.id).sort(), ["2", "3", "4"]);
+});
