@@ -49,7 +49,7 @@ export async function buildEdition(edition, state, repository, items, config, no
     if (edition.format === "breaking") return null;
     const previous = (state.editionHistory || []).filter(e => e.format === edition.format).flatMap(e => e.events || []);
     const distinct = new Map();
-    for (const item of [...await repository.archive(now), ...items]) distinct.set(item.canonicalUrl || item.originalUrl, item);
+    for (const item of [...await repository.archive(now).catch(() => []), ...items]) distinct.set(item.canonicalUrl || item.originalUrl, item);
     const { chosen } = selectEdition([...distinct.values()], previous, edition, config);
     const formatted = (edition.format === "weekly" ? formatWeekly : formatDigest)(chosen, edition);
     return formatted && { id: edition.id, message: formatted.message, articles: formatted.articles.map(eventIdentity) };
@@ -95,10 +95,16 @@ export async function replenish({ store, repository, state, collect, config, slo
     let preparedEdition;
     try {
         await repository.saveArchive(items, now(), config, ranked);
-        preparedEdition = await buildEdition(next, state, repository, items, config, now());
+    } catch (error) {
+        report.storageErrors = (report.storageErrors || 0) + 1;
+        log("archive_error", { level: "error", operation: error.operation || "archive_write",
+            httpStatus: error.status, timeout: error.name === "TimeoutError" });
+    }
+    try {
+        preparedEdition = await buildEdition(next, state, repository, [...items, ...queue.map(e => e.article)], config, now());
     } catch {
         report.storageErrors = (report.storageErrors || 0) + 1;
-        log("archive_error", { level: "error" });
+        log("edition_preparation_error", { level: "error" });
     }
     const success = !report.unavailable && (report.workingSources !== 0 || report.emptySources > 0 && !Object.keys(report.failed || {}).length);
     const reason = report.storageErrors ? "storage_error" : report.timedOut ? "collection_timeout" :

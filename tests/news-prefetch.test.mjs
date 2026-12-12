@@ -326,3 +326,14 @@ test("internal model risk coverage is checked against history and the existing r
     entries[0].status = "published";
     assert.deepEqual(readyQueue({ entries }, config, start, {}).map(e => e.id).sort(), ["2", "3", "4"]);
 });
+
+test("an unavailable archive cannot block next edition from current items", async () => {
+    const h = harness(Date.parse("2026-12-12T06:30Z"));
+    const store = { ...h.store, read: async key => {
+        if (key.startsWith("telegram:v2:archive:")) throw Error("unavailable");
+        return h.store.read(key);
+    } };
+    const out = await h.run(stories(10, h.at), { store });
+    assert.equal(out.collectionReason, "storage_error");
+    assert.equal((await h.state()).preparedEdition.id, "2026-12-12:morning");
+});
