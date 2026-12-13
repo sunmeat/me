@@ -17,14 +17,16 @@ export function memoryStore() {
 }
 
 export class FirestoreError extends Error {
-    constructor(operation, status) {
+    constructor(operation, status, reason = "http_error") {
         super(`News cache ${operation} failed`);
         this.operation = operation;
         this.status = status;
+        this.reason = reason;
     }
 }
 
-export function firestoreStore(env = process.env, fetcher = fetch) {
+// Only the background publisher opts into longer network budgets.
+export function firestoreStore(env = process.env, fetcher = fetch, { resilient = false } = {}) {
     if (env.NEWS_FIRESTORE_SPARK !== "true" || !env.NEWS_FIRESTORE_SERVICE_ACCOUNT) return null;
     let identity;
     try {
@@ -36,6 +38,30 @@ export function firestoreStore(env = process.env, fetcher = fetch) {
     const root = `https://firestore.googleapis.com/v1/projects/${identity.project_id}/databases/(default)/documents/newsCacheV2`;
     let token;
     let pending;
+    const transient = new Set([408, 500, 502, 503, 504]);
+    const reasonFor = status => status === 429 ? "quota_or_rate_limit" :
+        status === 401 ? "unauthorized" : status === 403 ? "permission_denied" :
+        transient.has(status) ? "upstream_unavailable" : "http_error";
+    async function request(url, options, operation, timeout, safeToRetry = false) {
+        const attempts = resilient && safeToRetry ? 2 : 1;
+        for (let i = 0; i < attempts; i++) {
+            let response;
+            try {
+                response = await fetcher(url, { ...options, signal: AbortSignal.timeout(timeout) });
+            } catch (error) {
+                const reason = ["TimeoutError", "AbortError"].includes(error?.name) ? "timeout" : "network_error";
+                if (i + 1 === attempts) throw new FirestoreError(operation, undefined, reason);
+            }
+            if (response && (!transient.has(response.status) || i + 1 === attempts)) return response;
+            // Never retry quota/permission errors or a write with an unknown outcome.
+            if (response?.body) await response.body.cancel().catch(() => {});
+            await new Promise(resolve => setTimeout(resolve, 200));
+        }
+    }
+    async function parse(response, operation) {
+        try { return await response.json(); }
+        catch { throw new FirestoreError(operation, response.status, "invalid_response"); }
+    }
     const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
     async function accessToken() {
         if (token?.expires > Date.now()) return token.value;
@@ -47,16 +73,18 @@ export function firestoreStore(env = process.env, fetcher = fetch) {
                 iss: identity.client_email, aud: endpoint, iat: now, exp: now + 3600,
                 scope: "https://www.googleapis.com/auth/datastore",
             })}`;
-            const signature = createSign("RSA-SHA256").update(message).sign(identity.private_key, "base64url");
-            const response = await fetcher(endpoint, {
-                method: "POST", signal: AbortSignal.timeout(900), redirect: "error",
+            let signature;
+            try { signature = createSign("RSA-SHA256").update(message).sign(identity.private_key, "base64url"); }
+            catch { throw new FirestoreError("authentication", undefined, "invalid_service_account_key"); }
+            const response = await request(endpoint, {
+                method: "POST", redirect: "error",
                 body: new URLSearchParams({
                     grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${message}.${signature}`,
                 }),
-            });
-            if (!response.ok) throw new FirestoreError("authentication", response.status);
-            const data = await response.json();
-            if (!data.access_token || !data.expires_in) throw new Error("Invalid news cache token");
+            }, "authentication", resilient ? 5000 : 900, true);
+            if (!response.ok) throw new FirestoreError("authentication", response.status, reasonFor(response.status));
+            const data = await parse(response, "authentication");
+            if (!data.access_token || !data.expires_in) throw new FirestoreError("authentication", response.status, "invalid_response");
             token = { value: data.access_token, expires: Date.now() + (data.expires_in - 120) * 1000 };
             return token.value;
         })().finally(() => { pending = null; });
@@ -64,12 +92,22 @@ export function firestoreStore(env = process.env, fetcher = fetch) {
     }
 
     async function call(key, options = {}, query = "") {
-        const authorization = `Bearer ${await accessToken()}`;
-        const result = await fetcher(`${root}/${hash(key)}${query}`, {
-            ...options, redirect: "error", signal: AbortSignal.timeout(key.startsWith("telegram:v2:archive:") ? 3000 : 900),
-            headers: { Authorization: authorization, "Content-Type": "application/json" },
-        });
-        if (result.status === 401) token = null;
+        const read = options.method !== "PATCH";
+        const timeout = resilient ? 5000 : key.startsWith("telegram:v2:archive:") ? 3000 : 900;
+        const send = async () => request(`${root}/${hash(key)}${query}`, {
+            ...options, redirect: "error",
+            headers: { Authorization: `Bearer ${await accessToken()}`, "Content-Type": "application/json" },
+        }, read ? "read" : "write", timeout, read);
+        let result = await send();
+        if (result.status === 401) {
+            token = null;
+            // A rejected read is safe to replay after renewing credentials.
+            if (resilient && read) {
+                if (result.body) await result.body.cancel().catch(() => {});
+                result = await send();
+                if (result.status === 401) token = null;
+            }
+        }
         return result;
     }
     return {
@@ -77,9 +115,12 @@ export function firestoreStore(env = process.env, fetcher = fetch) {
         async read(key) {
             const response = await call(key);
             if (response.status === 404) return { value: null, version: null };
-            if (!response.ok) throw new FirestoreError("read", response.status);
-            const document = await response.json();
-            return { value: JSON.parse(document.fields.payload.stringValue), version: document.updateTime };
+            if (!response.ok) throw new FirestoreError("read", response.status, reasonFor(response.status));
+            const document = await parse(response, "read");
+            try {
+                if (!document.updateTime) throw Error();
+                return { value: JSON.parse(document.fields.payload.stringValue), version: document.updateTime };
+            } catch { throw new FirestoreError("read", response.status, "invalid_document"); }
         },
         async write(key, value, version) {
             const query = version
@@ -88,7 +129,7 @@ export function firestoreStore(env = process.env, fetcher = fetch) {
                 method: "PATCH", body: JSON.stringify({ fields: { payload: { stringValue: JSON.stringify(value) } } }),
             }, query);
             if ([404, 409, 412].includes(response.status)) return false;
-            if (!response.ok) throw new FirestoreError("write", response.status);
+            if (!response.ok) throw new FirestoreError("write", response.status, reasonFor(response.status));
             return true;
         },
     };

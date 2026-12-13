@@ -104,8 +104,9 @@ export function createPublisher({
                 result = await publishStage();
             } catch (error) {
                 if (!live) throw error;
-                log("stage_error", { failedStage: stage, level: "error" });
-                result = resultOf(attempted ? "uncertain" : "storage_unavailable", { stage });
+                const details = error instanceof FirestoreError ? { operation: error.operation, upstreamStatus: error.status, storageReason: error.reason } : {};
+                log("stage_error", { failedStage: stage, level: "error", ...details });
+                result = resultOf(attempted ? "uncertain" : "storage_unavailable", { stage, ...details });
             }
             if (!live) {
                 log("complete", { status: result.status, posts: publishedIds.length });
@@ -496,9 +497,9 @@ export function createPublisher({
                 });
             }
         } catch (error) {
-            const details = error instanceof FirestoreError ? { operation: error.operation, upstreamStatus: error.status } : {};
+            const details = error instanceof FirestoreError ? { operation: error.operation, upstreamStatus: error.status, storageReason: error.reason } : { storageReason: "unexpected_error" };
             log("stage_error", { failedStage: stage, level: "error", ...details });
-            return finish(attempted ? "uncertain" : "storage_unavailable", { stage, message_id: messageId });
+            return finish(attempted ? "uncertain" : "storage_unavailable", { stage, message_id: messageId, ...details });
         } finally {
             if (owner) {
                 try {

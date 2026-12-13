@@ -6,7 +6,7 @@ import { createPublisher } from "../../server/telegram/publisher.js";
 
 const digest = value => createHash("sha256").update(value).digest();
 const config = telegramConfig();
-const publish = createPublisher({ config, store: firestoreStore(), collect: collectNews });
+const publish = createPublisher({ config, store: firestoreStore(process.env, fetch, { resilient: true }), collect: collectNews });
 
 const errors = {
     unconfigured: 503, storage_unavailable: 503, news_unavailable: 502,
