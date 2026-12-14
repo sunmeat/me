@@ -1,5 +1,12 @@
 {
-  "functions": { "api/telegram/publish.js": { "maxDuration": 60 } },
+  "functions": {
+    "api/telegram/publish.js": {
+      "maxDuration": 60
+    },
+    "api/project-advisor.js": {
+      "maxDuration": 60
+    }
+  },
   "trailingSlash": false,
   "redirects": [
     {
