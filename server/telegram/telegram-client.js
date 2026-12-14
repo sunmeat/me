@@ -1,7 +1,6 @@
 import { channelUsername } from "./config.js";
 import { resolveNewsImages } from "../../src/shared/news-images.js";
 import { downloadApprovedImage } from "../news/images/image-validator.js";
-import { publicUrl } from "../news/articles.js";
 import { enrich, mayEnrich } from "../news/metadata.js";
 
 const photoError = /(?:photo|image|webpage|wrong type of the web page content|wrong file identifier|failed to get http url content|file is too big|file size|dimensions|\bmedia\b)/i;
@@ -39,9 +38,6 @@ async function request(config, fetcher, method, payload, photo, log) {
         if (code === 400) {
             if (method === "sendPhoto" && photoError.test(data?.description || "")) {
                 return { status: "bad-photo" };
-            }
-            if (method === "sendMessage" && payload.link_preview_options?.url && /(?:webpage|web page|link preview)/i.test(data?.description || "")) {
-                return { status: "bad-preview" };
             }
             return { status: "failed", error: "telegram_bad_request" };
         }
@@ -127,23 +123,9 @@ export async function sendPublication(article, message, config, {
             log("photo_fallback", { reason: "telegram_bad_photo_url", host });
         }
     } else log("image_skipped", { reason: original ? "deadline" : "missing_original" });
-    // Telegram's own link preview can display the publisher's cover without reuploading it.
-    // A successful or ambiguous send is never retried: only a confirmed preview rejection permits fallback.
-    const url = publicUrl(article.originalUrl);
-    if (url) {
-        log("image_fallback", { reason: "publisher_link_preview", host: new URL(url).hostname });
-        const result = await send("sendMessage", { ...base, text, link_preview_options: {
-            url, prefer_large_media: true, show_above_text: true,
-        } });
-        if (result.status !== "bad-preview") return result;
-        log("image_fallback", { reason: "telegram_bad_preview" });
-    }
-    const illustration = options.find(option => !option.original);
-    if (illustration && remaining() > 5000) {
-        const photo = new URL(illustration.src, "https://sunmeat.dev/").href;
-        const result = await send("sendPhoto", { ...base, caption: text }, photo);
-        if (result.status !== "bad-photo") return result;
-    }
+    // Never attach a webpage preview: it repeats the headline and excerpt.
+    // If no genuine photo can be sent, publish only the caption instead of artwork.
+    log("image_fallback", { reason: "text_only_no_original" });
     return send("sendMessage", { ...base, text, link_preview_options: { is_disabled: true } });
 }
 

@@ -88,7 +88,7 @@ test("dry run previews cached English news without writes, provider fetch, bot c
     });
     const out = await publisher();
     assert.equal(out.status, "dry_run");
-    assert.equal(out.candidates[0].image, "publisher_link_preview");
+    assert.equal(out.candidates[0].image, "text_only");
     assert.equal(out.candidates[0].buttons.length, 2);
     assert.doesNotMatch(JSON.stringify(out), /fake-token|local-test-secret/);
     assert.equal((await publicationRepository(store).state()).entries.length, 0);
@@ -170,7 +170,8 @@ test("confirmed photo errors fall back to text, while ambiguous timeouts stop", 
         paths.push([url.split("/").at(-1), typeof body === "string" ? JSON.parse(body).photo : body.get("photo").name]);
         if (paths.length === 1) return failedPhoto();
         assert.equal(JSON.parse(body).allow_paid_broadcast, false);
-        assert.deepEqual(JSON.parse(body).link_preview_options, { url: article.originalUrl, prefer_large_media: true, show_above_text: true });
+        assert.deepEqual(JSON.parse(body).link_preview_options, { is_disabled: true });
+        assert.equal(JSON.parse(body).text, message.text);
         return ok();
     };
     assert.deepEqual(await sendPublication(article, message, config({ imageHosts: new Set(["cdn.example.org"]) }), {
@@ -406,7 +407,7 @@ test("live publisher uses resolved channel username in captions", async () => {
 });
 
 
-test("unapproved or missing original uses the publisher preview without downloading or sending a placeholder", async () => {
+test("unapproved or missing original sends text once with no preview or placeholder", async () => {
     for (const imageUrl of ["https://cdn.example.org/hero.webp", ""]) {
         const article = item(1, { imageUrl });
         const message = formatPublication(article, start);
@@ -417,9 +418,8 @@ test("unapproved or missing original uses the publisher preview without download
                 calls++;
                 assert.ok(url.endsWith("/sendMessage"));
                 const payload = JSON.parse(body);
-                assert.deepEqual(payload.link_preview_options, {
-                    url: article.originalUrl, prefer_large_media: true, show_above_text: true,
-                });
+                assert.deepEqual(payload.link_preview_options, { is_disabled: true });
+                assert.equal(payload.text, message.text);
                 assert.deepEqual(payload.reply_markup, message.reply_markup);
                 return ok();
             },
@@ -437,7 +437,11 @@ test("publisher RSS image goes to Telegram sendPhoto directly without a server d
     const result = await sendPublication(article, message, config(), {
         download: async () => assert.fail("No unapproved server download"),
         fetcher: async (url, { body }) => {
-            calls.push([url.split("/").at(-1), JSON.parse(body).photo]);
+            const payload = JSON.parse(body);
+            calls.push([url.split("/").at(-1), payload.photo]);
+            assert.equal(payload.caption, message.text);
+            assert.equal(payload.text, undefined);
+            assert.equal(payload.link_preview_options, undefined);
             return ok();
         },
     });

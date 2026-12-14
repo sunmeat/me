@@ -369,7 +369,9 @@ export function createPublisher({
                                 title: item.title, source: item.article.source, caption: message.text,
                                 length: message.text.length, buttons: message.reply_markup.inline_keyboard.map(([button]) => button.text),
                                 image: options.some(option => option.original && config.imageHosts.has(new URL(option.src).hostname))
-                                    ? "approved_original" : "publisher_link_preview",
+                                    ? "approved_original" : options.some(option => option.original) &&
+                                        item.article.imageKind === "rss" && ["official-rss", "editorial-rss"].includes(item.article.providerId)
+                                        ? "publisher_rss_original" : "text_only",
                             }];
                         });
 
