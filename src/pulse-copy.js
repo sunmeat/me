@@ -1,6 +1,7 @@
 // Explicit localized Pulse descriptions shared by portfolio and support.
 export const PULSE_URL = "https://www.nuget.org/packages/Sunmeat.Pulse/";
 export const PULSE_COPY = {
+  "it": "Ascolta il battito della tua applicazione. Libreria di logging open source per .NET 8, 9, 10 e 11 con log strutturati, temi del terminale, esportazione e destinazioni SQLite e HTTP.",
   "en": "Feel the heartbeat of your application. An extensible open-source logging library for .NET 8, 9, 10 and 11, with structured logs, terminal themes, file exports, and optional SQLite and HTTP destinations.",
   "uk": "Відчуйте серцебиття свого застосунку. Розширювана бібліотека логування з відкритим кодом для .NET 8, 9, 10 та 11: структуровані журнали, теми термінала, експорт у файли та додаткові модулі SQLite і HTTP.",
   "fr": "Ressentez le pouls de votre application. Bibliothèque de journalisation extensible et open source pour .NET 8, 9, 10 et 11 : journaux structurés, thèmes de terminal, export de fichiers et modules SQLite et HTTP facultatifs.",
