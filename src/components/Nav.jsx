@@ -1,3 +1,4 @@
+import WinterGarland from "./WinterGarland.jsx";
 import {getSupportPath,getLanguagePath,isDotnetPath} from "../language-routing.js";
 import {useEffect, useRef, useState} from "react";
 import Icon from "./Icon.jsx";
@@ -78,6 +79,7 @@ function Nav() {
 
     return (
         <header className={`nav ${scrolled ? "nav--scrolled" : ""}`}>
+            <WinterGarland/>
             <div className="nav__inner">
                 <div className="nav__brand-group">
                     <div className="language-switcher language-switcher--brand" ref={languageSwitcherRef}>
