@@ -24,6 +24,7 @@ import DotnetShowcase from "./components/DotnetShowcase.jsx";
 import {isSupportPath,isDotnetPath} from "./language-routing.js";
 import KoreanMarch from "./components/KoreanMarch.jsx";
 import QuenyaMusic from "./components/QuenyaMusic.jsx";
+import WinterVillage from "./components/WinterVillage.jsx";
 
 export default function App() {
     if (isSupportPath(window.location.pathname)) return <Support/>;
@@ -36,6 +37,7 @@ export default function App() {
             <Nav/>
             {isDotnetPath(window.location.pathname) ? <DotnetShowcase/> : <main>
                 <Hero/>
+                <WinterVillage/>
                 <PromoCarousel/>
                 <About/>
                 <AadsBanner/>
@@ -49,6 +51,7 @@ export default function App() {
                 <Estimator/>
                 <NewsFeed/>
             </main>}
+            {isDotnetPath(window.location.pathname) && <WinterVillage/>}
             <Footer/>
         </div>
         </LanguageProvider>
