@@ -25,7 +25,7 @@ export default function ProjectAdvisor(){
  const [messages,setMessages]=useState([]),[draft,setDraft]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(false),[estimate,setEstimate]=useState(null);
  const lock=useRef(false),log=useRef(null),controller=useRef(null);
  const [copyStatus,setCopyStatus]=useState("");const [retryAt,setRetryAt]=useState(0); const [clock,setClock]=useState(Date.now());
- useEffect(()=>{if(!retryAt)return;const timer=setInterval(()=>setClock(Date.now()),1000);return()=>clearInterval(timer);},[retryAt]);
+ useEffect(()=>{if(!retryAt)return;const timer=setInterval(()=>{const now=Date.now();setClock(now);if(now>=retryAt)clearInterval(timer);},1000);return()=>clearInterval(timer);},[retryAt]);
  const remaining=Math.max(0,Math.ceil((retryAt-clock)/1000));
  const exhausted=messages.length>=28||messages.reduce((n,m)=>n+m.content.length,0)>=22000;
  useEffect(()=>()=>controller.current?.abort(),[]);
@@ -51,7 +51,8 @@ export default function ProjectAdvisor(){
   // Telegram opens with a prefilled draft; the visitor still confirms sending.
   const text=brief();
   if(!text)return;
-  window.open("https://t.me/sunmeat?text="+encodeURIComponent(text.slice(0,3500)),"_blank","noopener,noreferrer");
+  if(text.length<=3500){window.open("https://t.me/sunmeat?text="+encodeURIComponent(text),"_blank","noopener,noreferrer");}
+  else{void copyBrief().then(ok=>{if(ok)setCopyStatus("telegram");});window.open("https://t.me/sunmeat","_blank","noopener,noreferrer");}
  }
 
  return (
@@ -72,9 +73,9 @@ export default function ProjectAdvisor(){
       {error&&<div className="advisor-error" role="alert">{error==="HOURLY_LIMIT"?a[3]:(ERRORS[language]||ERRORS.en)[error]||x[8]} {remaining>0&&<span>{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,"0")}</span>} {error==="CONVERSATION_LIMIT"?<button type="button" className="btn btn--ghost" onClick={reset}>{t[5]}</button>:<button type="button" className="btn btn--ghost" disabled={remaining>0} onClick={()=>request(messages)}>{t[14]}</button>}</div>}
       {exhausted&&!error&&!busy&&<p className="advisor-note">{x[7]}</p>}
      </div>
-     {!messages.length&&<div className="advisor-starters"><small>{x[2]}</small><div className="advisor-chips">{t.slice(18,21).map((label,i)=><button type="button" key={label} onClick={()=>send(label)}><span aria-hidden="true">{["▯","⌘","✦"][i]}</span>{label}<span aria-hidden="true">↗</span></button>)}</div></div>}
+     {!messages.length&&<div className="advisor-starters"><small>{x[2]}</small><div className="advisor-chips">{t.slice(18,21).map((label,i)=><button type="button" key={label} disabled={remaining>0||busy} onClick={()=>send(label)}><span aria-hidden="true">{["▯","⌘","✦"][i]}</span>{label}<span aria-hidden="true">↗</span></button>)}</div></div>}
      <form className="advisor-form" onSubmit={e=>{e.preventDefault();send(draft);}}><textarea aria-label={t[3]} placeholder={t[3]} value={draft} maxLength={2000} rows={2} disabled={busy||error||exhausted||remaining>0} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(draft);}}}/><button className="btn btn--primary" type="submit" disabled={busy||error||!draft.trim()||exhausted||remaining>0}>{t[4]} <span aria-hidden="true">↑</span></button></form>
-     <small className="advisor-note">{a[2]} {t[13]}</small>
+     <small className="advisor-note">{a[2]} {remaining>0&&!error&&<span>{a[3]} {Math.floor(remaining/60)}:{String(remaining%60).padStart(2,"0")} </span>}{t[13]}</small>
     </div>
     <aside className="advisor-panel advisor-result" aria-label={x[3]}>
      <div className="advisor-result-header"><span className="advisor-result-icon" aria-hidden="true">{"{ }"}</span><span className="advisor-mono">project.brief</span></div>
@@ -84,7 +85,7 @@ export default function ProjectAdvisor(){
       <h4>{x[6]}</h4><ul className="advisor-tasks">{estimate.tasks.map((task,i)=><li key={i}><span>{task.name}</span><strong>{task.hours} h</strong></li>)}</ul>
       <h4>{t[10]}</h4><div className="advisor-chips">{estimate.stack.map((tech,i)=><span className="tag tag--soft" key={i}>{tech}</span>)}</div>
       {estimate.assumptions.length>0&&<><h4>{t[17]}</h4><ul className="advisor-assumptions">{estimate.assumptions.map((a,i)=><li key={i}>{a}</li>)}</ul></>}
-      <div className="advisor-actions"><button className="btn btn--primary" type="button" onClick={sendBrief}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 4 3 11.5l6.5 2.2L21 4ZM21 4l-5.3 16-6.2-6.3"/></svg>{t[12]}</button><button className="btn btn--ghost" type="button" onClick={copyBrief}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>{copyStatus==="copied"?a[0]:t[11]}</button>{copyStatus==="failed"&&<><small role="alert">{a[1]}</small><textarea readOnly value={brief()} rows={6} aria-label={t[11]} onFocus={e=>e.currentTarget.select()}/></>}</div>
+      <div className="advisor-actions"><button className="btn btn--primary" type="button" onClick={sendBrief}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 4 3 11.5l6.5 2.2L21 4ZM21 4l-5.3 16-6.2-6.3"/></svg>{t[12]}</button><button className="btn btn--ghost" type="button" onClick={copyBrief}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>{copyStatus==="copied"?a[0]:t[11]}</button>{copyStatus==="telegram"&&<small role="status">{a[4]}</small>}{copyStatus==="failed"&&<><small role="alert">{a[1]}</small><textarea readOnly value={brief()} rows={6} aria-label={t[11]} onFocus={e=>e.currentTarget.select()}/></>}</div>
      </> : <div className="advisor-empty"><h3>{x[3]}</h3><p>{x[4]}</p><div className="advisor-empty-rows">{[t[7],t[8],t[15],t[10]].map(label=><div key={label}><span>{label}</span><span aria-hidden="true">—</span></div>)}</div><span className="advisor-mono">{x[0]}</span></div>}
      <small className="advisor-note">{t[13]}</small>
     </aside>
