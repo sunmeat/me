@@ -42,7 +42,7 @@
       "destination": "/__pages/dotnet.html"
     },
     {
-      "source": "/dotnet/:language(en|fr|pt-BR|es|zh|ko-KP|ar|sa|de|ja|hv|qya)",
+      "source": "/dotnet/:language(en|fr|it|pt-BR|es|zh|ko-KP|ar|sa|de|ja|hv|qya)",
       "destination": "/__pages/dotnet/:language.html"
     },
     {
@@ -50,7 +50,7 @@
       "destination": "/__pages/support.html"
     },
     {
-      "source": "/support/:language(uk|fr|pt-BR|es|zh|ko-KP|ar|sa|de|ja|hv|qya)",
+      "source": "/support/:language(uk|fr|it|pt-BR|es|zh|ko-KP|ar|sa|de|ja|hv|qya)",
       "destination": "/__pages/support/:language.html"
     },
     {
@@ -64,6 +64,10 @@
     {
       "source": "/uk",
       "destination": "/__pages/uk.html"
+    },
+    {
+      "source": "/it",
+      "destination": "/__pages/it.html"
     },
     {
       "source": "/fr",
