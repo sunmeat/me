@@ -1,4 +1,5 @@
 export const DOWNLOAD_LABELS = {
+  "it": "download",
   "en": "downloads",
   "uk": "завантажень",
   "fr": "téléchargements",
