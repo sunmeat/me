@@ -74,6 +74,12 @@ export async function replenish({ store, repository, state, collect, config, slo
     const rejected = {};
     const previous = history(state);
     const ranked = rankArticles(items, { ...config, allowCredits: true }, now(), rejected);
+    // Refresh pending entries from the exact same article, never a similar story.
+    const byUrl = new Map(ranked.filter(a => a.canonicalUrl && a.imageUrl).map(a => [a.canonicalUrl, a]));
+    for (const item of queue) {
+        const newer = byUrl.get(item.article.canonicalUrl);
+        if (newer && !item.article.imageUrl) item.article = { ...item.article, imageUrl: newer.imageUrl, imageKind: newer.imageKind };
+    }
     const additions = [];
     let duplicates = 0;
     for (const article of ranked) {
