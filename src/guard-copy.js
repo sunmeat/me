@@ -1,6 +1,7 @@
 // Explicit localized Guard descriptions shared by portfolio and support.
 export const GUARD_URL = "https://www.nuget.org/packages/Sunmeat.Guard/1.0.0";
 export const GUARD_COPY = {
+  "it": "Convalida tutto senza complicazioni. Libreria open source per .NET 8, 9, 10 e 11 con clausole di guardia e API fluida per convalidare argomenti, oggetti, collezioni, testi, numeri, file e documenti.",
   "en": "Validate everything. Complicate nothing. An open-source .NET 8, 9, 10 and 11 library for guard clauses and fluent validation of arguments, objects, collections, text, numbers, files and documents through one API.",
   "uk": "Перевіряйте все. Не ускладнюйте нічого. Бібліотека з відкритим кодом для .NET 8, 9, 10 та 11: захисні перевірки й декларативна валідація аргументів, об’єктів, колекцій, тексту, чисел, файлів і документів через єдиний API.",
   "fr": "Validez tout. Ne compliquez rien. Bibliothèque open source pour .NET 8, 9, 10 et 11, avec des clauses de garde et une API fluide unique pour valider arguments, objets, collections, textes, nombres, fichiers et documents.",
