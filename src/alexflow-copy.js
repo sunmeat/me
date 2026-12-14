@@ -1,5 +1,6 @@
 // Explicit translations preserve the project name and avoid automatic transliteration.
 export const ALEXFLOW_COPY = {
+  "it": ["Lettore musicale","Scopri musica da più cataloghi, ascolta i brani completi disponibili e crea playlist personali.","Online","Visita"],
     "en": [
         "Music Player",
         "Discover music across multiple catalogs, play available full tracks, and create your own playlists.",
