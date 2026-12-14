@@ -41,6 +41,12 @@ const PHOTO_EDITION = {
         flag: "fr",
         country: "France",
     },
+    it: {
+        location: "Pisa, Italia",
+        caption: "Mamma mia! Tra la Torre di Pisa, una pizza margherita e qualche riga di codice, anche Super Mario si prende una pausa. La torre pende, ma il codice resta solido! 🍕🇮🇹",
+        flag: "it",
+        country: "Italia",
+    },
     es: {
         location: "España",
         caption: "Entre acordes y arena, un matador cambia la espada por una guitarra. Algunas historias se cuentan mejor con música. 🎸✨",
@@ -119,7 +125,7 @@ const COMMENTS_COLLECTION = "about_comments";
 const GUEST_NAME_STORAGE_KEY = "about-card-guest-name";
 
 function dateLocale(language) {
-    return language === "fr" ? "fr-FR" : language === "av" ? "ru-RU" : language === "ja" ? "ja-JP" : "en-US";
+    return language === "it" ? "it-IT" : language === "fr" ? "fr-FR" : language === "av" ? "ru-RU" : language === "ja" ? "ja-JP" : "en-US";
 }
 
 const QUENYA_MONTHS = ["Narvinyë", "Nénimë", "Súlimë", "Víressë", "Lótessë", "Nárië", "Cermië", "Urimë", "Yavannië", "Narquelië", "Hísimë", "Ringarë"];
