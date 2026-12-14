@@ -1,6 +1,7 @@
 // Explicit localized descriptions for the Morph portfolio card.
 export const MORPH_URL = "https://www.nuget.org/packages/Sunmeat.Morph/1.0.0";
 export const MORPH_COPY = {
+  "it": "Cambia la forma, conserva l’essenza. Libreria open source per .NET 8, 9, 10 e 11 per mappatura di oggetti, conversione dei tipi, clonazione, fusione e aggiornamenti parziali protetti.",
   "en": "Change the shape. Keep the essence. An open-source library for .NET 8, 9, 10 and 11 for object mapping, type conversion, deep and shallow cloning, merging and protected partial updates.",
   "uk": "Змінюйте форму. Зберігайте сутність. Бібліотека з відкритим кодом для .NET 8, 9, 10 та 11 для зіставлення об’єктів, перетворення типів, глибокого й поверхневого клонування, злиття та захищених часткових оновлень.",
   "fr": "Changez la forme. Gardez l’essence. Bibliothèque open source pour .NET 8, 9, 10 et 11 pour le mappage d’objets, la conversion de types, le clonage profond et superficiel, la fusion et les mises à jour partielles protégées.",
