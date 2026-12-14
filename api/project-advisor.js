@@ -1,4 +1,7 @@
 import { calculateEstimate, validateMessages, parseAdvisorReply } from "../src/advisor/pricing.js";
+import { firestoreStore } from "../server/news/store.js";
+import { reserveAdvisorMessage } from "../server/advisor/rate-limit.js";
+const quotaStore = firestoreStore(process.env, fetch, { resilient: true });
 const MODEL = "deepseek-ai/deepseek-v4.1-flash-1017";
 const windows = new Map();
 let daily = { day: "", calls: 0 };
@@ -20,8 +23,16 @@ export default async function handler(req,res) {
   const ip=String(req.headers["x-vercel-forwarded-for"]||req.socket?.remoteAddress||"unknown").split(",")[0].trim();
   const window=windows.get(ip)||{count:0,until:now+60000};
   if(window.count>=6||daily.calls>=200||windows.size>=5000){res.setHeader("Retry-After","60");return res.status(429).json({error:"Please try again later",code:"RATE_LIMIT"});}
-  window.count++;windows.set(ip,window);daily.calls++;
   const deadline=Date.now()+52000;
+  try {
+    const quota=await reserveAdvisorMessage(quotaStore,ip,now);
+    if(!quota.allowed){res.setHeader("Retry-After",String(quota.retryAfter));return res.status(429).json({error:"Hourly message limit reached",code:"HOURLY_LIMIT"});}
+    res.setHeader("X-Advisor-Remaining",String(quota.remaining));
+  } catch(e) {
+    console.warn("Advisor quota unavailable",e?.reason||e?.name);
+    return res.status(503).json({error:"Advisor temporarily unavailable",code:"PROVIDER_UNAVAILABLE"});
+  }
+  window.count++;windows.set(ip,window);daily.calls++;
   const language=String(body.language||"en").replace(/[^a-zA-Z-]/g,"").slice(0,12);
   const system=PROMPT+" Site language: "+language;
   let failure="PROVIDER_UNAVAILABLE";
