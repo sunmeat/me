@@ -9,14 +9,14 @@ test("root is English", () => {
   assert.equal(getLanguagePath("uk"), "/uk");
 });
 test("all selectable languages have stable, shareable URLs", () => {
-  assert.equal(SUPPORTED_LANGUAGES.length, 13);
+  assert.equal(SUPPORTED_LANGUAGES.length, 14);
   for (const language of SUPPORTED_LANGUAGES) {
     assert.equal(getLanguageFromPath(getLanguagePath(language)), language);
     assert.equal(getLanguageFromPath(getLanguagePath(language) + "/"), language);
   }
 });
 test("example and themed routes resolve correctly", () => {
-  for (const code of ["en", "es", "qya", "ko-KP", "pt-BR"]) {
+  for (const code of ["en", "es", "it", "ar", "hv", "qya", "ko-KP", "pt-BR"]) {
     assert.equal(getLanguageFromPath("/" + code), code);
   }
 });
