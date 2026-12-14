@@ -1,5 +1,6 @@
 // Explicit card translations; High Valyrian and Quenya are experimental adaptations.
 export const SANYA_GPT_COPY = {
+  "it": ["Canale di notizie sull’IA","Segui su Telegram le notizie sull’IA in inglese: modelli, ricerca, strumenti di sviluppo e aggiornamenti del settore. Il sistema seleziona le notizie, elimina i duplicati e collega le fonti originali.","Online","Apri il canale"],
     "en": [
         "AI News Channel",
         "Follow AI news in English on Telegram: model releases, research, coding tools and industry updates. An automated pipeline selects relevant stories, filters duplicates and links to original sources.",
