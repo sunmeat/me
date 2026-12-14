@@ -1,6 +1,7 @@
 // Localized publisher-banner and optional support reminder text.
 // Keep an explicit entry for every language exposed by language-routing.js.
 export const AD_SUPPORT_COPY = {
+  "it": {"ad":"Pubblicità","advertise":"Pubblicizza qui","title":"Sembra che tu stia usando un blocco pubblicità","body":"La pubblicità sostiene questo portfolio e i suoi progetti. Se puoi, consenti gli annunci su sunmeat.dev. Puoi comunque continuare a navigare.","dismiss":"Continua a navigare","close":"Chiudi questo avviso"},
   "en": {
     "ad": "Advertisement",
     "advertise": "Advertise here",
