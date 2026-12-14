@@ -1,3 +1,4 @@
+import WinterGarland from "./WinterGarland.jsx";
 import {getSupportPath} from "../language-routing.js";
 import {useLanguage, withTranslation} from "../i18n.jsx";
 import React from "react";
@@ -10,6 +11,7 @@ function Footer() {
     const t = showcaseCopy(language);
     return (
         <footer className="footer">
+            <WinterGarland bottom/>
             <div className="footer__inner">
                 <span translate="no">© 2019–{new Date().getFullYear()} • Oleksandr Zahoruiko • {t.built} <span style={{color:"#b68aff"}}>💜</span></span>
                 <a className="coffee-btn" href={getSupportPath(language)}>
