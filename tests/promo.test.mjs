@@ -5,7 +5,7 @@ import {APPS,STATS} from "../src/data.js";
 import {SUPPORTED_LANGUAGES} from "../src/language-routing.js";
 import {promoCopy,copyFor,COVER,ART,PLAY_URL,MICROSOFT_URL,PLAYGAMA_URL,WEB_URL,ITCH_URL,MUSIC_URL,gamePath} from "../src/promo-copy.js";
 
-test("all 13 editions contain the complete carousel, game and app copy",()=>{
+test("all 14 editions contain the complete carousel, game and app copy",()=>{
     assert.deepEqual(Object.keys(promoCopy).sort(),[...SUPPORTED_LANGUAGES].sort());
     const keys=Object.keys(promoCopy.en).sort();
     for(const language of SUPPORTED_LANGUAGES){
