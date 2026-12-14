@@ -23,7 +23,7 @@ export default function WinterSnowCanvas(){
         if(!ctx)return;
         const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
         const mobile=window.matchMedia("(max-width: 760px)");
-        let width=1,height=1,particles=[],sprites=[],frame=0,last=0,elapsed=0,painted=0,light=false;
+        let width=1,height=1,particles=[],sprites=[],frame=0,last=0,elapsed=0,painted=0,light=false,scrollUntil=0;
         const make=(i,initial)=>{
             const depth=i%7===0?2:i%3===0?1:0;
             const edge=Math.random()<.72;
@@ -60,7 +60,8 @@ export default function WinterSnowCanvas(){
             if(document.hidden||reduced.matches)return;
             frame=requestAnimationFrame(draw);
             if(!last){last=now;painted=now;return;}
-            if(now-painted<48)return; // at most about 30 painted frames per second
+            if(now<scrollUntil){last=now;return;}
+            if(now-painted<50)return; // at most 20 painted frames per second
             const dt=Math.min(.12,(now-last)/1000);
             last=now;painted=now;elapsed+=dt;
             const weather=winterWeatherAt(elapsed);
@@ -86,15 +87,18 @@ export default function WinterSnowCanvas(){
             if(reduced.matches||document.hidden){ctx.clearRect(0,0,width,height);return;}
             frame=requestAnimationFrame(draw);
         }
+        const onScroll=()=>{scrollUntil=performance.now()+140;};
         resize();sync();
         const observer=new MutationObserver(palette);
         observer.observe(document.documentElement,{attributes:true,attributeFilter:["lang","class","data-theme"]});
         observer.observe(document.body,{attributes:true,attributeFilter:["class","data-theme"]});
         window.addEventListener("resize",resize,{passive:true});
+        window.addEventListener("scroll",onScroll,{passive:true});
         document.addEventListener("visibilitychange",sync);
         reduced.addEventListener("change",sync);mobile.addEventListener("change",resize);
         return ()=>{
             if(frame)cancelAnimationFrame(frame);observer.disconnect();
+            window.removeEventListener("scroll",onScroll);
             window.removeEventListener("resize",resize);document.removeEventListener("visibilitychange",sync);
             reduced.removeEventListener("change",sync);mobile.removeEventListener("change",resize);
         };
