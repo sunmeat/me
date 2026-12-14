@@ -30,6 +30,7 @@ export const roadmapPackages=[
 export const ecosystemPackages=[...featuredPackages,...roadmapPackages];
 // UI strings, including donation and footer, for every selectable language.
 const ui={
+ it:["Realizzato con","Sostieni economicamente","Software indipendente, per tutti.","Se questi strumenti ti aiutano, il tuo contributo sostiene il loro sviluppo.","Copia comando","Copiato","Estensioni","Inizia a sviluppare","Open source"],
  en:["Built with","Support financially","Independent software. Shared with everyone.","If these tools help you build, a contribution helps keep them growing and available to everyone.","Copy install command","Copied","Extensions","Start building","Open source"],
  uk:["Зроблено з","Підтримати матеріально","Незалежна розробка. Відкрита для всіх.","Якщо ці інструменти допомагають вам створювати, ваш внесок допоможе розвивати їх і зберігати доступними для всіх.","Копіювати команду встановлення","Скопійовано","Розширення","Почніть створювати","Відкритий код"],
  fr:["Créé avec","Soutenir financièrement","Logiciels indépendants. Accessibles à tous.","Si ces outils vous aident à créer, votre contribution favorise leur développement et leur accessibilité.","Copier la commande","Copié","Extensions","Commencez à créer","Open source"],
@@ -44,10 +45,11 @@ const ui={
  hv:["Dārys lēda","Sunmeat dohaeragon","Sȳz dārys, tolvio.","Sȳz dārys se dohaeragon. Support helps keep the libraries open to everyone.","Copy","Copied","Extensions","Dārys","Open source"],
  qya:["Carna as","Á anta Sunmeat","Carmar latya ilquenna.","Á resta i carmar. Support helps keep the libraries open to everyone.","Copy","Copied","Extensions","Á carë","Open source"]
 };
-const libraryLabels={en:"Libraries",uk:"Бібліотеки",fr:"Bibliothèques",de:"Bibliotheken",es:"Bibliotecas","pt-BR":"Bibliotecas",zh:"类库",ja:"ライブラリ","ko-KP":"라이브러리",ar:"مكتبات",sa:"ग्रन्थालयाः",hv:"Dārys",qya:"Carmar"};
-const ecosystemTitles={"en":"The Sunmeat ecosystem for .NET","uk":"Екосистема Sunmeat для .NET","fr":"L’écosystème Sunmeat pour .NET","de":"Das Sunmeat-Ökosystem für .NET","es":"El ecosistema Sunmeat para .NET","pt-BR":"O ecossistema Sunmeat para .NET","zh":"面向 .NET 的 Sunmeat 生态系统","ja":".NET のための Sunmeat エコシステム","ko-KP":".NET을 위한 Sunmeat 생태계","ar":"منظومة Sunmeat لمنصة ‎.NET","sa":".NET कृते Sunmeat तन्त्रसमूहः","hv":"Sunmeat · .NET","qya":"Sunmeat · .NET"};
+const libraryLabels={it:"Librerie",en:"Libraries",uk:"Бібліотеки",fr:"Bibliothèques",de:"Bibliotheken",es:"Bibliotecas","pt-BR":"Bibliotecas",zh:"类库",ja:"ライブラリ","ko-KP":"라이브러리",ar:"مكتبات",sa:"ग्रन्थालयाः",hv:"Dārys",qya:"Carmar"};
+const ecosystemTitles={it:"L’ecosistema Sunmeat per .NET","en":"The Sunmeat ecosystem for .NET","uk":"Екосистема Sunmeat для .NET","fr":"L’écosystème Sunmeat pour .NET","de":"Das Sunmeat-Ökosystem für .NET","es":"El ecosistema Sunmeat para .NET","pt-BR":"O ecossistema Sunmeat para .NET","zh":"面向 .NET 的 Sunmeat 生态系统","ja":".NET のための Sunmeat エコシステム","ko-KP":".NET을 위한 Sunmeat 생태계","ar":"منظومة Sunmeat لمنصة ‎.NET","sa":".NET कृते Sunmeat तन्त्रसमूहः","hv":"Sunmeat · .NET","qya":"Sunmeat · .NET"};
 // Constructed-language editions retain experimental technical vocabulary.
 export const sceneLoaderCopy={
+ it:["Preparazione di Sunmeatia…","Caricamento di texture, nuvole e orbite","Scena 3D non disponibile"],
  "en": [
   "Preparing Sunmeatia…",
   "Loading textures, clouds and orbits",
