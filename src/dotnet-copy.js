@@ -17,6 +17,7 @@ export const packages = [
  ["Flux","flux","1.0.0","⇋","#bc8cff"]
 ];
 const copy = {
+ it:["Strumenti .NET|Software indipendente, aperto a tutti.|Librerie .NET per convalida, trasformazione dei dati, test, architettura e logging.|Esplora NuGet|Installa|Codice sorgente|Portfolio|9 NuGet · MIT · .NET 8–11"],
  en: [
  "Libraries for everyday .NET development|Less repetitive code. More time to build.|I created this ecosystem to bring common development tasks into small, reusable tools: validating input, transforming data, testing, inspecting architecture and observing applications. Each library can be used independently in a new or existing .NET project.|Explore the packages|Installation|Source & documentation|Back to home|9 packages · MIT · .NET 8–11",
  "Data comparison|Compare objects, text, JSON, XML, bytes, files and directories. Structured changes, reversible patches and HTML reports help with audits, regression tests and configuration reviews.",
