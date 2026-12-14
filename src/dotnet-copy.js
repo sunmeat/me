@@ -185,6 +185,7 @@ const signalCopy = {
 };
 
 const nexusCopy = {
+ "it": "Richieste HTTP|Invia richieste GET, POST, PUT, PATCH e DELETE tramite un’unica API fluida per .NET. Gestisci JSON, autenticazione, timeout, tentativi automatici e trasferimenti di file; supporta anche WebSocket, SSE e GraphQL.",
  "en": "HTTP requests|Send GET, POST, PUT, PATCH and DELETE requests through one fluent .NET API. Handle JSON, authentication, timeouts, retries and file transfers; also supports WebSockets, SSE and GraphQL.",
  "uk": "HTTP-запити|Надсилайте GET, POST, PUT, PATCH і DELETE через єдиний fluent API для .NET. Працюйте з JSON, автентифікацією, таймаутами, повторними спробами та файлами; також підтримуються WebSockets, SSE і GraphQL.",
  "fr": "Requêtes HTTP|Envoyez des requêtes GET, POST, PUT, PATCH et DELETE via une API fluide .NET. Gérez JSON, l’authentification, les délais, les nouvelles tentatives et les fichiers ; WebSockets, SSE et GraphQL sont aussi pris en charge.",
