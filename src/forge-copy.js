@@ -1,6 +1,7 @@
 // Explicit localized descriptions for the Forge portfolio card.
 export const FORGE_URL = "https://www.nuget.org/packages/Sunmeat.Forge/1.0.0";
 export const FORGE_COPY = {
+  "it": "Dai forma ai dati. Libreria open source per .NET 8, 9, 10 e 11 che genera profili sintetici localizzati, popola modelli e crea dati di test riproducibili.",
   "en": "Forge your data. Fuel your ideas. An open-source library for .NET 8, 9, 10 and 11 that generates localized synthetic profiles, populates models and creates related test fixtures with reproducible seeds.",
   "uk": "Куйте дані. Втілюйте ідеї. Бібліотека з відкритим кодом для .NET 8, 9, 10 та 11, яка генерує локалізовані синтетичні профілі, заповнює моделі та створює пов’язані тестові дані з відтворюваними початковими значеннями генератора.",
   "fr": "Forgez vos données. Nourrissez vos idées. Bibliothèque open source pour .NET 8, 9, 10 et 11 qui génère des profils synthétiques localisés, remplit les modèles et crée des jeux de données de test liés à partir de graines reproductibles.",
