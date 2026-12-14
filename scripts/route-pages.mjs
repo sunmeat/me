@@ -57,7 +57,7 @@ export function routePagesPlugin() {
                         ...(language === "uk" ? {
                             title: "Олександр Загоруйко — розробник Android-застосунків і вебсайтів | Орлеан, Франція",
                             description: "Інженер-програміст і викладач в Орлеані. Створюю Android-застосунки та full-stack вебпроєкти.",
-                        } : {})},
+                        } : language === "it" ? {title:"Oleksandr Zahoruiko — Sviluppatore Android e Full-Stack | Orléans, Francia",description:"Ingegnere del software e docente. Applicazioni Android, sviluppo web e progetti open source."} : {})},
                     {path: getDotnetPath(language), language, localizedPath: getDotnetPath,
                         title: "Sunmeat .NET | " + dotnet.title, description: dotnet.intro},
                     {path: getSupportPath(language), language, localizedPath: getSupportPath,
