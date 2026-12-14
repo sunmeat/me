@@ -1,6 +1,7 @@
 // Explicit localized descriptions for the Diff portfolio card.
 export const DIFF_URL = "https://www.nuget.org/packages/Sunmeat.Diff";
 export const DIFF_COPY = {
+  "it": "Ogni modifica racconta una storia. Libreria open source per .NET 8, 9, 10 e 11 per confrontare oggetti, testo, JSON, XML, dati binari, file e directory, con patch reversibili e report strutturati.",
   "en": "Every change tells a story. An open-source library for .NET 8, 9, 10 and 11 that compares objects, text, JSON, XML, binary data, files and directories, with reversible patches and structured reports.",
   "uk": "Кожна зміна розповідає історію. Бібліотека з відкритим кодом для .NET 8, 9, 10 та 11: порівняння об’єктів, тексту, JSON, XML, двійкових даних, файлів і каталогів, оборотні патчі та структуровані звіти.",
   "fr": "Chaque modification raconte une histoire. Bibliothèque open source pour .NET 8, 9, 10 et 11 permettant de comparer objets, textes, JSON, XML, données binaires, fichiers et dossiers, avec des patchs réversibles et des rapports structurés.",
