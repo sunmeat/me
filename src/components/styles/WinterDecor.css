@@ -154,3 +154,123 @@ html[data-winter-paused] .winter-flake, html[data-winter-paused] :is(.nav, .sup-
     .winter-snow { display: none; }
     html[data-winter] :is(.nav, .sup-header, .kp-nav)::after { animation: none !important; opacity: .78; }
 }
+
+/* Wonderland: illustrated foreground, larger snow banks, visible optical halos. */
+html[data-winter] { --winter-light-a:#ffd078; --winter-light-b:#71e5b2; --winter-light-c:#8fcfff; --winter-light-d:#ff7c8b; }
+.winter-village { display:none; }
+html[data-winter] .winter-village {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:12px;
+    width:min(1120px,calc(100% - 64px));
+    margin:30px auto 36px;
+    position:relative;
+    z-index:1;
+    pointer-events:none;
+    direction:ltr;
+}
+.winter-village svg {
+    width:100%; height:auto; display:block; border-radius:18px;
+    border:1px solid #a8c8e14d;
+    background:radial-gradient(ellipse at 50% 95%,#8fb7d63b,transparent 72%);
+    overflow:hidden;
+}
+.winter-tree-bulb { animation:winter-bulb-breathe 3.6s var(--twinkle) ease-in-out infinite alternate; }
+.winter-tree-star { filter:drop-shadow(0 0 5px #ffc95c) drop-shadow(0 0 10px #ffd88a); }
+@keyframes winter-bulb-breathe { from { opacity:.5; } to { opacity:1; } }
+
+.winter-snow { color:var(--winter-flake); }
+.winter-flake i {
+    border-radius:48% 52% 59% 41%;
+    background:radial-gradient(ellipse at 37% 30%, #fff 0%, currentColor 47%, transparent 77%);
+}
+.winter-flake--depth-0 { filter:blur(.25px); }
+.winter-flake--depth-1 { filter:blur(.55px); }
+.winter-flake--depth-2 { filter:blur(1.15px); }
+@keyframes winter-fall {
+    0% { transform:translate3d(0,-16px,0) rotate(0); opacity:0; }
+    8% { opacity:var(--snow-alpha); }
+    25% { transform:translate3d(calc(var(--snow-drift) * .45),25vh,0) rotate(30deg); opacity:var(--snow-alpha); }
+    50% { transform:translate3d(calc(var(--snow-drift) * -.25),50vh,0) rotate(68deg); opacity:var(--snow-alpha); }
+    75% { transform:translate3d(calc(var(--snow-drift) * .8),75vh,0) rotate(100deg); opacity:var(--snow-alpha); }
+    94% { opacity:var(--snow-alpha); }
+    100% { transform:translate3d(var(--snow-drift),calc(100vh + 28px),0) rotate(145deg); opacity:0; }
+}
+
+/* Bright, warm cores and large colored halos. The bulbs occupy only the top
+   decorative edge, with no changes to the navbar's dimensions. */
+html[data-winter] :is(.nav,.sup-header,.kp-nav)::before,
+html[data-winter] :is(.nav,.sup-header,.kp-nav)::after { height:23px; }
+html[data-winter] :is(.nav,.sup-header,.kp-nav)::before {
+    opacity:.8;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='152' height='23' viewBox='0 0 152 23'%3E%3Cpath d='M0 1Q38 21 76 1T152 1M19 8v4M57 8v4M95 4v4M133 4v4' fill='none' stroke='black' stroke-width='1.4'/%3E%3C/svg%3E") repeat-x top left / 152px 23px;
+}
+html[data-winter] :is(.nav,.sup-header,.kp-nav)::after {
+    background-image:
+        radial-gradient(ellipse 3.5px 5.4px at 19px 15px,#fff4ce 0%,var(--winter-light-a) 62%,transparent 100%),
+        radial-gradient(circle 12px at 19px 15px,color-mix(in srgb,var(--winter-light-a) 70%,transparent),transparent 95%),
+        radial-gradient(ellipse 3.5px 5.4px at 57px 15px,#e8fff2 0%,var(--winter-light-b) 62%,transparent 100%),
+        radial-gradient(circle 12px at 57px 15px,color-mix(in srgb,var(--winter-light-b) 65%,transparent),transparent 95%),
+        radial-gradient(ellipse 3.5px 5.4px at 95px 10px,#ecf8ff 0%,var(--winter-light-c) 62%,transparent 100%),
+        radial-gradient(circle 12px at 95px 10px,color-mix(in srgb,var(--winter-light-c) 70%,transparent),transparent 95%),
+        radial-gradient(ellipse 3.5px 5.4px at 133px 10px,#fff0f1 0%,var(--winter-light-d) 62%,transparent 100%),
+        radial-gradient(circle 12px at 133px 10px,color-mix(in srgb,var(--winter-light-d) 70%,transparent),transparent 95%);
+    background-size:152px 23px;
+    opacity:1;
+    animation:winter-lights 4.8s ease-in-out infinite alternate;
+}
+@keyframes winter-lights { from { opacity:.72; } to { opacity:1; } }
+
+/* Uneven layered snow, shaded undersides and soft mounds. */
+html[data-winter] :is(.hero__inner,.sup-hero,.kp-hero,.dn-hero,.footer,.sup-footer,.kp-footer,.section--alt)::after {
+    background:linear-gradient(180deg,#fff 0%,#f5fbff 28%,#d7e8f3 64%,#9fbbd3 100%);
+    mask:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 42' preserveAspectRatio='none'%3E%3Cpath d='M0 0H320V5Q284 17 259 10Q235 3 216 13T178 23Q154 13 128 23T81 25Q56 18 39 33T0 31Z'/%3E%3C/svg%3E") left top / 36% 100% no-repeat,
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 42' preserveAspectRatio='none'%3E%3Cpath d='M0 0H320V32Q286 23 269 31T229 28Q207 13 190 22T150 19Q128 8 106 13T63 12Q39 2 0 5Z'/%3E%3C/svg%3E") right top / 36% 100% no-repeat;
+    opacity:.96;
+}
+html[data-winter] :is(.hero__inner,.sup-hero,.kp-hero,.dn-hero)::after { top:-27px; height:27px; }
+html[data-winter] .section--alt::after { height:25px; opacity:.87; }
+html[data-winter] :is(.footer,.sup-footer,.kp-footer)::after { height:35px; opacity:.97; }
+html[data-winter] :is(.footer,.sup-footer,.kp-footer)::before {
+    background:
+        radial-gradient(circle 5px at 16px 9px,#fff2cf,var(--winter-light-a) 48%,transparent 90%),
+        radial-gradient(circle 12px at 16px 9px,#ffd0788c,transparent),
+        radial-gradient(circle 5px at 48px 9px,#e8fff5,var(--winter-light-b) 48%,transparent 90%),
+        radial-gradient(circle 12px at 48px 9px,#71e5b279,transparent),
+        radial-gradient(circle 5px at 80px 9px,#f3faff,var(--winter-light-c) 48%,transparent 90%),
+        radial-gradient(circle 12px at 80px 9px,#8fcfff8c,transparent),
+        radial-gradient(ellipse at 50% 100%,#b7d8f333,transparent 70%);
+    background-size:96px 18px,96px 18px,96px 18px,96px 18px,96px 18px,96px 18px,100% 100%;
+    background-position:bottom,bottom,bottom,bottom,bottom,bottom,center;
+    background-repeat:repeat-x,repeat-x,repeat-x,repeat-x,repeat-x,repeat-x,no-repeat;
+    opacity:1;
+}
+html[data-winter] :is(.terminal,.site-card:nth-child(2n+1),.app-card:nth-child(3n+1),.news__story:nth-child(3n+1),.skill-card:nth-child(3n+1)) { position:relative; }
+html[data-winter] :is(.terminal,.site-card:nth-child(2n+1),.app-card:nth-child(3n+1),.news__story:nth-child(3n+1),.skill-card:nth-child(3n+1))::after {
+    content:"";
+    position:absolute;
+    top:0;
+    inset-inline-end:9px;
+    width:min(43%,138px);
+    height:12px;
+    background:linear-gradient(#fff,#e4f1fa 55%,#a7c4da);
+    opacity:.96;
+    pointer-events:none;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 13' preserveAspectRatio='none'%3E%3Cpath d='M0 0H140Q129 6 115 5T92 9Q78 12 66 7T40 10Q25 13 17 7T0 0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+html[data-winter-paused] .winter-tree-bulb { animation-play-state:paused; }
+@media(max-width:760px) {
+    html[data-winter] .winter-village { grid-template-columns:1fr; width:calc(100% - 32px); gap:8px; margin:22px auto 28px; }
+    .winter-flake:nth-child(-n+28) { display:block; }
+    .winter-flake:nth-child(n+29) { display:none; }
+    html[data-winter] :is(.hero__inner,.sup-hero,.kp-hero,.dn-hero)::after { top:-17px; height:17px; }
+    html[data-winter] .section--alt::after { height:16px; }
+    html[data-winter] :is(.footer,.sup-footer,.kp-footer)::after { height:18px; }
+    html[data-winter] :is(.nav,.sup-header,.kp-nav)::before,
+    html[data-winter] :is(.nav,.sup-header,.kp-nav)::after { height:17px; }
+}
+@media(prefers-reduced-motion:reduce) {
+    .winter-tree-bulb { animation:none!important; opacity:1; }
+    html[data-winter] :is(.nav,.sup-header,.kp-nav)::after { animation:none!important; opacity:1; }
+}
