@@ -234,52 +234,11 @@ function buildBrief(estimate, language = "en") {
     ].join("\n");
 }
 
-function JsonBlock({ payload, language }) {
-    const lines = JSON.stringify(payload, null, 2).split("\n");
-    return (
-        <>
-            {lines.map((line, i) => {
-                const match = line.match(/^(\s*)"([^"]+)":\s*(.*)$/);
-                if (!match) {
-                    return (
-                        <div className="estimator__json-line" key={i}>
-                            {line}
-                        </div>
-                    );
-                }
-                const [, indent, key, rest] = match;
-                const translatedKey = translateString(key, language);
-                const translatedRest = rest.replace(/"([^"]*)"/g, (full, value) => {
-                    if (key === "platform") {
-                        const platform = PLATFORMS.find((item) => item.id === value);
-                        return JSON.stringify(platform ? translateString(platform.label, language) : translateString(value, language));
-                    }
-                    if (key === "features") {
-                        const feature = FEATURES.find((item) => item.id === value);
-                        return JSON.stringify(feature ? translateString(feature.label, language) : translateString(value, language));
-                    }
-                    if (key === "timeline") {
-                        const timeline = TIMELINES.find((item) => item.id === value);
-                        return JSON.stringify(timeline ? translateString(timeline.label, language) : translateString(value, language));
-                    }
-                    return JSON.stringify(translateString(value, language));
-                });
-                return (
-                    <div className="estimator__json-line" key={i}>
-                        {indent}
-                        <span className="estimator__json-key">"{translatedKey}"</span>: <span className="estimator__json-val">{translatedRest}</span>
-                    </div>
-                );
-            })}
-        </>
-    );
-}
-
 function Estimator() {
     const { language } = useLanguage();
     const [platformId, setPlatformId] = useState("android");
     const [featureIds, setFeatureIds] = useState(["auth"]);
-    const [timelineId, setTimelineId] = useState("standard");
+    const timelineId = "standard";
     const [copiedKind, setCopiedKind] = useState(null);
     const timeoutRef = useRef(null);
 
@@ -314,13 +273,6 @@ function Estimator() {
         window.open("https://t.me/sunmeat", "_blank", "noopener,noreferrer");
         flash("telegram");
     }
-
-    const payload = {
-        platform: estimate.platform.id,
-        features: featureIds,
-        timeline: estimate.timeline.id,
-        estimate_weeks: estimate.range,
-    };
 
     return (
         <section className="section estimator" id="estimate">
@@ -392,35 +344,7 @@ function Estimator() {
                             </div>
                         </div>
 
-                        <div className="estimator__step">
-                            <div className="estimator__step-head">
-                                <span className="estimator__step-num">Step 03</span>
-                                <h3>Set your timeline</h3>
-                            </div>
-                            <div className="estimator__timeline" role="radiogroup" aria-label="Timeline">
-                                {TIMELINES.map((t) => {
-                                    const active = t.id === timelineId;
-                                    return (
-                                        <button
-                                            key={t.id}
-                                            type="button"
-                                            role="radio"
-                                            aria-checked={active}
-                                            className={`timeline-option ${active ? "is-active" : ""}`}
-                                            onClick={() => setTimelineId(t.id)}
-                                        >
-                      <span className="timeline-option__icon">
-                        <EIcon name={t.id === "express" ? "bolt" : "clock"} size={16} />
-                      </span>
-                                            <span className="timeline-option__body">
-                        <strong>{t.label}</strong>
-                        <span>{t.note}</span>
-                      </span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
+
                     </div>
 
                     <aside className="estimator__result">
@@ -451,17 +375,7 @@ function Estimator() {
                             </div>
                         </div>
 
-                        <div className="terminal estimator__terminal">
-                            <div className="terminal__bar">
-                                <span className="terminal__dot" />
-                                <span className="terminal__dot" />
-                                <span className="terminal__dot" />
-                                <span className="terminal__title">brief.json</span>
-                            </div>
-                            <div className="terminal__body estimator__json">
-                                <JsonBlock payload={payload} language={language} />
-                            </div>
-                        </div>
+
                     </aside>
                 </div>
             </div>
