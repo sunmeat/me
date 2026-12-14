@@ -8,7 +8,7 @@ import { getTopicColor } from "./news/topic-color.js";
 import "./news/news-transition.css";
 
 const mobileQuery = "(max-width: 720px)";
-const readLabels = {
+const readLabels = { it: "Leggi l’articolo completo",
     uk: "Читати повну статтю", fr: "Lire l’article complet", "pt-BR": "Ler o artigo completo",
     es: "Leer el artículo completo", zh: "阅读全文", "ko-KP": "기사 전문 읽기", ar: "اقرأ المقال كاملاً",
     sa: "सम्पूर्णं लेखं पठतु", de: "Ganzen Artikel lesen", ja: "記事全文を読む",
