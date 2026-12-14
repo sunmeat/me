@@ -23,8 +23,8 @@ test("season shuts off at the Kyiv cutoff", () => {
 
 test("weather interpolates continuously between calm and flurry", async () => {
     const {winterWeatherAt, WINTER_WEATHER_CYCLE, WINTER_CANVAS_DESKTOP, WINTER_CANVAS_MOBILE} = await import("../src/seasonal-snow.js");
-    assert.equal(WINTER_CANVAS_DESKTOP,160);
-    assert.equal(WINTER_CANVAS_MOBILE,66);
+    assert.equal(WINTER_CANVAS_DESKTOP,84);
+    assert.equal(WINTER_CANVAS_MOBILE,32);
     assert.equal(winterWeatherAt(0).wind,0);
     assert.equal(winterWeatherAt(37).density,1);
     assert.ok(winterWeatherAt(37).wind > 100);
