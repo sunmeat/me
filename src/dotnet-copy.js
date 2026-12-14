@@ -17,7 +17,18 @@ export const packages = [
  ["Flux","flux","1.0.0","⇋","#bc8cff"]
 ];
 const copy = {
- it:["Strumenti .NET|Software indipendente, aperto a tutti.|Librerie .NET per convalida, trasformazione dei dati, test, architettura e logging.|Esplora NuGet|Installa|Codice sorgente|Portfolio|9 NuGet · MIT · .NET 8–11"],
+ it: [
+  "Librerie per lo sviluppo .NET quotidiano|Meno codice ripetitivo, più tempo per creare.|Ho creato questo ecosistema per raccogliere attività di sviluppo comuni in piccoli strumenti riutilizzabili: convalida, trasformazione dei dati, test, analisi dell’architettura e osservabilità delle applicazioni. Ogni libreria può essere utilizzata indipendentemente in progetti .NET nuovi o esistenti.|Esplora i pacchetti|Installazione|Codice e documentazione|Torna alla home|9 pacchetti · MIT · .NET 8–11",
+  "Confronto dei dati|Confronta oggetti, testo, JSON, XML, byte, file e directory. Modifiche strutturate, patch reversibili e report HTML facilitano audit, test di regressione e revisione delle configurazioni.",
+  "Dati di test sintetici|Genera profili localizzati e popola modelli C# con seed riproducibili. Dataset correlati, casi limite, scenari ed esportazioni permettono di creare demo e test ripetibili senza dati personali reali.",
+  "Convalida degli input|Usa clausole di guardia, controlli booleani e validatori fluenti per argomenti, modelli, collezioni e documenti. Le regole condizionali e annidate semplificano la manutenzione delle API e della logica di business.",
+  "Analisi dell’architettura|Esamina tipi .NET e metadati degli assembly, esplora API pubbliche e genera diagrammi UML o report offline. Utile per onboarding, documentazione e revisione dell’architettura.",
+  "Esportazione raster dei diagrammi|Esporta i diagrammi Lens in PNG o JPEG ad alta risoluzione, preservando geometria e temi. Utile per presentazioni, documentazione e condivisione dei diagrammi UML.",
+  "Analisi del codice C#|Analizza codice C#, progetti SDK e soluzioni con Roslyn. Esamina diagnostica, chiamate, dipendenze e metriche; verifica regole architetturali e genera report o schemi di progetto.",
+  "Mappatura degli oggetti|Mappa DTO e record, converti tipi, clona grafi supportati e unisci collezioni. Aggiornamenti parziali con campi autorizzati e piani di mappatura riducono il codice ripetitivo e controllano quali campi possono cambiare.",
+  "Serializzazione|Usa un’unica API per Prism Binary, JSON, XML, YAML, TOML e CBOR. Scegli il formato per configurazione, scambio o archiviazione dei dati senza mantenere interfacce separate.",
+  "Logging strutturato|Registra eventi strutturati su console e file con temi e scope. Rotazione, oscuramento dei dati e report HTML offline aiutano nella diagnostica; pacchetti opzionali aggiungono SQLite, HTTP e integrazione ASP.NET Core."
+],
  en: [
  "Libraries for everyday .NET development|Less repetitive code. More time to build.|I created this ecosystem to bring common development tasks into small, reusable tools: validating input, transforming data, testing, inspecting architecture and observing applications. Each library can be used independently in a new or existing .NET project.|Explore the packages|Installation|Source & documentation|Back to home|9 packages · MIT · .NET 8–11",
  "Data comparison|Compare objects, text, JSON, XML, bytes, files and directories. Structured changes, reversible patches and HTML reports help with audits, regression tests and configuration reviews.",
@@ -154,6 +165,7 @@ const copy = {
  qya: ["Carmar an .NET|Mínë carmë, amba lúmë.|Sunmeat carmanyë an danyalë, vista, tyestië, carmangolë ar tengwelë. Ilca carma an .NET.|Á cenë i carmar|Á mapa|Carmë ar tengwar|Nanwenna marenna|9 carmar · MIT · .NET 8–11"]
 };
 const vaultCopy={
+ "it": "Crittografia e segreti|Cifratura autenticata, hashing delle password e archiviazione locale dei segreti per .NET. Usa AES-GCM o ChaCha20-Poly1305, Argon2id, firme digitali e file cifrati tramite un’unica API.",
  "en": "Cryptography and secrets|Authenticated encryption, password hashing and local secret storage for .NET. Use AES-GCM or ChaCha20-Poly1305, Argon2id, signatures and encrypted files through a unified API.",
  "uk": "Криптографія та секрети|Автентифіковане шифрування, хешування паролів і локальне сховище секретів. AES-GCM, ChaCha20-Poly1305, Argon2id, цифрові підписи та шифрування файлів через єдиний API.",
  "fr": "Cryptographie et secrets|Chiffrement authentifié, hachage des mots de passe et stockage local des secrets. AES-GCM, ChaCha20-Poly1305, Argon2id, signatures et fichiers chiffrés via une API.",
@@ -169,6 +181,7 @@ const vaultCopy={
  "qya": "Nurtalë ar muinar|Á nurtë i tengwar ar á varya i muinar. AES-GCM, ChaCha20-Poly1305, Argon2id ar tengwar-máli."
 };
 const signalCopy = {
+ "it": "Notifiche|Invia e pianifica notifiche su più canali. Visualizza in anteprima le decisioni di instradamento e conserva le consegne pianificate in una coda persistente SQLite.",
  "en": "Notifications|Send and schedule notifications across channels. Preview routing decisions and store scheduled deliveries in a durable SQLite queue.",
  "uk": "Сповіщення|Надсилайте й плануйте сповіщення через різні канали. Перевіряйте, куди піде повідомлення, і зберігайте заплановані відправлення в надійній черзі SQLite.",
  "fr": "Notifications|Envoyez et planifiez des notifications sur plusieurs canaux. Vérifiez leur routage et conservez les envois planifiés dans une file persistante SQLite.",
@@ -202,6 +215,7 @@ const nexusCopy = {
 };
 
 export const ecosystemExtra = {
+ "it": ["File system e archiviazione|Trasferisci file tra archivi locali, temporanei e in memoria. Visualizza il piano di sincronizzazione, verifica i backup con SHA-256 e ripristina i dati.","Generazione di documenti|Generazione, elaborazione e conversione modulare di documenti prevista tramite un’unica API.","Messaggistica e CQRS|Mediatore tipizzato in-process, gestione di comandi e query e bus di eventi pianificati.","Integrazione IA|API unificata prevista per modelli IA locali e cloud, con instradamento in base alle capacità.","In sviluppo","Roadmap","Metti in pausa l’animazione","Riproduci l’animazione"],
  "en": [
   "File systems and storage|Stream files across local, temporary and memory stores. Preview synchronization, verify backups with SHA-256 and restore data.",
   "Document generation|Planned modular generation, processing and conversion of documents through one API.",
@@ -335,6 +349,7 @@ export const ecosystemExtra = {
 };
 
 export const fluxCopy = {
+ "it": "Messaggistica e CQRS|Invia comandi e query tipizzati, ricevi risultati in streaming e pubblica eventi locali tramite un’unica API .NET con pipeline di elaborazione e dependency injection.",
  "en": "Messaging and CQRS|Dispatch typed commands and queries, stream results, and publish local events through a single .NET API with pipeline behaviors and dependency injection.",
  "uk": "Обмін повідомленнями та CQRS|Передавайте типізовані команди й запити, отримуйте результати потоком і публікуйте локальні події через єдиний API .NET з конвеєром обробки та впровадженням залежностей.",
  "fr": "Messagerie et CQRS|Distribuez des commandes et requêtes typées, recevez les résultats en flux et publiez des événements locaux via une API .NET unique avec pipeline de traitement et injection de dépendances.",
