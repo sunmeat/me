@@ -2,6 +2,7 @@ import {useEffect, useState} from "react";
 import {getSupportLanguage, getSupportPath, getLanguagePath} from "../language-routing.js";
 import {supportTranslations} from "../support-translations.js";
 import SnowGlobe from "./SnowGlobe.jsx";
+import WinterVillage from "./WinterVillage.jsx";
 import SupportLanguage from "./SupportLanguage.jsx";
 import {APPS, COFFEE_URL} from "../data.js";
 import "./styles/Support.css";
@@ -207,6 +208,7 @@ export default function Support() {
                 </div>
                 <div className="sup-visual"><SnowGlobe label={t.shake}/><div className="sup-chip-orbit" aria-hidden="true">{[".NET / C#", "Android", t.orbit, "React", "Python"].map((name,i)=><span className={"sup-chip sup-chip--orbit sup-chip--orbit-"+i} key={i}>{name}</span>)}</div><p className="sup-art-caption">{t.artCaption}</p></div>
             </section>
+            <WinterVillage/>
             <section className="sup-letter" aria-labelledby="sup-letter-title">
                 <div className="sup-letter-mark" aria-hidden="true">✧</div>
                 <div><span className="sup-kicker">{t.letterLabel}</span><h2 id="sup-letter-title">{t.letterTitle}</h2><p>{t.letterText}</p><span className="sup-signature">{t.letterSign}</span></div>
