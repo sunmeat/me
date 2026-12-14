@@ -1,6 +1,6 @@
 // The URL determines the language.
 export const DEFAULT_LANGUAGE = "en";
-export const SUPPORTED_LANGUAGES = ["en","uk","fr","pt-BR","es","zh","ko-KP","ar","sa","de","ja","hv","qya"];
+export const SUPPORTED_LANGUAGES = ["en","uk","fr","it","es","pt-BR","zh","ko-KP","ar","sa","de","ja","hv","qya"];
 
 export function getLanguageFromPath(pathname) {
     const path = (pathname || "/").replace(/^\/+|\/+$/g, "");
