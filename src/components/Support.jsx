@@ -2,7 +2,6 @@ import {useEffect, useState} from "react";
 import {getSupportLanguage, getSupportPath, getLanguagePath} from "../language-routing.js";
 import {supportTranslations} from "../support-translations.js";
 import SnowGlobe from "./SnowGlobe.jsx";
-import SeasonalSnow from "./SeasonalSnow.jsx";
 import SupportLanguage from "./SupportLanguage.jsx";
 import {APPS, COFFEE_URL} from "../data.js";
 import "./styles/Support.css";
@@ -191,7 +190,6 @@ export default function Support() {
     const portfolioUrl = getLanguagePath(language);
 
     return <div className="sup-page" lang={language} dir={direction} id="top">
-        <SeasonalSnow/>
         <header className="sup-header">
             <a className="sup-brand" href={portfolioUrl}><span className="sup-brand-mark" aria-hidden="true">&lt;/&gt;</span>sunmeat<span>.dev</span></a>
             <div className="sup-header-actions">
