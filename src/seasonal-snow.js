@@ -28,3 +28,21 @@ export function createWinterFlakes() {
         };
     });
 }
+
+// Continuous 78-second weather cycle, with smooth transitions and a reversal of wind.
+export const WINTER_WEATHER_CYCLE = 78;
+export const WINTER_CANVAS_DESKTOP = 160;
+export const WINTER_CANVAS_MOBILE = 66;
+const WEATHER = [
+    [0, .31, 0, .72], [13, .40, 6, .85], [25, .73, 62, 1.12],
+    [37, 1, 138, 1.45], [47, .78, 82, 1.23], [56, .62, -52, 1.02],
+    [67, .37, -12, .80], [78, .31, 0, .72]
+];
+export function winterWeatherAt(seconds) {
+    const t = ((seconds % WINTER_WEATHER_CYCLE) + WINTER_WEATHER_CYCLE) % WINTER_WEATHER_CYCLE;
+    const i = WEATHER.findIndex((point, index) => index > 0 && point[0] >= t);
+    const a = WEATHER[i-1], b = WEATHER[i];
+    const u = (t-a[0])/(b[0]-a[0]), smooth = u*u*(3-2*u);
+    const mix = k => a[k]+(b[k]-a[k])*smooth;
+    return {density:mix(1), wind:mix(2), fall:mix(3)};
+}
