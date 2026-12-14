@@ -31,8 +31,8 @@ export function createWinterFlakes() {
 
 // Continuous 78-second weather cycle, with smooth transitions and a reversal of wind.
 export const WINTER_WEATHER_CYCLE = 78;
-export const WINTER_CANVAS_DESKTOP = 160;
-export const WINTER_CANVAS_MOBILE = 66;
+export const WINTER_CANVAS_DESKTOP = 84;
+export const WINTER_CANVAS_MOBILE = 32;
 const WEATHER = [
     [0, .31, 0, .72], [13, .40, 6, .85], [25, .73, 62, 1.12],
     [37, 1, 138, 1.45], [47, .78, 82, 1.23], [56, .62, -52, 1.02],
