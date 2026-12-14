@@ -244,3 +244,10 @@ test("Google RSS uses canonical language parameters and follows only one same-en
     } }), /Unexpected provider redirect/);
     assert.equal(calls, 1);
 });
+
+
+test("RSS extracts inline editorial media and ignores tiny tracking pixels", () => {
+    const [row] = parseFeed('<rss><channel><item><title>News</title><link>https://publisher.example/story</link><description><![CDATA[<img src="https://publisher.example/pixel.gif" width="1" height="1"><img src="https://publisher.example/hero.jpg" width="1200" height="675">]]></description></item></channel></rss>', { base: "https://publisher.example/feed" });
+    assert.equal(row.image, "https://publisher.example/hero.jpg");
+    assert.equal(row.imageKind, "rss");
+});

@@ -1,3 +1,5 @@
+import { editorialImage, imageDimensionsOkay } from "../../src/shared/news-images.js";
+
 const namedEntities = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
 export function decodeEntities(value) {
@@ -56,7 +58,14 @@ export function parseFeed(xml, { source, base, google = false } = {}) {
         const atomLink = Array.from(item.matchAll(/<link\s[^>]+>/gi), match => attributes(match[0]))
             .find(link => link.href && (!link.rel || link.rel === "alternate"));
         const media = Array.from(item.matchAll(/<(?:media:content|media:thumbnail|enclosure)\s[^>]+>/gi),
-            match => attributes(match[0])).find(image => image.url && (image.medium === "image" || !image.type || image.type.startsWith("image/")));
+            match => attributes(match[0])).filter(image => image.url && (image.medium === "image" || !image.type || image.type.startsWith("image/")));
+        const html = ["content:encoded", "description", "summary", "content"].map(name => tag(item, name))
+            .map(value => /<img\b/i.test(value) ? value : decodeEntities(value)).join("\n");
+        const inline = Array.from(html.matchAll(/<img\b[^>]*>/gi), match => attributes(match[0]));
+        const image = [...media, { url: plainText(tag(item, "media:featuredImage")) }, ...inline.map(img => ({
+            url: img["data-src"] || img.src, width: img.width, height: img.height,
+        }))].find(entry => editorialImage(entry.url, base) &&
+            (!(Number(entry.width) && Number(entry.height)) || imageDimensionsOkay(Number(entry.width), Number(entry.height))));
         const url = plainText(tag(item, "link")) || atomLink?.href;
         return {
             title: google && publisher && title.endsWith(` - ${publisher}`) ? title.slice(0, -publisher.length - 3) : title,
@@ -67,7 +76,7 @@ export function parseFeed(xml, { source, base, google = false } = {}) {
                 (/<content[^>]*type=["']xhtml|<content(?:\s|>)/i.test(item) ? tag(item, "content") : "") || "")
                 .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").slice(0, 1900),
             ...(!google && { content: plainText(tag(item, "content:encoded")).slice(0, 1100) }),
-            image: google ? "" : media?.url || plainText(tag(item, "media:featuredImage")), imageKind: "rss",
+            image: google ? "" : editorialImage(image?.url, base), imageKind: "rss",
             author: plainText(tag(item, "dc:creator") || tag(tag(item, "author"), "name")),
         };
     });

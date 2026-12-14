@@ -162,7 +162,14 @@ export function deduplicate(articles, now = Date.now()) {
     const merit = article => (article.relevanceScore || 0) + editorialImpact(article) * 1.5 + sourceTier(article) * 8;
     const ranked = [...articles].sort((left, right) => merit(right) - merit(left)
         || Date.parse(right.publishedAt) - Date.parse(left.publishedAt));
-    for (const article of ranked) if (!results.some(other => sameStory(article, other))) results.push(article);
+    for (const article of ranked) {
+        const duplicate = results.findIndex(other => sameStory(article, other));
+        if (duplicate === -1) results.push(article);
+        else if (article.canonicalUrl && article.canonicalUrl === results[duplicate].canonicalUrl &&
+            !results[duplicate].imageUrl && editorialImage(article.imageUrl)) {
+            results[duplicate] = { ...results[duplicate], imageUrl: article.imageUrl, imageKind: article.imageKind };
+        }
+    }
     const bucket = article => {
         const age = now - Date.parse(article.publishedAt);
         return age <= day ? 0 : age <= 7 * day ? 1 : age <= 30 * day ? 2 : 3;

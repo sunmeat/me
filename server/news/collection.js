@@ -162,6 +162,7 @@ export async function collectNews(store, { at = Date.now(), fetcher = fetch, log
                 extractions++;
                 const metadata = await enrich({ originalUrl: row.link, canonicalUrl: row.link }, store).catch(() => ({}));
                 if (metadata.excerpt) row.description = metadata.excerpt;
+                if (metadata.imageUrl && !row.image) { row.image = metadata.imageUrl; row.imageKind = "metadata"; }
                 if (metadata.canonicalUrl) row.canonical = metadata.canonicalUrl;
             }
             let matched = false;
