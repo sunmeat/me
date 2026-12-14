@@ -68,7 +68,7 @@ export default function KnottyPine(){
         <section className="kp-features"><div className="kp-art"><img src={ART} width="1254" height="1254" alt="" loading="lazy"/></div><div className="kp-feature-grid">{[[t.forest,t.forestDesc,"01","♨"],[t.magic,t.magicDesc,"02","✦"],[t.gift,t.giftDesc,"03","∞"]].map(([title,desc,n,icon])=><article key={n}><span className="kp-feature-number">{n}</span><span className="kp-feature-icon" aria-hidden="true">{icon}</span><h3>{title}</h3><p>{desc}</p></article>)}</div></section>
         <aside className="kp-credits"><p className="kp-kicker">{t.credits}</p><h2>MaxCringe × Sunmeat</h2><p>{t.creditsDesc}</p><a href="https://github.com/MaxCringe" target="_blank" rel="noopener noreferrer">MaxCringe · GitHub ↗</a></aside>
       </main>
-      <WinterVillage/>
+      <WinterVillage language={language}/>
       <footer className="kp-footer"><WinterGarland bottom/><a href={getLanguagePath(language)}>← {t.home}</a><a href="/knotty-pine/privacy">{t.privacy}</a><span>KNOTTY PINE © MaxCringe</span></footer>
     </div>
 }
