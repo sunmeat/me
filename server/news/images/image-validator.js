@@ -30,11 +30,24 @@ export function canUploadImage(bytes, expectedMime) {
         image.width + image.height <= 10000);
 }
 
-export async function downloadApprovedImage(url, hosts, fetchResource = readPublicResource) {
+export async function downloadApprovedImage(url, hosts, fetchResource = readPublicResource, {
+    timeoutMs = 2600, log = () => {},
+} = {}) {
     if (!editorialImage(url) || !hosts.has(new URL(url).hostname)) return null;
+    const host = new URL(url).hostname;
+    const signal = AbortSignal.timeout(Math.max(1, Math.min(6000, timeoutMs)));
     const result = await fetchResource(url, {
-        hosts, signal: AbortSignal.timeout(2600), accepts: "image/jpeg,image/png",
+        hosts, signal, accepts: "image/jpeg,image/png",
         types: new Set(["image/jpeg", "image/png"]), maxBytes: 8_000_000, validate: editorialImage,
     }).catch(() => null);
-    return result && canUploadImage(result.body, result.mime) ? result : null;
+    if (!result) {
+        log("image_download", { host, reason: signal.aborted ? "timeout" : "resource_unavailable" });
+        return null;
+    }
+    if (!canUploadImage(result.body, result.mime)) {
+        log("image_download", { host, reason: "invalid_raster" });
+        return null;
+    }
+    log("image_download", { host, reason: "approved_original", bytes: result.body.length });
+    return result;
 }

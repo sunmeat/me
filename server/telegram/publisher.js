@@ -369,7 +369,7 @@ export function createPublisher({
                                 title: item.title, source: item.article.source, caption: message.text,
                                 length: message.text.length, buttons: message.reply_markup.inline_keyboard.map(([button]) => button.text),
                                 image: options.some(option => option.original && config.imageHosts.has(new URL(option.src).hostname))
-                                    ? "approved_original" : options.length ? "illustration" : "text",
+                                    ? "approved_original" : "publisher_link_preview",
                             }];
                         });
 
@@ -448,7 +448,7 @@ export function createPublisher({
                     }
                     stage = "send";
                     attempted = true;
-                    const result = await send(reserved.article, message, transportConfig, { log })
+                    const result = await send(reserved.article, message, transportConfig, { log, store })
                         .catch(() => ({ status: "uncertain", error: "telegram_transport" }));
                     if (live && result.blocked && result.status === "failed") result.status = "pending";
                     messageId = result.status === "published" ? result.messageId : undefined;

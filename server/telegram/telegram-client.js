@@ -1,6 +1,8 @@
 import { channelUsername } from "./config.js";
 import { resolveNewsImages } from "../../src/shared/news-images.js";
 import { downloadApprovedImage } from "../news/images/image-validator.js";
+import { publicUrl } from "../news/articles.js";
+import { enrich, mayEnrich } from "../news/metadata.js";
 
 const photoError = /(?:photo|image|webpage|wrong type of the web page content|wrong file identifier|failed to get http url content|file is too big|file size|dimensions|\bmedia\b)/i;
 
@@ -38,6 +40,9 @@ async function request(config, fetcher, method, payload, photo, log) {
             if (method === "sendPhoto" && photoError.test(data?.description || "")) {
                 return { status: "bad-photo" };
             }
+            if (method === "sendMessage" && payload.link_preview_options?.url && /(?:webpage|web page|link preview)/i.test(data?.description || "")) {
+                return { status: "bad-preview" };
+            }
             return { status: "failed", error: "telegram_bad_request" };
         }
         if (data?.ok === false) return { status: "failed", error: "telegram_rejected" };
@@ -73,9 +78,15 @@ export async function checkTelegramAccess(config, { fetcher = fetch, log = () =>
 }
 
 export async function sendPublication(article, message, config, {
-    fetcher = fetch, download = downloadApprovedImage, log = () => {},
+    fetcher = fetch, download = downloadApprovedImage, loadMetadata = enrich, store, log = () => {},
 } = {}) {
-    const options = resolveNewsImages(article, { format: "png" });
+    const remaining = () => (config.deadline || Infinity) - Date.now();
+    let candidate = article;
+    if (remaining() > 8500 && mayEnrich(article)) {
+        const metadata = await loadMetadata(article, store).catch(() => ({}));
+        if (metadata?.imageUrl) candidate = { ...article, imageUrl: metadata.imageUrl };
+    }
+    const options = resolveNewsImages(candidate, { format: "png" });
     const { text, ...content } = message;
     const base = { chat_id: config.chatId, ...content };
     const send = async (method, payload, photo) => {
@@ -87,15 +98,38 @@ export async function sendPublication(article, message, config, {
         }
         return { status: "published", messageId };
     };
-    // One image request leaves time for a text fallback within the cron deadline.
-    for (const option of options) {
-        const photo = option.original ? await download(option.src, config.imageHosts).catch(() => null)
-            : new URL(option.src, "https://sunmeat.dev/").href;
-        if (!photo) continue;
+    const original = options.find(option => option.original);
+    if (original && remaining() > 5500) {
+        const host = new URL(original.src).hostname;
+        if (!config.imageHosts.has(host)) {
+            log("image_skipped", { reason: "unapproved_host", host });
+        } else {
+            const photo = await download(original.src, config.imageHosts, undefined, {
+                timeoutMs: Math.min(6000, Math.max(1, remaining() - 5000)), log,
+            }).catch(() => null);
+            if (photo) {
+                const result = await send("sendPhoto", { ...base, caption: text }, photo);
+                if (result.status !== "bad-photo") return result;
+                log("photo_fallback", { reason: "telegram_bad_photo", host });
+            } else log("image_skipped", { reason: "download_rejected", host });
+        }
+    } else log("image_skipped", { reason: original ? "deadline" : "missing_original" });
+    // Telegram's own link preview can display the publisher's cover without reuploading it.
+    // A successful or ambiguous send is never retried: only a confirmed preview rejection permits fallback.
+    const url = publicUrl(article.originalUrl);
+    if (url) {
+        log("image_fallback", { reason: "publisher_link_preview", host: new URL(url).hostname });
+        const result = await send("sendMessage", { ...base, text, link_preview_options: {
+            url, prefer_large_media: true, show_above_text: true,
+        } });
+        if (result.status !== "bad-preview") return result;
+        log("image_fallback", { reason: "telegram_bad_preview" });
+    }
+    const illustration = options.find(option => !option.original);
+    if (illustration && remaining() > 5000) {
+        const photo = new URL(illustration.src, "https://sunmeat.dev/").href;
         const result = await send("sendPhoto", { ...base, caption: text }, photo);
         if (result.status !== "bad-photo") return result;
-        log("photo_fallback", { reason: "telegram_bad_photo" });
-        break;
     }
     return send("sendMessage", { ...base, text, link_preview_options: { is_disabled: true } });
 }

@@ -88,7 +88,7 @@ test("dry run previews cached English news without writes, provider fetch, bot c
     });
     const out = await publisher();
     assert.equal(out.status, "dry_run");
-    assert.equal(out.candidates[0].image, "illustration");
+    assert.equal(out.candidates[0].image, "publisher_link_preview");
     assert.equal(out.candidates[0].buttons.length, 2);
     assert.doesNotMatch(JSON.stringify(out), /fake-token|local-test-secret/);
     assert.equal((await publicationRepository(store).state()).entries.length, 0);
@@ -170,9 +170,10 @@ test("confirmed photo errors fall back to text, while ambiguous timeouts stop", 
         paths.push([url.split("/").at(-1), typeof body === "string" ? JSON.parse(body).photo : body.get("photo").name]);
         if (paths.length === 1) return failedPhoto();
         assert.equal(JSON.parse(body).allow_paid_broadcast, false);
+        assert.deepEqual(JSON.parse(body).link_preview_options, { url: article.originalUrl, prefer_large_media: true, show_above_text: true });
         return ok();
     };
-    assert.deepEqual(await sendPublication(article, message, config(), {
+    assert.deepEqual(await sendPublication(article, message, config({ imageHosts: new Set(["cdn.example.org"]) }), {
         fetcher, download: async () => ({ body: raster, mime: "image/png" }),
     }), { status: "published", messageId: 42 });
     assert.deepEqual(paths, [
@@ -402,4 +403,28 @@ test("live publisher uses resolved channel username in captions", async () => {
         },
     })();
     assert.equal(result.status, "published");
+});
+
+
+test("unapproved or missing original uses the publisher preview without downloading or sending a placeholder", async () => {
+    for (const imageUrl of ["https://cdn.example.org/hero.webp", ""]) {
+        const article = item(1, { imageUrl });
+        const message = formatPublication(article, start);
+        let calls = 0;
+        const result = await sendPublication(article, message, config(), {
+            download: async () => assert.fail("Unapproved download"),
+            fetcher: async (url, { body }) => {
+                calls++;
+                assert.ok(url.endsWith("/sendMessage"));
+                const payload = JSON.parse(body);
+                assert.deepEqual(payload.link_preview_options, {
+                    url: article.originalUrl, prefer_large_media: true, show_above_text: true,
+                });
+                assert.deepEqual(payload.reply_markup, message.reply_markup);
+                return ok();
+            },
+        });
+        assert.equal(result.status, "published");
+        assert.equal(calls, 1);
+    }
 });
