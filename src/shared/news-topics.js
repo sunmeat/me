@@ -109,9 +109,10 @@ export const DEFAULT_TOPIC = "OpenAI";
 export const NEWS_LOCALES = {
     "en-US": { language: "en", region: "US" },
     "fr-FR": { language: "fr", region: "FR" },
+    "it-IT": { language: "it", region: "IT" },
     "ja-JP": { language: "ja", region: "JP" },
 };
-export const newsLocale = language => ({ fr: "fr-FR", ja: "ja-JP" })[language] || "en-US";
+export const newsLocale = language => ({ fr: "fr-FR", it: "it-IT", ja: "ja-JP" })[language] || "en-US";
 export const newsKey = (topic, locale) => `${locale}:${topic}`;
 export const topicCategory = topic => TOPIC_GROUPS.find(group => group.tags.includes(topic))?.name;
 export const newsPageSize = mobile => mobile ? 7 : 15;
