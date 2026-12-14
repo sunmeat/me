@@ -292,7 +292,7 @@ test("Flux is published and localized on both pages",async()=>{
  assert.ok(!roadmapPackages.some(p=>p.name==="Flux"));
  assert.equal(SITES.filter(p=>p.id==="sunmeat-flux").length,1);
  assert.equal(SITES.find(p=>p.id==="sunmeat-flux").url,"https://www.nuget.org/packages/Sunmeat.Flux/1.0.0");
- assert.equal(new Set(SUPPORTED_LANGUAGES.map(lang=>dotnetCopy(lang).items[flux.index][1])).size,13);
+ assert.equal(new Set(SUPPORTED_LANGUAGES.map(lang=>dotnetCopy(lang).items[flux.index][1])).size,SUPPORTED_LANGUAGES.length);
  assert.match(readFileSync("src/components/Sitecard.jsx","utf8"),/"sunmeat-flux":"Flux"/);
 });
 test("planet scene hides placeholder and moon labels until the first rendered frame",async()=>{
