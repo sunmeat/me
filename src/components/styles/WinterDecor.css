@@ -371,3 +371,19 @@ html[data-winter-paused] :is(.winter-garland-bulb i,.winter-village *),
     .winter-garland-bulb i{opacity:1}
     .winter-card-flake{opacity:.45}
 }
+
+/* Language editions and a travelling sleigh: the art stays stable, the scenery loops left. */
+.winter-village:is([data-edition="qya"],[data-edition="ko-KP"],[data-edition="uk"]) .winter-original-hat { display:none; }
+.winter-village[data-edition="uk"] .winter-original-hat { display:initial; }
+.winter-village[data-edition="uk"] .winter-sleigh-team .winter-original-hat { display:none; }
+.winter-village[data-edition="qya"] { --winter-light-a:#f2d495; --winter-light-b:#93ead4; }
+.winter-village[data-edition="qya"] svg { border-color:#bd9d615c;background:radial-gradient(ellipse at 50% 90%,#9bc9ab42,transparent 75%); }
+.winter-village[data-edition="ko-KP"] svg { border-color:#d4a74d77;background:radial-gradient(ellipse at 50% 90%,#a52f3c28,transparent 75%); }
+.winter-travel-bg,.winter-travel-ground { transform-box:view-box; transform-origin:0 0; }
+.winter-travel-bg { animation:winter-travel-left 34s linear infinite; }
+.winter-travel-ground { animation:winter-travel-left 14s linear infinite; }
+@keyframes winter-travel-left { from {transform:translateX(0)} to {transform:translateX(-100%)} }
+.winter-sleigh-team { animation:winter-sleigh-ride 2.6s ease-in-out infinite; }
+@keyframes winter-sleigh-ride { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-2.3px)} }
+.winter-deer-leg { animation-duration:1.05s; }
+@media(prefers-reduced-motion:reduce){ .winter-travel-bg,.winter-travel-ground,.winter-sleigh-team { animation:none!important; } }
