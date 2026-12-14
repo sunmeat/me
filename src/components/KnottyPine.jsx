@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from "react";
 import {SUPPORTED_LANGUAGES,getLanguagePath} from "../language-routing.js";
 import {copyFor,PLAY_URL,MICROSOFT_URL,PLAYGAMA_URL,WEB_URL,ITCH_URL,MUSIC_URL,COVER,ART,gamePath} from "../promo-copy.js";
 import "./styles/KnottyPine.css";
+import WinterVillage from "./WinterVillage.jsx";
 
 const stores=[{name:"Google Play",url:PLAY_URL,copy:"install",primary:true},{name:"Microsoft Store",url:MICROSOFT_URL,copy:"microsoft",primary:false},{name:"Playgama",url:PLAYGAMA_URL,copy:"playgama",primary:false},{name:"Web",url:WEB_URL,copy:"play",primary:false},{name:"itch.io",url:ITCH_URL,copy:"itch",primary:false}];
 const languageNames={uk:"Українська",en:"English",fr:"Français","pt-BR":"Português",es:"Español",zh:"中文","ko-KP":"조선말",ar:"العربية",sa:"संस्कृतम्",de:"Deutsch",ja:"日本語",hv:"High Valyrian",qya:"Quenya"};
@@ -66,6 +67,7 @@ export default function KnottyPine(){
         <section className="kp-features"><div className="kp-art"><img src={ART} width="1254" height="1254" alt="" loading="lazy"/></div><div className="kp-feature-grid">{[[t.forest,t.forestDesc,"01","♨"],[t.magic,t.magicDesc,"02","✦"],[t.gift,t.giftDesc,"03","∞"]].map(([title,desc,n,icon])=><article key={n}><span className="kp-feature-number">{n}</span><span className="kp-feature-icon" aria-hidden="true">{icon}</span><h3>{title}</h3><p>{desc}</p></article>)}</div></section>
         <aside className="kp-credits"><p className="kp-kicker">{t.credits}</p><h2>MaxCringe × Sunmeat</h2><p>{t.creditsDesc}</p><a href="https://github.com/MaxCringe" target="_blank" rel="noopener noreferrer">MaxCringe · GitHub ↗</a></aside>
       </main>
+      <WinterVillage/>
       <footer className="kp-footer"><a href={getLanguagePath(language)}>← {t.home}</a><a href="/knotty-pine/privacy">{t.privacy}</a><span>KNOTTY PINE © MaxCringe</span></footer>
     </div>
 }
