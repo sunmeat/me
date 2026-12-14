@@ -1,0 +1,148 @@
+
+/* Seasonal decoration only. Existing theme, layout, and interaction layers remain intact. */
+html[data-winter] {
+    --winter-flake: #dcecff;
+    --winter-cap: #dcecff;
+    --winter-wire: #688397;
+    --winter-light-a: #f1cc89;
+    --winter-light-b: #a5d8c4;
+    --winter-light-c: #a9c8ef;
+    --winter-glow: #a8cbea;
+}
+html[data-winter] :where(body, .page, .sup-page, .kp-page, .dotnet-showcase) {
+    --winter-flake: color-mix(in srgb, var(--text, #ecedef) 64%, #9cbad6);
+    --winter-cap: color-mix(in srgb, #e6f3ff 78%, var(--text, #ecedef));
+    --winter-wire: color-mix(in srgb, var(--text-muted, #9aa3af) 50%, #587a90);
+    --winter-light-b: color-mix(in srgb, #b4ddd1 70%, var(--accent, #3ddc84));
+}
+html[data-winter][lang="ko-KP"] { --winter-light-a: #eac78c; --winter-light-c: #e8a3a4; }
+html[data-winter][lang="qya"] { --winter-light-a: #e5ce96; --winter-light-c: #c4dca1; }
+html[data-winter] .sup-page { --winter-light-a: #f2c3d9; --winter-light-c: #c9bdf4; }
+html[data-winter] .kp-page { --winter-light-a: #f7c38c; --winter-light-c: #e2a6b1; }
+html[data-winter]:is([data-theme="light"], .light) {
+    --winter-light-a: #b78035; --winter-light-c: #668ba9; --winter-glow: #779ab5;
+}
+html[data-winter] :is([data-theme="light"], .theme-light) {
+    --winter-flake: #7599b5; --winter-cap: #c6dcec; --winter-wire: #8796a3;
+    --winter-light-a: #b78035; --winter-light-b: #518d80; --winter-light-c: #668ba9;
+}
+
+/* One bounded viewport layer. Mostly edge particles, a few faint distant flakes. */
+.winter-snow {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    contain: strict;
+    pointer-events: none;
+    z-index: 3;
+    color: var(--winter-flake, #dcecff);
+}
+.winter-snow, .winter-snow * { pointer-events: none; }
+.winter-flake {
+    position: absolute;
+    top: -14px;
+    left: var(--snow-x);
+    width: var(--snow-size);
+    height: var(--snow-size);
+    opacity: 0;
+    animation: winter-fall var(--snow-duration) var(--snow-delay) linear infinite;
+}
+.winter-flake svg, .winter-flake i { display: block; width: 100%; height: 100%; }
+.winter-flake i { background: currentColor; border-radius: 50%; }
+@keyframes winter-fall {
+    0% { transform: translate3d(0,-10px,0) rotate(0); opacity: 0; }
+    10%, 90% { opacity: var(--snow-alpha); }
+    36% { transform: translate3d(var(--snow-drift),36vh,0) rotate(55deg); }
+    68% { transform: translate3d(calc(var(--snow-drift) * -.4),68vh,0) rotate(115deg); }
+    100% { transform: translate3d(var(--snow-drift),calc(100vh + 32px),0) rotate(180deg); opacity: 0; }
+}
+
+/* A fine scalloped cable and small frosted bulbs, drawn without external assets. */
+html[data-winter] :is(.nav, .sup-header, .kp-nav)::before,
+html[data-winter] :is(.nav, .sup-header, .kp-nav)::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 12px;
+    pointer-events: none;
+}
+html[data-winter] .kp-nav { position: relative; }
+html[data-winter] :is(.nav, .sup-header, .kp-nav)::before {
+    background: var(--winter-wire);
+    opacity: .44;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='12' viewBox='0 0 96 12'%3E%3Cpath d='M0 1Q24 11 48 1T96 1' fill='none' stroke='black' stroke-width='1'/%3E%3C/svg%3E") repeat-x top left / 96px 12px;
+}
+html[data-winter] :is(.nav, .sup-header, .kp-nav)::after {
+    background-image:
+        radial-gradient(ellipse 2.5px 3px at 12px 6px, var(--winter-light-a) 75%, transparent),
+        radial-gradient(circle 6px at 12px 6px, color-mix(in srgb, var(--winter-light-a) 22%, transparent), transparent),
+        radial-gradient(ellipse 2.5px 3px at 36px 6px, var(--winter-light-b) 75%, transparent),
+        radial-gradient(circle 6px at 36px 6px, color-mix(in srgb, var(--winter-light-b) 22%, transparent), transparent),
+        radial-gradient(ellipse 2.5px 3px at 60px 3px, var(--winter-light-c) 75%, transparent),
+        radial-gradient(circle 6px at 60px 3px, color-mix(in srgb, var(--winter-light-c) 22%, transparent), transparent),
+        radial-gradient(ellipse 2.5px 3px at 84px 3px, var(--winter-light-a) 75%, transparent);
+    background-size: 96px 12px;
+    opacity: .88;
+    animation: winter-lights 7s ease-in-out infinite alternate;
+}
+@keyframes winter-lights { from { opacity: .58; } to { opacity: .95; } }
+
+/* Soft asymmetrical snow drifts; use unused pseudo-elements, never the theme's own ornaments. */
+html[data-winter] :is(.hero__inner, .sup-hero, .kp-hero, .dn-hero,
+    .footer, .sup-footer, .kp-footer, .section--alt, .terminal,
+    .app-card, .site-card, .news__story) { position: relative; }
+
+html[data-winter] :is(.hero__inner, .sup-hero, .kp-hero, .dn-hero,
+    .footer, .sup-footer, .kp-footer, .section--alt)::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 16px;
+    background: var(--winter-cap);
+    opacity: .68;
+    pointer-events: none;
+    mask:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 18'%3E%3Cpath d='M0 0H220C200 1 193 4 177 4C150 4 144 10 123 10C100 10 99 5 76 7C51 9 47 16 28 16C12 16 9 10 0 11Z'/%3E%3C/svg%3E") left top / min(29%,220px) 100% no-repeat,
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 18'%3E%3Cpath d='M220 0H0C18 1 31 4 50 3C75 1 89 12 112 10C135 8 144 4 162 7C183 10 194 15 208 12L220 10Z'/%3E%3C/svg%3E") right top / min(29%,220px) 100% no-repeat;
+}
+html[data-winter] :is(.hero__inner, .sup-hero, .kp-hero, .dn-hero)::after {
+    top: -19px;
+    opacity: .54;
+}
+html[data-winter] .section--alt::after { height: 8px; opacity: .27; }
+html[data-winter] :is(.footer, .sup-footer, .kp-footer)::after { height: 19px; opacity: .76; }
+html[data-winter] :is(.footer, .sup-footer, .kp-footer)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--winter-glow) 11%, transparent), transparent 50%),
+        radial-gradient(ellipse at 88% 0%, color-mix(in srgb, var(--winter-light-a) 9%, transparent), transparent 44%);
+}
+html[data-winter] :is(.terminal, .site-card:nth-child(3n+1), .app-card:nth-child(4n+1), .news__story:nth-child(5n+1))::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    inset-inline-end: 10px;
+    width: min(27%, 92px);
+    height: 5px;
+    background: var(--winter-cap);
+    opacity: .46;
+    pointer-events: none;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 8'%3E%3Cpath d='M0 0H100Q90 6 75 5T52 3Q39 8 26 6T0 0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+
+html[data-winter-paused] .winter-flake, html[data-winter-paused] :is(.nav, .sup-header, .kp-nav)::after { animation-play-state: paused; }
+@media (max-width: 760px) {
+    .winter-flake:nth-child(n+13) { display: none; }
+    html[data-winter] :is(.nav, .sup-header, .kp-nav)::before,
+    html[data-winter] :is(.nav, .sup-header, .kp-nav)::after { height: 9px; }
+    html[data-winter] :is(.hero__inner, .sup-hero, .kp-hero, .dn-hero)::after { top: -12px; height: 9px; }
+    html[data-winter] :is(.footer, .sup-footer, .kp-footer)::after { height: 10px; }
+    html[data-winter] :is(.site-card, .app-card, .news__story)::after { height: 3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .winter-snow { display: none; }
+    html[data-winter] :is(.nav, .sup-header, .kp-nav)::after { animation: none !important; opacity: .78; }
+}
