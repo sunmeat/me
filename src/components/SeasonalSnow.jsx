@@ -1,10 +1,9 @@
 import {useEffect, useState} from "react";
-import {showSeasonalSnow, SNOW_END, createWinterFlakes} from "../seasonal-snow.js";
-
-const flakes = createWinterFlakes();
+import {showSeasonalSnow, SNOW_END} from "../seasonal-snow.js";
+import WinterSnowCanvas from "./WinterSnowCanvas.jsx";
 const allowed = import.meta.env.VITE_WINTER_DECOR !== "off";
 
-// A single application-wide effect; no canvas, frame callbacks or scroll listeners.
+// A single application-wide effect; owns the season and visibility flags.
 export default function SeasonalSnow() {
     const [enabled, setEnabled] = useState(() => allowed && showSeasonalSnow());
     useEffect(() => {
@@ -34,13 +33,5 @@ export default function SeasonalSnow() {
         };
     }, []);
     if (!enabled) return null;
-    return <div className="winter-snow" aria-hidden="true">
-        {flakes.map((flake, i) => <span className={"winter-flake winter-flake--depth-"+flake.depth} key={i} style={{
-            "--snow-x": flake.x + "%", "--snow-size": flake.size + "px",
-            "--snow-duration": flake.duration + "s", "--snow-delay": flake.delay + "s",
-            "--snow-drift": flake.drift + "px", "--snow-alpha": flake.alpha
-        }}>
-            <i/>
-        </span>)}
-    </div>;
+    return <WinterSnowCanvas/>;
 }
