@@ -1,4 +1,4 @@
-import {useId} from "react";
+import {useEffect,useId,useRef} from "react";
 
 const bulbs = [[0,31],[12,47],[-16,62],[24,76],[-31,92],[3,96],[35,112],[-43,132],[8,139],[-23,119],[16,118]];
 const palette = ["#ffdb92","#ff777d","#86efc1","#8dcfff"];
@@ -35,10 +35,10 @@ function Snowman({x,y}) {
         <ellipse cy="42" rx="26" ry="25" fill="#eaf6fc" stroke="#b0cbdc"/>
         <ellipse cy="7" rx="22" ry="21" fill="#f6fcff" stroke="#bed8e6"/>
         <path d="M-22 25Q0 36 23 24L24 34Q4 41-23 34Z" fill="#ba454c"/>
-        <path d="M15 29 25 32 33 56 19 58Z" fill="#9f3945"/><path d="m21 48 10-3" stroke="#f1b4a2" strokeWidth="3"/>
-        <path d="m-24 47-27-17m8 5-3-11m0 12-10 2M25 47l26-17m-8 5 3-11" fill="none" stroke="#7b5140" strokeWidth="3" strokeLinecap="round"/>
+        <g className="winter-scarf"><path d="M15 29 25 32 33 56 19 58Z" fill="#9f3945"/><path d="m21 48 10-3" stroke="#f1b4a2" strokeWidth="3"/></g>
+        <path d="m-24 47-27-17m8 5-3-11m0 12-10 2" fill="none" stroke="#7b5140" strokeWidth="3" strokeLinecap="round"/><g className="winter-snowman-wave"><path d="M25 47l26-17m-8 5 3-11" fill="none" stroke="#7b5140" strokeWidth="3" strokeLinecap="round"/></g>
         <path d="M-22-9H22V-3H-22Z" fill="#25364c"/><rect x="-16" y="-32" width="32" height="24" rx="3" fill="#283a51"/><path d="M-16-14H16v5h-32" fill="#b84d57"/>
-        <circle cx="-7" cy="4" r="2.5" fill="#293e50"/><circle cx="8" cy="4" r="2.5" fill="#293e50"/>
+        <g className="winter-eyes"><circle cx="-7" cy="4" r="2.5" fill="#293e50"/><circle cx="8" cy="4" r="2.5" fill="#293e50"/></g>
         <path d="m1 8 19 4L1 15Z" fill="#e9944d"/><path d="M-8 16Q0 21 8 16" stroke="#3e5263" fill="none" strokeWidth="1.8"/>
         {[43,57,74].map(c=><circle key={c} cy={c} r="2.9" fill="#43586a"/>)}
     </g>;
@@ -48,13 +48,12 @@ function Maiden({x,y}) {
         <ellipse cy="108" rx="30" ry="6" fill="#58738a" opacity=".23"/>
         <path d="M-14 27Q-28 62-31 101Q0 116 31 101L13 27Z" fill="#4785aa" stroke="#d7efff" strokeWidth="2"/>
         <path d="M0 29V106M-29 99Q0 112 29 99" stroke="#f4fbff" fill="none" strokeWidth="5"/>
-        <path d="M-13 35Q-28 42-37 61M13 35Q29 42 37 61" fill="none" stroke="#4785aa" strokeWidth="12" strokeLinecap="round"/>
-        <path d="M-37 60l-3 4M37 60l3 4" stroke="#f4fbff" strokeWidth="8" strokeLinecap="round"/>
-        <path d="M-15 13Q-22 28-17 43Q-8 50-5 31M15 13Q22 28 17 43Q8 50 5 31" fill="#e0bd83" stroke="#c69d65" strokeWidth="1.4"/>
+        <path d="M-13 35Q-28 42-37 61" fill="none" stroke="#4785aa" strokeWidth="12" strokeLinecap="round"/><path d="M-37 60l-3 4" stroke="#f4fbff" strokeWidth="8" strokeLinecap="round"/><g className="winter-maiden-wave"><path d="M13 35Q29 42 37 61" fill="none" stroke="#4785aa" strokeWidth="12" strokeLinecap="round"/><path d="M37 60l3 4" stroke="#f4fbff" strokeWidth="8" strokeLinecap="round"/></g>
+        <g className="winter-braids"><path d="M-15 13Q-22 28-17 43Q-8 50-5 31M15 13Q22 28 17 43Q8 50 5 31" fill="#e0bd83" stroke="#c69d65" strokeWidth="1.4"/></g>
         <ellipse cy="12" rx="15" ry="18" fill="#f2cfb4"/>
         <path d="M-19 4Q-17-18 0-25Q17-18 19 4Q0-1-19 4Z" fill="#75b3d6" stroke="#e9f8ff" strokeWidth="2"/>
         <path d="M-17 2Q0-5 17 2" stroke="#f8fdff" strokeWidth="5" strokeLinecap="round"/>
-        <circle cx="-5" cy="12" r="1.5" fill="#385169"/><circle cx="5" cy="12" r="1.5" fill="#385169"/>
+        <g className="winter-eyes winter-eyes--late"><circle cx="-5" cy="12" r="1.5" fill="#385169"/><circle cx="5" cy="12" r="1.5" fill="#385169"/></g>
         <path d="M-4 19Q0 22 4 19" stroke="#bd7778" fill="none" strokeWidth="1.4"/>
         <path d="M-14 29Q0 38 14 29" stroke="#fff" fill="none" strokeWidth="5"/>
         {[51,73,91].map(c=><g key={c} fill="none" stroke="#d1edff" strokeWidth="1.4"><path d={`M-12 ${c-4}l4 4-4 4-4-4Z M12 ${c-4}l4 4-4 4-4-4Z`}/></g>)}
@@ -62,17 +61,17 @@ function Maiden({x,y}) {
 }
 function Reindeer({x,y,scale=1}) {
     return <g transform={`translate(${x} ${y}) scale(${scale})`}>
-        <path d="M-25 13-38 46l5 3 22-30M12 15 23 45h6L24 9M-12 18-6 45H0L0 18M20 14l18 25 5-2-14-29" fill="none" stroke="#8e624b" strokeWidth="6" strokeLinecap="round"/>
-        <path d="M-31-7q-13-9-17-3l13 12" fill="#b58b6b"/>
+        <g className="winter-deer-leg winter-deer-leg--a"><path d="M-25 13-38 46l5 3 22-30M12 15 23 45h6L24 9" fill="none" stroke="#8e624b" strokeWidth="6" strokeLinecap="round"/></g><g className="winter-deer-leg winter-deer-leg--b"><path d="M-12 18-6 45H0L0 18M20 14l18 25 5-2-14-29" fill="none" stroke="#8e624b" strokeWidth="6" strokeLinecap="round"/></g>
+        <g className="winter-deer-tail"><path d="M-31-7q-13-9-17-3l13 12" fill="#b58b6b"/></g>
         <ellipse rx="37" ry="19" fill="#a77555" stroke="#6d4d3c" strokeWidth="1.4"/>
         <ellipse cx="-5" cy="5" rx="24" ry="11" fill="#c28e68"/>
-        <path d="M15-12Q23-23 26-39L42-35 41-7 26 6Z" fill="#af7f5e"/>
+        <g className="winter-deer-head"><path d="M15-12Q23-23 26-39L42-35 41-7 26 6Z" fill="#af7f5e"/>
         <ellipse cx="40" cy="-37" rx="18" ry="12" fill="#b88a67"/>
         <ellipse cx="53" cy="-34" rx="8" ry="6" fill="#d8b795"/>
         <path d="m29-45-13-13 16 3 6 9" fill="#a77555" stroke="#795740"/>
         <path d="M35-45 29-63 18-70M29-63 35-76M29-63 18-61M44-46 48-65 60-75M48-65 43-76M48-65 60-62" fill="none" stroke="#725744" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
         <circle cx="44" cy="-40" r="2" fill="#243041"/><circle cx="58" cy="-35" r="4" fill="#c95059"/>
-        <path d="m24-21 20 7" stroke="#9c3444" strokeWidth="5"/><circle cx="39" cy="-12" r="4" fill="#f4cc80"/>
+        <path d="m24-21 20 7" stroke="#9c3444" strokeWidth="5"/><circle cx="39" cy="-12" r="4" fill="#f4cc80"/></g>
         <path d="M-26-12Q-6 5 17-5" fill="none" stroke="#e1b35e" strokeWidth="2"/>
     </g>;
 }
@@ -83,8 +82,8 @@ function Santa({x,y}) {
         <path d="M-31 36Q-44 12-30-14Q-3-27 13 1L22 41Z" fill="#b63f50" stroke="#ed8383" strokeWidth="1.5"/>
         <path d="M-31 21Q-3 32 22 20" stroke="#3a3940" strokeWidth="8"/>
         <rect x="-10" y="22" width="12" height="8" rx="1" fill="#e7c276"/>
-        <path d="M-3-2Q18-5 37 18" fill="none" stroke="#ba4051" strokeWidth="13" strokeLinecap="round"/>
-        <path d="m31 14 7 6" stroke="#f1f7fb" strokeWidth="7" strokeLinecap="round"/>
+        <g className="winter-santa-wave"><path d="M-3-2Q18-5 37 18" fill="none" stroke="#ba4051" strokeWidth="13" strokeLinecap="round"/>
+        <path d="m31 14 7 6" stroke="#f1f7fb" strokeWidth="7" strokeLinecap="round"/></g>
         <ellipse cx="-7" cy="-22" rx="18" ry="19" fill="#edc4ab"/>
         <path d="M-24-23Q-30-6-17 8Q-4 17 10 5L15-18Q2-8-7-15Q-16-11-24-23Z" fill="#f4f8fa" stroke="#cbdce7"/>
         <path d="M-27-29Q-30-48-13-51Q2-53 16-33L-27-29Z" fill="#c84651"/>
@@ -94,10 +93,20 @@ function Santa({x,y}) {
         <path d="M-61 6q13 6 28-1" fill="none" stroke="#d8b174" strokeWidth="3"/>
     </g>;
 }
+const cardSnow=Array.from({length:18},(_,i)=>({x:(i*103+23)%560,y:(i*47+9)%220,r:i%5===0?2.1:1+(i%3)*.35,duration:5+(i%7),delay:-(i*.73)}));
+function CardSnow(){return <g fill="#f4fbff" className="winter-card-snow">{cardSnow.map((p,i)=><g key={i} transform={`translate(${p.x} ${p.y})`}><circle className="winter-card-flake" r={p.r} style={{"--card-fall":p.duration+"s","--card-delay":p.delay+"s"}}/></g>)}</g>}
 export default function WinterVillage(){
+    const villageRef=useRef(null);
+    useEffect(()=>{
+        const node=villageRef.current;
+        if(!node||!window.IntersectionObserver)return;
+        const observer=new IntersectionObserver(([entry])=>node.toggleAttribute("data-winter-visible",entry.isIntersecting),{rootMargin:"80px"});
+        observer.observe(node);
+        return ()=>observer.disconnect();
+    },[]);
     const id=useId();
     const sky=id+"sky",snow=id+"snow",halo=id+"halo";
-    return <div className="winter-village" aria-hidden="true">
+    return <div className="winter-village" ref={villageRef} data-winter-visible="" aria-hidden="true">
         <svg viewBox="0 0 560 220" focusable="false" xmlns="http://www.w3.org/2000/svg">
             <defs>
                 <linearGradient id={sky} x2="0" y2="1"><stop stopColor="#203e5e" stopOpacity=".08"/><stop offset="1" stopColor="#668da9" stopOpacity=".55"/></linearGradient>
@@ -105,7 +114,7 @@ export default function WinterVillage(){
                 <radialGradient id={halo}><stop stopColor="#f8d69a" stopOpacity=".32"/><stop offset="1" stopColor="#e9bd78" stopOpacity="0"/></radialGradient>
             </defs>
             <rect width="560" height="220" rx="18" fill={`url(#${sky})`}/>
-            <circle cx="288" cy="95" r="108" fill={`url(#${halo})`}/>
+            <circle className="winter-card-halo" cx="288" cy="95" r="108" fill={`url(#${halo})`}/>
             <path d="M0 145Q72 97 150 140T310 123Q420 103 560 143V220H0Z" fill="#bed5e5" opacity=".63"/>
             <Tree x={35} y={48} scale={.69} muted/><Tree x={112} y={62} scale={.58} muted/><Tree x={475} y={51} scale={.7} muted/><Tree x={535} y={67} scale={.58} muted/>
             <path d="M0 167Q85 147 155 173T320 165Q440 140 560 172V220H0Z" fill={`url(#${snow})`}/>
@@ -113,6 +122,7 @@ export default function WinterVillage(){
             <Tree x={280} y={29} scale={1.13} decorated/>
             <Snowman x={134} y={91}/><Maiden x={428} y={88}/>
             <path d="M8 212Q90 199 177 211M380 213Q450 195 550 209" stroke="#a7c6db" strokeWidth="2" fill="none" opacity=".6"/>
+            <CardSnow/>
         </svg>
         <svg viewBox="0 0 560 220" focusable="false" xmlns="http://www.w3.org/2000/svg">
             <defs>
@@ -127,10 +137,10 @@ export default function WinterVillage(){
             <path d="M0 201Q115 176 220 199T440 195Q501 185 560 200V220H0Z" fill="#f5fbff" opacity=".75"/>
             <ellipse cx="115" cy="196" rx="85" ry="7" fill="#5d829d" opacity=".23"/>
             <ellipse cx="366" cy="193" rx="110" ry="6" fill="#5d829d" opacity=".21"/>
-            <path d="M151 137Q215 142 260 130T405 117M151 145Q219 151 278 138T411 124" fill="none" stroke="#9e754c" strokeWidth="1.8"/>
-            <Santa x={95} y={119}/>
-            <Reindeer x={282} y={145} scale={1.04}/><Reindeer x={423} y={142} scale={1.02}/>
+            <g className="winter-sleigh-team"><path d="M151 137Q215 142 260 130T405 117M151 145Q219 151 278 138T411 124" fill="none" stroke="#9e754c" strokeWidth="1.8"/><Santa x={95} y={119}/>
+            <Reindeer x={282} y={145} scale={1.04}/><Reindeer x={423} y={142} scale={1.02}/></g>
             <path d="M9 215Q110 203 180 211M344 213Q466 204 555 214" stroke="#abc9dd" fill="none" strokeWidth="2"/>
+            <CardSnow/>
         </svg>
     </div>;
 }
