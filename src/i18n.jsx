@@ -1,3 +1,4 @@
+import {ITALIAN} from "./italian-copy.js";
 import React, {createContext, useContext, useEffect, useState} from "react";
 import {MEDITATION_TRANSLATIONS} from "./meditation-i18n.js";
 import {DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES, getLanguageFromPath, getLanguagePath, isDotnetPath, getDotnetPath} from "./language-routing.js";
@@ -111,6 +112,11 @@ export function LanguageProvider({children}) {
                 ? "Aplicativos Android nativos e desenvolvimento web full-stack. Projetos publicados. Em Orléans, França."
                 : "Native Android apps end-to-end + full-stack web. Live side projects. Based in Orléans, France.");
         updateMeta('meta[property="og:locale"]', language === "uk" ? "uk_UA" : language === "fr" ? "fr_FR" : language === "pt-BR" ? "pt_BR" : language === "es" ? "es_ES" : language === "ru" ? "ru_RU" : language === "ko-KP" ? "ko_KP" : language === "zh" ? "zh_CN" : language === "ar" ? "ar_AR" : language === "de" ? "de_DE" : language === "ja" ? "ja_JP" : language === "hv" ? "en_US" : "en_US");
+        if (language === "it") {
+            const title="Oleksandr Zahoruiko — Sviluppatore Android e Full-Stack | Orléans, Francia";
+            const description="Ingegnere del software e docente con oltre 19 anni di esperienza. Applicazioni Android, sviluppo web e progetti open source.";
+            document.title=title; for(const key of ["title","og:title","twitter:title"]) updateMeta('meta[property="'+key+'"],meta[name="'+key+'"]',title); for(const key of ["description","og:description","twitter:description"]) updateMeta('meta[property="'+key+'"],meta[name="'+key+'"]',description); updateMeta('meta[property="og:locale"]', "it_IT");
+        }
         if (language === "uk") {
             updateMeta('meta[name="description"]', "Інженер-програміст і викладач в Орлеані. Створюю Android-застосунки та full-stack вебпроєкти. Понад 19 років у розробці й освіті. Відкритий до співпраці.");
             updateMeta('meta[property="og:title"]', "Олександр Загоруйко — Android та Full-Stack розробник");
@@ -4620,9 +4626,9 @@ Object.assign(AR, {
   "Get in touch": "تواصل معي",
   "Orléans, France": "أورليان، فرنسا"
 });
-const TRANSLATIONS = { uk: UK, fr: FR, "pt-BR": PT_BR, es: ES, ru: RU, zh: ZH, "ko-KP": KP, ar: AR, sa: SA, od: OD, de: DE, ja: JA, hv: HV, qya: QUENYA, av: AV, cu: CU };
+const TRANSLATIONS = { it: ITALIAN, uk: UK, fr: FR, "pt-BR": PT_BR, es: ES, ru: RU, zh: ZH, "ko-KP": KP, ar: AR, sa: SA, od: OD, de: DE, ja: JA, hv: HV, qya: QUENYA, av: AV, cu: CU };
 
-const RESUME_COPY={uk:"Завантажити резюме (PDF)",fr:"Télécharger le CV (PDF)","pt-BR":"Baixar currículo (PDF)",es:"Descargar currículum (PDF)",ru:"Скачать резюме (PDF)",zh:"下载简历 (PDF)","ko-KP":"리력서 내려받기 (PDF)",ar:"تنزيل السيرة الذاتية (PDF)",sa:"जीवनवृत्तं अवतारयतु (PDF)",de:"Lebenslauf herunterladen (PDF)",ja:"履歴書をダウンロード (PDF)",hv:"Download résumé (PDF)",qya:"Download résumé (PDF)",od:"Скачать резюме (PDF)",av:"Скачать резюме (PDF)",cu:"Съхранити житїе (PDF)"};
+const RESUME_COPY={it:"Scarica il curriculum (PDF)",uk:"Завантажити резюме (PDF)",fr:"Télécharger le CV (PDF)","pt-BR":"Baixar currículo (PDF)",es:"Descargar currículum (PDF)",ru:"Скачать резюме (PDF)",zh:"下载简历 (PDF)","ko-KP":"리력서 내려받기 (PDF)",ar:"تنزيل السيرة الذاتية (PDF)",sa:"जीवनवृत्तं अवतारयतु (PDF)",de:"Lebenslauf herunterladen (PDF)",ja:"履歴書をダウンロード (PDF)",hv:"Download résumé (PDF)",qya:"Download résumé (PDF)",od:"Скачать резюме (PDF)",av:"Скачать резюме (PDF)",cu:"Съхранити житїе (PDF)"};
 for(const [language,copy]of Object.entries(RESUME_COPY))if(TRANSLATIONS[language])TRANSLATIONS[language]["Download résumé (PDF)"]=copy;
 
 const PROJECT_TRANSLATIONS = {
@@ -5568,7 +5574,18 @@ function localizeJapaneseTerms(value) {
     return [...terms].sort((a, b) => b[0].source.length - a[0].source.length).reduce((result, [pattern, replacement]) => result.replace(pattern, replacement), value);
 }
 
+const translationCache = new Map();
 export function translateString(value, language, textual = true) {
+    if (typeof value !== "string" || !value.trim()) return value;
+    const key=language+"\u0000"+textual+"\u0000"+value;
+    if(translationCache.has(key)) return translationCache.get(key);
+    let translated;
+    try { translated=translateUncached(value,language,textual); } catch (error) { console.warn("Translation fallback",language,error); translated=value; }
+    if(translationCache.size>=5000)translationCache.clear();
+    translationCache.set(key,translated);
+    return translated;
+}
+function translateUncached(value, language, textual = true) {
     const dictionary = TRANSLATIONS[language];
     if (!dictionary) return value;
     const normalized = normalize(value);
@@ -5606,7 +5623,7 @@ const TECHNICAL_PROPS = ["type", "role", "language", "target", "rel", "method", 
 
 function translateValue(value, language, key = "") {
     if (typeof value === "string") {
-        if (["href", "src", "srcSet", "id", "className", "key", "ref", "style", "url", "link", "date", "mono", "icon", "country"].includes(key)) return value;
+        if (TECHNICAL_PROPS.includes(key) || key.startsWith("data-") || /^aria-(?!label$|description$)/.test(key) || ["fill","stroke","d","viewBox","transform","xmlns","clipPath","mask","preserveAspectRatio","strokeLinecap","strokeLinejoin","offset","stopColor","fillRule","clipRule","download","rel","dir","lang","href", "src", "srcSet", "id", "className", "key", "ref", "style", "url", "link", "date", "mono", "icon", "country"].includes(key)) return value;
         return translateString(value, language, !TECHNICAL_PROPS.includes(key));
     }
     if (Array.isArray(value)) return value.map((item) => translateValue(item, language, key));
