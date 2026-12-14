@@ -35,12 +35,12 @@ export default function SeasonalSnow() {
     }, []);
     if (!enabled) return null;
     return <div className="winter-snow" aria-hidden="true">
-        {flakes.map((flake, i) => <span className="winter-flake" key={i} style={{
+        {flakes.map((flake, i) => <span className={"winter-flake winter-flake--depth-"+flake.depth} key={i} style={{
             "--snow-x": flake.x + "%", "--snow-size": flake.size + "px",
             "--snow-duration": flake.duration + "s", "--snow-delay": flake.delay + "s",
             "--snow-drift": flake.drift + "px", "--snow-alpha": flake.alpha
         }}>
-            {flake.crystal ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" focusable="false"><path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 5l3 3 3-3M9 19l3-3 3 3M4 10l4-1-1-4M20 14l-4 1 1 4M4 14l4 1-1 4M20 10l-4-1 1-4"/></svg> : <i/>}
+            <i/>
         </span>)}
     </div>;
 }
