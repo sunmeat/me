@@ -6,8 +6,8 @@ import "./styles/KnottyPine.css";
 import WinterVillage from "./WinterVillage.jsx";
 
 const stores=[{name:"Google Play",url:PLAY_URL,copy:"install",primary:true},{name:"Microsoft Store",url:MICROSOFT_URL,copy:"microsoft",primary:false},{name:"Playgama",url:PLAYGAMA_URL,copy:"playgama",primary:false},{name:"Web",url:WEB_URL,copy:"play",primary:false},{name:"itch.io",url:ITCH_URL,copy:"itch",primary:false}];
-const languageNames={uk:"Українська",en:"English",fr:"Français","pt-BR":"Português",es:"Español",zh:"中文","ko-KP":"조선말",ar:"العربية",sa:"संस्कृतम्",de:"Deutsch",ja:"日本語",hv:"High Valyrian",qya:"Quenya"};
-const countries={uk:"ua",en:"us",fr:"fr","pt-BR":"br",es:"es",zh:"cn","ko-KP":"kp",ar:"sa",sa:"in",de:"de",ja:"jp"};
+const languageNames={uk:"Українська",en:"English",fr:"Français",it:"Italiano","pt-BR":"Português",es:"Español",zh:"中文","ko-KP":"조선말",ar:"العربية",sa:"संस्कृतम्",de:"Deutsch",ja:"日本語",hv:"High Valyrian",qya:"Quenya"};
+const countries={uk:"ua",en:"us",fr:"fr",it:"it","pt-BR":"br",es:"es",zh:"cn","ko-KP":"kp",ar:"sa",sa:"in",de:"de",ja:"jp"};
 function GameFlag({language}){
     const country=countries[language];
     return country?<img className="kp-lang__flag" src={`https://flagcdn.com/w40/${country}.png`} srcSet={`https://flagcdn.com/w80/${country}.png 2x`} width="26" height="18" alt=""/>:<span className="kp-lang__flag" aria-hidden="true">{language==="hv"?"🐉":"🍃"}</span>;
