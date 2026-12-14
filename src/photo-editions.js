@@ -6,7 +6,7 @@ export const PHOTO_SOURCES = Object.freeze({
     en: ["/3040b08e-60cf-4135-9e08-b9488c39fbd4.png"],
     uk: ["/d56f81e4-57ff-436b-8b3f-9e7d4b784329.png"],
     fr: [AVATAR_URL],
-    it: [AVATAR_URL],
+    it: ["/file_00000000e8608210898c76001537f0f9.png"],
     es: ["/Матадор с гитарой на арене.png"],
     "pt-BR": ["/Солнечный Рио с видом на Христа-Искупителя.png"],
     de: ["/39d2c09e-2982-4516-a791-b86496d10b8a.png"],
