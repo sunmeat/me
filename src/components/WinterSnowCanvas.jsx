@@ -45,7 +45,7 @@ export default function WinterSnowCanvas(){
         function resize(){
             const oldW=width,oldH=height;
             width=Math.max(1,window.innerWidth);height=Math.max(1,window.innerHeight);
-            const dpr=Math.min(window.devicePixelRatio||1,mobile.matches?1.25:1.5);
+            const dpr=Math.min(window.devicePixelRatio||1,mobile.matches ? .65 : .8,Math.sqrt(650000/(width*height)));
             canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
             ctx.setTransform(dpr,0,0,dpr,0,0);
             const count=mobile.matches?WINTER_CANVAS_MOBILE:WINTER_CANVAS_DESKTOP;
@@ -60,8 +60,8 @@ export default function WinterSnowCanvas(){
             if(document.hidden||reduced.matches)return;
             frame=requestAnimationFrame(draw);
             if(!last){last=now;painted=now;return;}
-            if(now-painted<32)return; // at most about 30 painted frames per second
-            const dt=Math.min(.08,(now-last)/1000);
+            if(now-painted<48)return; // at most about 30 painted frames per second
+            const dt=Math.min(.12,(now-last)/1000);
             last=now;painted=now;elapsed+=dt;
             const weather=winterWeatherAt(elapsed);
             ctx.clearRect(0,0,width,height);
