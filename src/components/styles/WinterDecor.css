@@ -22,6 +22,7 @@ html[data-winter] .kp-page { --winter-light-a: #f7c38c; --winter-light-c: #e2a6b
 html[data-winter]:is([data-theme="light"], .light) {
     --winter-light-a: #b78035; --winter-light-c: #668ba9; --winter-glow: #779ab5;
 }
+html[data-winter]:is([data-theme="light"], .light) :where(body, .page, .sup-page, .kp-page, .dotnet-showcase),
 html[data-winter] :is([data-theme="light"], .theme-light) {
     --winter-flake: #7599b5; --winter-cap: #c6dcec; --winter-wire: #8796a3;
     --winter-light-a: #b78035; --winter-light-b: #518d80; --winter-light-c: #668ba9;
@@ -117,8 +118,15 @@ html[data-winter] :is(.footer, .sup-footer, .kp-footer)::before {
     inset: 0;
     pointer-events: none;
     background:
+        radial-gradient(circle 2px at 12px 5px, var(--winter-light-a) 70%, transparent),
+        radial-gradient(circle 2px at 36px 5px, var(--winter-light-b) 70%, transparent),
+        radial-gradient(circle 2px at 60px 5px, var(--winter-light-c) 70%, transparent),
         radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--winter-glow) 11%, transparent), transparent 50%),
         radial-gradient(ellipse at 88% 0%, color-mix(in srgb, var(--winter-light-a) 9%, transparent), transparent 44%);
+    background-size: 72px 10px, 72px 10px, 72px 10px, 100% 100%, 100% 100%;
+    background-position: bottom, bottom, bottom, center, center;
+    background-repeat: repeat-x, repeat-x, repeat-x, no-repeat, no-repeat;
+    opacity: .76;
 }
 html[data-winter] :is(.terminal, .site-card:nth-child(3n+1), .app-card:nth-child(4n+1), .news__story:nth-child(5n+1))::after {
     content: "";
