@@ -1,5 +1,6 @@
 // Explicit card translations; High Valyrian and Quenya are experimental adaptations.
 export const ODESA_WALKS_COPY = {
+  "it": ["Simulatore di città 3D","Esplora una ricostruzione 3D di Odesa nel browser: strade storiche, monumenti, trasporti pubblici e costa del Mar Nero.","Online","Visita"],
     "en": [
         "3D City Simulator",
         "Explore a 3D recreation of Odesa in your browser. Walk through historic streets, discover landmarks, ride public transport and enjoy the Black Sea coast.",
