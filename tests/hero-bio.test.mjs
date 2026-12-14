@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {HERO_BIO} from "../src/hero-bio.js";
 
 test("Hero prioritizes backend and frontend before Android in both editions", () => {
-    assert.equal(Object.keys(HERO_BIO).length, 13);
+    assert.equal(Object.keys(HERO_BIO).length, 14);
     for (const text of Object.values(HERO_BIO)) assert.match(text, /[7७]/u);
     for (const language of ["uk","en"]) {
         const text=HERO_BIO[language];
