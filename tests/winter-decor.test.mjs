@@ -20,3 +20,20 @@ test("season shuts off at the Kyiv cutoff", () => {
     assert.equal(showSeasonalSnow(SNOW_END - 1), true);
     assert.equal(showSeasonalSnow(SNOW_END), false);
 });
+
+test("weather interpolates continuously between calm and flurry", async () => {
+    const {winterWeatherAt, WINTER_WEATHER_CYCLE, WINTER_CANVAS_DESKTOP, WINTER_CANVAS_MOBILE} = await import("../src/seasonal-snow.js");
+    assert.equal(WINTER_CANVAS_DESKTOP,160);
+    assert.equal(WINTER_CANVAS_MOBILE,66);
+    assert.equal(winterWeatherAt(0).wind,0);
+    assert.equal(winterWeatherAt(37).density,1);
+    assert.ok(winterWeatherAt(37).wind > 100);
+    assert.ok(winterWeatherAt(56).wind < 0);
+    assert.deepEqual(winterWeatherAt(WINTER_WEATHER_CYCLE),winterWeatherAt(0));
+    for(let t=0;t<WINTER_WEATHER_CYCLE;t+=.25){
+        const w=winterWeatherAt(t);
+        assert.ok(w.density>=.3&&w.density<=1);
+        assert.ok(Math.abs(w.wind-winterWeatherAt(t+.01).wind)<1);
+        assert.ok(w.fall>=.7&&w.fall<=1.5);
+    }
+});
