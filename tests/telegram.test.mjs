@@ -428,3 +428,19 @@ test("unapproved or missing original uses the publisher preview without download
         assert.equal(calls, 1);
     }
 });
+
+
+test("publisher RSS image goes to Telegram sendPhoto directly without a server download allowlist", async () => {
+    const article = item(1, { imageUrl: "https://cdn.example.org/story.jpg", imageKind: "rss", providerId: "editorial-rss" });
+    const message = formatPublication(article, start);
+    const calls = [];
+    const result = await sendPublication(article, message, config(), {
+        download: async () => assert.fail("No unapproved server download"),
+        fetcher: async (url, { body }) => {
+            calls.push([url.split("/").at(-1), JSON.parse(body).photo]);
+            return ok();
+        },
+    });
+    assert.equal(result.status, "published");
+    assert.deepEqual(calls, [["sendPhoto", article.imageUrl]]);
+});

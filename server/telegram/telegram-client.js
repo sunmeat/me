@@ -84,7 +84,7 @@ export async function sendPublication(article, message, config, {
     let candidate = article;
     if (remaining() > 8500 && mayEnrich(article)) {
         const metadata = await loadMetadata(article, store).catch(() => ({}));
-        if (metadata?.imageUrl) candidate = { ...article, imageUrl: metadata.imageUrl };
+        if (metadata?.imageUrl) candidate = { ...article, imageUrl: metadata.imageUrl, imageKind: "metadata" };
     }
     const options = resolveNewsImages(candidate, { format: "png" });
     const { text, ...content } = message;
@@ -99,19 +99,32 @@ export async function sendPublication(article, message, config, {
         return { status: "published", messageId };
     };
     const original = options.find(option => option.original);
+    const directFeedImage = candidate.imageKind === "rss" && ["official-rss", "editorial-rss"].includes(candidate.providerId);
     if (original && remaining() > 5500) {
         const host = new URL(original.src).hostname;
+        let uploadRejected = false;
         if (!config.imageHosts.has(host)) {
-            log("image_skipped", { reason: "unapproved_host", host });
+            log("image_download_skipped", { reason: "unapproved_host", host });
         } else {
             const photo = await download(original.src, config.imageHosts, undefined, {
                 timeoutMs: Math.min(6000, Math.max(1, remaining() - 5000)), log,
             }).catch(() => null);
             if (photo) {
                 const result = await send("sendPhoto", { ...base, caption: text }, photo);
-                if (result.status !== "bad-photo") return result;
+                if (result.status !== "bad-photo") {
+                    log("image_delivery", { mode: "original_upload", host, status: result.status });
+                    return result;
+                }
+                uploadRejected = true;
                 log("photo_fallback", { reason: "telegram_bad_photo", host });
             } else log("image_skipped", { reason: "download_rejected", host });
+        }
+        // Publisher-provided RSS media goes directly to Telegram, not to our server.
+        if (!uploadRejected && (directFeedImage || config.imageHosts.has(host)) && remaining() > 5000) {
+            const result = await send("sendPhoto", { ...base, caption: text }, original.src);
+            log("image_delivery", { mode: "original_url", host, status: result.status });
+            if (result.status !== "bad-photo") return result;
+            log("photo_fallback", { reason: "telegram_bad_photo_url", host });
         }
     } else log("image_skipped", { reason: original ? "deadline" : "missing_original" });
     // Telegram's own link preview can display the publisher's cover without reuploading it.
