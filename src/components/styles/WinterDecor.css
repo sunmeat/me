@@ -387,3 +387,48 @@ html[data-winter-paused] :is(.winter-garland-bulb i,.winter-village *),
 @keyframes winter-sleigh-ride { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-2.3px)} }
 .winter-deer-leg { animation-duration:1.05s; }
 @media(prefers-reduced-motion:reduce){ .winter-travel-bg,.winter-travel-ground,.winter-sleigh-team { animation:none!important; } }
+
+
+/* Continuous garland: no tiled mask or hard clipping of the light halos. */
+html[data-winter] .winter-garland {
+    display:grid; grid-template-columns:repeat(48,minmax(0,1fr));
+    align-items:start; justify-items:stretch;
+    inset:0 14px auto; height:42px; overflow:visible;
+    padding:0; pointer-events:none;
+}
+html[data-winter] .winter-garland--bottom { inset:auto 14px 0; transform:rotate(180deg); }
+.winter-garland::before {
+    content:none; mask:none; background:none;
+}
+.winter-garland-bulb,
+.winter-garland-bulb:nth-child(2n) {
+    width:100%; height:30px; margin-top:0;
+}
+.winter-garland-bulb::before {
+    width:calc(100% + 1px); height:9px; left:0; top:0;
+    border:0; border-bottom:1.5px solid #718578;
+    border-radius:0 0 50% 50%; background:none; box-shadow:none;
+}
+.winter-garland-bulb::after {
+    content:""; position:absolute; left:50%; top:8px;
+    width:5px; height:5px; transform:translateX(-50%);
+    border-radius:2px 2px 0 0; background:#76877c;
+}
+.winter-garland-bulb i {
+    left:50%; top:12px; width:8px; height:12px;
+    transform:translateX(-50%);
+    box-shadow:0 0 4px 1px var(--bulb-color),0 0 10px 2px color-mix(in srgb,var(--bulb-color) 62%,transparent);
+}
+html[data-winter] :is(.nav,.sup-header,.kp-nav) { padding-block-start:24px; }
+html[data-winter] :is(.footer,.sup-footer,.kp-footer) { padding-block-end:36px; }
+@media(max-width:1000px){
+    html[data-winter] .winter-garland { grid-template-columns:repeat(32,minmax(0,1fr)); }
+    .winter-garland-bulb:nth-child(n+33){display:none;}
+}
+@media(max-width:760px){
+    html[data-winter] .winter-garland { grid-template-columns:repeat(16,minmax(0,1fr)); height:38px; }
+    .winter-garland-bulb:nth-child(n+17){display:none;}
+    .winter-garland-bulb i{width:7px;height:11px;}
+    html[data-winter] :is(.nav,.sup-header,.kp-nav){padding-block-start:22px;}
+    html[data-winter] :is(.footer,.sup-footer,.kp-footer){padding-block-end:34px;}
+}
