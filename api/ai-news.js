@@ -57,7 +57,7 @@ async function overview(store) {
   const articles = Object.values(days).reduce((n, d) => n + (d.articles || 0), 0);
   const spent = Object.values(days).reduce((n, d) => n + (d.operations?.articles || 0), 0);
   return {
-    settings: { ...cfg, effectiveMode: cfg.reason ? "classic" : cfg.mode, model: editorModel, lastFallback: state.lastFallback || null, stop: !!state.stop, paused: !!state.paused },
+    settings: { ...cfg, effectiveMode: cfg.reason && cfg.mode !== "classic" ? "waiting" : cfg.mode, model: editorModel, lastFallback: state.lastFallback || null, stop: !!state.stop, paused: !!state.paused },
     budget: {
       averageArticleUSD: articles ? spent / articles / 1e6 : null,
       perThousandUSD: articles ? spent / articles / 1000 : null,
