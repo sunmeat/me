@@ -1,11 +1,10 @@
 const $ = (s) => document.querySelector(s),
-  main = $("main"),
-  nav = $("nav");
-let ru = false,
-  auth, authSdk,
+  main = $("#desk-main"),
+  nav = $("#desk-nav");
+let auth, authSdk,
   state,
   page = 0;
-const t = (s) => s.split("|")[Number(ru)] || s.split("|")[0];
+const t = (s) => s.split("|")[0];
 function node(parent, tag, label = "", cls = "") {
   const e = document.createElement(tag);
   e.textContent = label;
@@ -37,7 +36,7 @@ function field(parent, name, value = "", type = "text", options = []) {
 }
 const msg = (s) => ($("#status").textContent = t(s));
 async function api(action, data = {}) {
-  msg("Зачекайте…|Подождите…");
+  msg("Зачекайте…");
   try {
     const token = await auth.currentUser?.getIdToken();
     if (!token) throw Error("Sign in required");
@@ -52,7 +51,7 @@ async function api(action, data = {}) {
     msg("");
     return value;
   } catch {
-    msg("Перевірте доступ, поля або стан черги|Проверьте доступ, поля или состояние очереди");
+    msg("Перевірте доступ, поля або стан черги");
     throw Error("Request unavailable");
   }
 }
@@ -61,35 +60,51 @@ async function refresh() {
   render();
 }
 const names = [
-  "Огляд|Обзор",
-  "Редакція|Редакция",
-  "Черга|Очередь",
-  "Написати статтю|Написать статью",
-  "Рекомендації|Рекомендации",
-  "Мої правила|Мои правила",
-  "Джерела|Источники",
-  "Архів випусків|Архив выпусков",
-  "Виправлення|Исправления",
-  "Бюджет|Бюджет",
-  "Аналітика|Аналитика",
-  "Стан системи|Состояние системы",
-  "Сховище|Хранилище",
-  "Налаштування|Настройки",
+  "Огляд",
+  "Редакція",
+  "Черга",
+  "Написати статтю",
+  "Рекомендації",
+  "Мої правила",
+  "Джерела",
+  "Архів випусків",
+  "Виправлення",
+  "Бюджет",
+  "Аналітика",
+  "Стан системи",
+  "Сховище",
+  "Налаштування",
 ];
 function login() {
   main.replaceChildren();
   nav.replaceChildren();
-  const b = box();
-  node(b, "h1", t("Вхід редактора|Вход редактора"));
-  node(b, "p", t("Приватна редакція Alex News. Увійдіть дозволеним Google-акаунтом.|Частная редакция Alex News. Войдите разрешённым Google-аккаунтом."));
-  const signIn = button(b, "G · Увійти через Google|G · Войти через Google", async () => {
+  $("#desk-layout").classList.add("is-login");
+  const b = node(main, "section", "", "desk-login");
+  node(b,"span","$ alex-news --auth","desk-eyebrow");
+  node(b,"div","ALEX NEWS","desk-wordmark");
+  node(b,"h1","Редакція нового покоління");
+  node(b,"p","Керуйте новинами, дайджестами та редакційною політикою в одному просторі. Вхід доступний лише авторизованому редактору.");
+  const signIn = button(b, "Увійти через Google", async () => {
+    msg("");
     try {
       const provider = new authSdk.GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "select_account" });
       await authSdk.signInWithPopup(auth, provider);
-    } catch { msg("Не вдалося увійти через Google|Не удалось войти через Google"); }
-  });
+    } catch (error) {
+      const messages = {
+        "auth/popup-closed-by-user":"Вікно входу закрито. Спробуйте ще раз.",
+        "auth/popup-blocked":"Дозвольте спливні вікна в браузері.",
+        "auth/unauthorized-domain":"Домен sunmeat.dev не авторизований у Firebase Authentication.",
+        "auth/operation-not-allowed":"Увімкніть Google у Firebase Authentication.",
+      };
+      msg(messages[error?.code] || ("Не вдалося увійти через Google" + (error?.code ? " ("+error.code+")" : "")));
+    }
+  }, "google-signin");
+  const img = document.createElement("img");
+  img.src="/google-signin.svg";img.alt="";img.width=22;img.height=22;
+  signIn.prepend(img);
   signIn.disabled = !auth;
+  node(b,"small","Захищений вхід · Firebase Authentication","desk-security");
 }
 async function initAuth() {
   login();
@@ -97,17 +112,19 @@ async function initAuth() {
     const r = await fetch("/api/ai-news", { cache: "no-store" });
     if (!r.ok) throw Error("Configuration");
     const config = await r.json();
+    if (config.projectId !== "sunmeat-news" || config.authDomain !== "sunmeat-news.firebaseapp.com") throw Error("Wrong project");
     const sdk = "https://www.gstatic.com/firebasejs/11.10.0/";
     const appSdk = await import(sdk + "firebase-app.js");
     authSdk = await import(sdk + "firebase-auth.js");
     auth = authSdk.getAuth(appSdk.initializeApp(config));
+    auth.languageCode = "uk";
     await authSdk.setPersistence(auth, authSdk.browserSessionPersistence);
     authSdk.onAuthStateChanged(auth, async user => {
       if (!user) { state = null; login(); return; }
       try { await refresh(); }
-      catch { state = null; login(); msg("Немає доступу або сервер недоступний|Нет доступа или сервер недоступен"); }
+      catch { state = null; login(); msg("Немає доступу або сервер недоступний"); }
     });
-  } catch { msg("Firebase недоступний. Перевірте налаштування.|Firebase недоступен. Проверьте настройки."); }
+  } catch { msg("Конфігурація Firebase sunmeat-news недоступна. Перевірте вебзастосунок у налаштуваннях проєкту."); }
 }
 function exportJson(name, data) {
   const a = document.createElement("a");
@@ -135,7 +152,7 @@ function preview(parent, a) {
     link.rel = "noreferrer";
   }
 }
-const agree = () => confirm(t("Підтвердити дію?|Подтвердить действие?"));
+const agree = () => confirm(t("Підтвердити дію?"));
 function editor(doc = {}, item) {
   const b = box(),
     a = doc.data || {},
@@ -166,38 +183,38 @@ function editor(doc = {}, item) {
     page === 4 ? state.formats[1] : page === 8 ? state.formats[4] : "AI_TOOLS",
   );
   add("url", "URL", "url");
-  button(b, "Завантажити опис|Загрузить описание", async () => {
+  button(b, "Завантажити опис", async () => {
     const d = await api("extract", { url: inputs.url.value });
     if (d.excerpt) inputs.summary.value = d.excerpt;
     if (d.imageUrl) inputs.imageUrl.value = d.imageUrl;
   });
   add("headline", "Заголовок");
   add("summary", "Текст", "area");
-  add("editorialTake", "Думка редакції|Мнение редакции", "area");
-  add("imageUrl", "Зображення|Изображение", "url");
-  add("priority", "Пріоритет|Приоритет", "number", [], "80");
-  add("originalId", "Telegram ID для виправлення|Telegram ID для исправления", "number", [], "0");
+  add("editorialTake", "Думка редакції", "area");
+  add("imageUrl", "Зображення", "url");
+  add("priority", "Пріоритет", "number", [], "80");
+  add("originalId", "Telegram ID для виправлення", "number", [], "0");
   if (!item) {
     for (const [k, n] of Object.entries({
-      purpose: "Призначення|Назначение",
-      interest: "Чим зацікавив|Чем заинтересовал",
-      advantages: "Переваги|Преимущества",
-      limitations: "Обмеження|Ограничения",
-      free: "Безкоштовний тариф|Бесплатный тариф",
-      price: "Ціна|Цена",
-      audience: "Аудиторія|Аудитория",
-      experience: "Досвід|Опыт",
+      purpose: "Призначення",
+      interest: "Чим зацікавив",
+      advantages: "Переваги",
+      limitations: "Обмеження",
+      free: "Безкоштовний тариф",
+      price: "Ціна",
+      audience: "Аудиторія",
+      experience: "Досвід",
     }))
       tool[k] = field(b, n, a.tool?.[k]);
   }
-  add("notes", "Приватні нотатки|Личные заметки", "area");
+  add("notes", "Приватні нотатки", "area");
   const read = (obj) =>
     Object.fromEntries(Object.entries(obj).map(([k, e]) => [k, e.type === "number" ? Number(e.value) : e.value]));
   const data = () => ({ ...read(inputs), tool: read(tool) });
-  const when = field(b, "Місцевий час або найближчий слот|Местное время или ближайший слот", "", "datetime-local");
+  const when = field(b, "Місцевий час або найближчий слот", "", "datetime-local");
   const at = () => (when.value ? new Date(when.value).getTime() : 0);
   const output = node(b, "div");
-  button(b, "Перегляд|Предпросмотр", () => {
+  button(b, "Перегляд", () => {
     output.replaceChildren();
     preview(output, data());
   });
@@ -207,20 +224,20 @@ function editor(doc = {}, item) {
     for (const k of ["headline", "summary", "editorialTake"]) inputs[k].value = r[k];
   });
   if (item) {
-    button(b, "Зберегти й призупинити|Сохранить и приостановить", async () => {
+    button(b, "Зберегти й призупинити", async () => {
       await api("revise", { id: item.id, data: data() });
       await refresh();
     });
   } else if (!doc.approved) {
-    button(b, "Зберегти чернетку|Сохранить черновик", async () => {
+    button(b, "Зберегти чернетку", async () => {
       const saved = await api("save", { id: doc.id, revision: doc.revision, data: data() });
       b.remove();
       editor(saved);
     });
     if (doc.id)
-      button(b, "Затвердити збережену версію|Утвердить сохранённую версию", async () => {
+      button(b, "Затвердити збережену версію", async () => {
         if (Object.keys(a).some((k) => JSON.stringify(data()[k]) !== JSON.stringify(a[k])))
-          return msg("Збережіть зміни|Сохраните изменения");
+          return msg("Збережіть зміни");
         if (agree()) {
           await api("approve", { id: doc.id, revision: doc.revision, at: at(), confirm: true });
           page = 2;
@@ -228,8 +245,8 @@ function editor(doc = {}, item) {
         }
       });
   } else {
-    node(b, "b", t("Затверджено|Утверждено"));
-    button(b, "Відновити запис у черзі|Восстановить запись в очереди", async () => {
+    node(b, "b", t("Затверджено"));
+    button(b, "Відновити запис у черзі", async () => {
       if (agree()) {
         await api("approve", { id: doc.id, revision: doc.revision, at: doc.at, confirm: true });
         page = 2;
@@ -239,6 +256,7 @@ function editor(doc = {}, item) {
   }
 }
 function render() {
+  $("#desk-layout").classList.remove("is-login");
   nav.replaceChildren();
   main.replaceChildren();
   names.forEach((n, i) =>
@@ -252,7 +270,7 @@ function render() {
       page === i ? "active" : "",
     ),
   );
-  button(nav, "Вийти|Выйти", async () => {
+  button(nav, "Вийти", async () => {
     state = null;
     await authSdk.signOut(auth);
     login();
@@ -264,15 +282,15 @@ function render() {
     const g = node(main, "div", "", "grid");
     for (const [name, v] of [
       ["Режим", s.reason ? "Classic" : s.mode],
-      ["Черга|Очередь", state.queue.length],
-      ["Сьогодні|Сегодня", b.today],
-      ["7 днів|7 дней", b.week],
-      ["Місяць|Месяц", b.month],
+      ["Черга", state.queue.length],
+      ["Сьогодні", b.today],
+      ["7 днів", b.week],
+      ["Місяць", b.month],
       ["Прогноз", b.projection],
       ["Резерв", b.held],
-      ["Невідомі|Неизвестные", b.unknown],
-      ["Доступно сьогодні|Доступно сегодня", b.remainingToday],
-      ["До кінця місяця|До конца месяца", b.remainingMonth],
+      ["Невідомі", b.unknown],
+      ["Доступно сьогодні", b.remainingToday],
+      ["До кінця місяця", b.remainingMonth],
     ]) {
       const card = box(g);
       node(card, "small", t(name));
@@ -298,7 +316,7 @@ function render() {
     const mode = field(c, "Режим", s.mode, "text", ["classic", "auto", "ai"]),
       daily = field(c, "USD / day", String(s.daily / 1e6), "number"),
       monthly = field(c, "USD / month", String(s.monthly / 1e6), "number");
-    const stop = field(c, "Заборонити платні запити|Запретить платные запросы", s.stop, "checkbox"),
+    const stop = field(c, "Заборонити платні запити", s.stop, "checkbox"),
       pause = field(c, "Пауза", s.paused, "checkbox");
     const save = async () => {
       await api("settings", {
@@ -312,7 +330,7 @@ function render() {
       });
       await refresh();
     };
-    button(c, "Зберегти|Сохранить", save);
+    button(c, "Зберегти", save);
     button(
       c,
       "Emergency stop",
@@ -322,7 +340,7 @@ function render() {
       },
       "danger",
     );
-    button(c, "Оновити|Обновить", refresh);
+    button(c, "Оновити", refresh);
   }
   if ([1, 2].includes(page))
     for (const item of state.queue) {
@@ -338,19 +356,19 @@ function render() {
       node(c, "h2", item.title);
       node(c, "p", a.excerpt);
       if (item.manual || page === 2) continue;
-      const when = field(c, "Час|Время", "", "datetime-local");
-      button(c, "Затвердити|Утвердить", async () => {
+      const when = field(c, "Час", "", "datetime-local");
+      button(c, "Затвердити", async () => {
         if (agree()) {
           await api("accept", { id: item.id, at: when.value ? new Date(when.value).getTime() : 0 });
           await refresh();
         }
       });
       const reason = field(c, "Причина", "", "text", state.reasons);
-      button(c, "Відхилити|Отклонить", async () => {
+      button(c, "Відхилити", async () => {
         await api("reject", { id: item.id, reason: reason.value });
         await refresh();
       });
-      button(c, "Редагувати|Редактировать", () => {
+      button(c, "Редагувати", () => {
         main.replaceChildren();
         editor(
           {
@@ -390,7 +408,7 @@ function render() {
       button(c, "↶ " + v.profileVersion, () => {
         for (const k in fields) fields[k].value = v.editorialWeights[k];
       });
-    button(c, "Затвердити|Утвердить", async () => {
+    button(c, "Затвердити", async () => {
       if (agree()) {
         await api("profile", {
           values: Object.fromEntries(Object.entries(fields).map(([k, e]) => [k, Number(e.value)])),
@@ -404,8 +422,8 @@ function render() {
   if (page === 6) for (const u of state.sources) node(main, "p", u);
   if (page === 7) {
     const c = box(),
-      month = field(c, "Місяць|Месяц", new Date().toISOString().slice(0, 7), "month");
-    button(c, "Відкрити|Открыть", async () => {
+      month = field(c, "Місяць", new Date().toISOString().slice(0, 7), "month");
+    button(c, "Відкрити", async () => {
       const data = await api("archive", { month: month.value });
       button(c, "JSON", () => exportJson(month.value, data));
       inspect(c, data);
@@ -431,7 +449,7 @@ function render() {
       inspect(c, result);
       button(
         c,
-        "Очистити|Очистить",
+        "Очистити",
         async () => {
           if (agree()) inspect(c, await api("cleanup", { confirm: true }));
         },
@@ -442,11 +460,4 @@ function render() {
     button(c, "Author JSON", async () => exportJson("authors", await api("authors")));
   }
 }
-$("#lang").onclick = () => {
-  ru = !ru;
-  document.documentElement.lang = ru ? "ru" : "uk";
-  $("#lang").textContent = ru ? "UA" : "RU";
-  if (state) render();
-  else login();
-};
 initAuth();

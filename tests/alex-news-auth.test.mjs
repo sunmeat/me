@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
-import { authorizedGoogle } from "../server/news/editor/auth.js";
+import { authorizedGoogle, firebaseWebConfig } from "../server/news/editor/auth.js";
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const now = 1800000000000, sec = now / 1000;
-const env = { VITE_FIREBASE_PROJECT_ID: "test-project", ALEX_NEWS_ADMIN_EMAIL: "admin@example.test" };
+const env = { ALEX_NEWS_FIREBASE_PROJECT_ID: "test-project", ALEX_NEWS_ADMIN_EMAIL: "admin@example.test" };
 const fetcher = async () => new Response(JSON.stringify({ test: publicKey.export({type:"spki",format:"pem"}) }), { headers: {"cache-control":"max-age=300"} });
 const enc = v => Buffer.from(JSON.stringify(v)).toString("base64url");
 function token(extra = {}) {
@@ -20,4 +20,13 @@ test("editor accepts only signed verified Google account for its own project",as
   assert.equal(await authorizedGoogle(valid.slice(0,valid.lastIndexOf(".")+1)+"AAAA",env,fetcher,now),false);
   assert.equal(await authorizedGoogle("Bearer telegram-secret",env,fetcher,now),false);
   assert.equal(await authorizedGoogle(token(),{},fetcher,now),false);
+});
+
+test("Alex News config never falls back to the portfolio Firebase project",async()=>{
+  const good={projectId:"sunmeat-news",authDomain:"sunmeat-news.firebaseapp.com",apiKey:"public-key",appId:"1:123:web:abc"};
+  const bad={...good,projectId:"cppserver-8ce2e",authDomain:"cppserver-8ce2e.firebaseapp.com"};
+  assert.deepEqual(await firebaseWebConfig({ALEX_NEWS_FIREBASE_CONFIG:JSON.stringify(good)}),good);
+  assert.equal(await firebaseWebConfig({ALEX_NEWS_FIREBASE_CONFIG:JSON.stringify(bad)}),null);
+  assert.equal(await firebaseWebConfig({VITE_FIREBASE_PROJECT_ID:"cppserver-8ce2e"},async()=>new Response(JSON.stringify(bad))),null);
+  assert.deepEqual(await firebaseWebConfig({},async()=>new Response(JSON.stringify(good))),good);
 });

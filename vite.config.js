@@ -7,4 +7,5 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react(),offlinePlugin(),routePagesPlugin()],
   base: '/',
+  build: { rolldownOptions: { input: { main: 'index.html', newsDesk: 'news-desk.html' } } },
 })

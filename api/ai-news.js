@@ -195,7 +195,7 @@ export function handler(store, authorize = authorizedGoogle, env = process.env) 
   return async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
     if (req.method === "GET") {
-      const config = firebaseWebConfig(env);
+      const config = await firebaseWebConfig(env);
       return config ? res.status(200).json(config) : res.status(503).json({ error: "auth_unavailable" });
     }
     if (req.method !== "POST" || !req.headers?.["content-type"]?.startsWith("application/json"))

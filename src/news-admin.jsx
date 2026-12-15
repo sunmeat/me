@@ -1,0 +1,12 @@
+import React from "react";
+import {createRoot} from "react-dom/client";
+import {FixedLanguageProvider} from "./i18n.jsx";
+import Nav from "./components/Nav.jsx";
+import Footer from "./components/Footer.jsx";
+import SeasonalSnow from "./components/SeasonalSnow.jsx";
+import "./App.css";
+import "./components/styles/WinterDecor.css";
+const mount=(id,element)=>createRoot(document.getElementById(id)).render(<FixedLanguageProvider language="uk">{element}</FixedLanguageProvider>);
+mount("portfolio-header",<Nav/>);
+mount("portfolio-footer",<Footer/>);
+mount("portfolio-season",<SeasonalSnow/>);
