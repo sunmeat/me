@@ -27,8 +27,8 @@ export const messages = (instruction, data, policy = profile) => {
   ];
 };
 export const cacheKey = (a, policy) =>
-  hash([a.id, a.canonicalUrl, a.title, a.excerpt, model, prompt, spec, policy, 1]);
-export async function edit(store, articles, env = process.env, fetcher = fetch) {
+  hash([a.id, a.canonicalUrl, a.title, a.excerpt, model, prompt, spec, policy, 2]);
+export async function edit(store, articles, env = process.env, fetcher = fetch, { deadline = Date.now() + 45000 } = {}) {
   const state = (await store.read(control)).value || {};
   if (settings(env, state).reason) return {};
   const policy = state.profile || profile,
@@ -56,7 +56,7 @@ export async function edit(store, articles, env = process.env, fetcher = fetch) 
     );
     if (lock) jobs.push({ a, key, id, expires });
   }
-  if (!jobs.length) return results;
+  if (!jobs.length || Date.now() + 1000 >= deadline) return results;
   const input = jobs.map(({ a }) => ({
     articleId: a.id,
     title: a.title,
@@ -76,29 +76,29 @@ export async function edit(store, articles, env = process.env, fetcher = fetch) 
     store,
     "articles",
     request,
-    jobs.length * Math.min(400, Number(env.AI_NEWS_MAX_OUTPUT_TOKENS_PER_ARTICLE || 400)),
+    jobs.length * Math.max(800, Math.min(1600, Number(env.AI_NEWS_MAX_OUTPUT_TOKENS_PER_ARTICLE) || 1000)),
     env,
     fetcher,
+    deadline,
   );
   if (!Array.isArray(data?.articles) || Object.keys(data).length !== 1) return results;
   for (const { a, key, id, expires } of jobs) {
     const rows = data.articles.filter((p) => p?.articleId === a.id);
-    const result = rows.length === 1 ? validate(rows[0], a, Number(env.AI_NEWS_THRESHOLD || 55)) : null;
-    await update(store, key, (s) => (s?.[id]?.owner === owner ? { ...s, [id]: { expires, result } } : null));
+    const validated = rows.length === 1 ? validate(rows[0], a, Number(env.AI_NEWS_THRESHOLD || 55)) : null;
+    const result = validated && (validated.publicationType === "REJECTED" || formatPost(validated, a.originalUrl)) ? validated : null;
+    // A malformed/incomplete row must be retried, not cached as a failure for 14 days.
+    await update(store, key, (s) => (s?.[id]?.owner === owner ? { ...s, [id]: { expires: result ? expires : Math.min(expires, Date.now() + 60000), result } } : null));
     if (result) results[a.id] = result;
   }
   return results;
 }
-export async function prepare(store, queue) {
-  const results = await edit(
-    store,
-    queue.map((e) => e.article),
-  );
+export async function prepare(store, queue, options = {}) {
+  const results = await edit(store, queue.map((e) => e.article), process.env, fetch, options);
   const seen = new Set(),
     prints = [];
   return queue
     .flatMap((e) => {
-      const r = results[e.id];
+      const r = results[e.article.id];
       if (!r) return [e];
       if (r.publicationType === "REJECTED" || seen.has(r.eventFingerprint)) return [];
       const print = fingerprints(e.article);
@@ -110,6 +110,7 @@ export async function prepare(store, queue) {
           ...e,
           ...print,
           edited: formatPost(r, e.article.originalUrl),
+          editorReady: true,
           importance: r.importance,
           deskCategory: r.category,
           classification: r.publicationType,
