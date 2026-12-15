@@ -80,23 +80,22 @@ export function validate(raw, a, threshold = 55) {
   );
   const refs = new Set([a.originalUrl, ...(a.verifiedOrigins || []).map((o) => o.url)]);
   const value = importance(p.factors);
-  const reject =
-    !allowed(a) ||
-    !p.shouldPublish ||
-    p.advertising ||
-    p.duplicateOf ||
-    p.rejectionReason ||
-    p.evidenceConfidence < 70 ||
-    p.factors[3] < 60 ||
-    value < threshold ||
-    (leaked && (origins.size < 2 || value < 75)) ||
-    p.evidenceReferences.some((url) => !refs.has(url)) ||
-    numbers(text).some((n) => !numbers(source).includes(n)) ||
-    /\bAlex\b|#\w|https?:|join discussion|source:|\bI (?:use|recommend|tested)\b/i.test(text) ||
-    p.headline === p.summary;
+  // Stable codes for production diagnostics. Never log article or model text.
+  const reject = !allowed(a) ? "source" :
+    !p.shouldPublish || p.rejectionReason ? "model_decision" :
+    p.advertising ? "promotion" :
+    p.duplicateOf ? "duplicate" :
+    p.evidenceConfidence < 70 || p.factors[3] < 60 ? "evidence" :
+    value < threshold ? "importance" :
+    leaked && (origins.size < 2 || value < 75) ? "uncorroborated" :
+    p.evidenceReferences.some((url) => !refs.has(url)) ? "unknown_reference" :
+    numbers(text).some((n) => !numbers(source).includes(n)) ? "unsupported_number" :
+    /\bAlex\b|#\w|https?:|join discussion|source:|\bI (?:use|recommend|tested)\b/i.test(text) ? "prose" :
+    p.headline === p.summary ? "repeated_title" : null;
   return {
     ...p,
     importance: value,
+    ...(reject && { rejectionCode: reject }),
     publicationType: reject
       ? "REJECTED"
       : leaked

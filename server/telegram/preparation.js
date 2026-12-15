@@ -30,11 +30,15 @@ export async function verifyPhoto(article, store, config) {
 }
 
 export async function prepareReserve({ state, repository, store, config, now, deadline, log,
-    photo = verifyPhoto, edit = prepare }) {
+    photo = verifyPhoto, edit = prepare, overflow = [] }) {
     const save = async changes => {
-        const saved = await repository.change(state.owner, now(), latest => ({
-            ...latest, entries: latest.entries.map(e => changes.get(e.hash) || e),
-        }));
+        const saved = await repository.change(state.owner, now(), latest => {
+            const entries = latest.entries.map(e => changes.get(e.hash) || e);
+            for (const row of changes.values()) {
+                if (row.status === "processing" && !entries.some(e => e.hash === row.hash)) entries.push(row);
+            }
+            return { ...latest, entries };
+        });
         if (!saved) throw Error("lost_preparation_lease");
         state = saved;
     };
@@ -43,20 +47,39 @@ export async function prepareReserve({ state, repository, store, config, now, de
     const failures = {};
     const candidates = queue.filter(e => !isPrepared(e) && e.nextAttemptAt <= now())
         .sort((a,b) => (a.editAttempts || 0) - (b.editAttempts || 0));
+    // Rank and deduplication ran across the entire collection in replenish.
+    // Do not pay for or persist overflow with no plausible original photo.
+    candidates.push(...overflow.filter(e => e.article.imageUrl || mayEnrich(e.article)));
     const limit = Math.min(5, Math.max(1, Number(process.env.AI_NEWS_BATCH_SIZE) || 5));
+    let priorDenial;
     while (ready.length < 10 && candidates.length && deadline - now() > 15000) {
         const policy = (await store.read(control)).value || {};
         if (policy.paused || settings(process.env, policy).reason) break;
-        const batch = candidates.splice(0, Math.min(limit, 10 - ready.length));
+        if (priorDenial !== undefined && policy.denied && policy.denied !== priorDenial) break;
+        priorDenial = policy.denied || null;
+        const batch = [], valid = [];
+        const target = Math.min(limit, 10 - ready.length);
+        const existing = new Set(state.entries.map(e => e.hash));
+        while (valid.length < target && candidates.length && deadline - now() > 15000) {
+            const slice = candidates.splice(0, target - valid.length);
+            const checked = await Promise.all(slice.map(async e => {
+                if (!allowed(e.article)) return null;
+                const article = await photo(e.article, store, config).catch(() => null);
+                if (!article) return null;
+                const known = await repository.known(e, now());
+                if (known && !(known.hash === e.hash && known.status === "pending")) return null;
+                return { ...e, article };
+            }));
+            for (const [i, item] of checked.entries()) {
+                if (item) valid.push(item);
+                if (item || existing.has(slice[i].hash)) batch.push(slice[i]);
+                else failures.source_or_photo = (failures.source_or_photo || 0) + 1;
+            }
+        }
+        if (!batch.length) break;
+        // Commit ownership before the first chargeable operation. A crash
+        // during free screening leaves the source candidates untouched.
         await save(new Map(batch.map(e => [e.hash, { ...e, status: "processing", updatedAt: now() }])));
-        const checked = await Promise.all(batch.map(async e => {
-            if (!allowed(e.article)) return null;
-            const known = await repository.known(e, now());
-            if (known && !(known.hash === e.hash && known.status === "pending")) return null;
-            const article = await photo(e.article, store, config).catch(() => null);
-            return article && { ...e, article };
-        }));
-        const valid = checked.filter(Boolean);
         const results = [];
         const deferred = new Set();
         for (const group of [valid.filter(e => !e.editAttempts), ...valid.filter(e => e.editAttempts).map(e => [e])]) {

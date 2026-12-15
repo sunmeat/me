@@ -384,3 +384,34 @@ test("strict original photo policy never falls back to branding or text",async (
     assert.equal(r.status,"failed");
     assert.equal(calls,0);
 });
+
+test("photo failures in a full queue do not starve eligible overflow or trigger a second collection",async t => {
+    const previous = process.env;
+    process.env = { ...previous, AI_NEWS_VERIFIED_MODEL:editorModel, DEPLOY_API_KEY:"fake" };
+    t.after(() => { process.env = previous; });
+    const at = ms("2026-12-12T07:00Z"), store = storeOf();
+    let reads = 0, checks = 0, edited = 0;
+    const worker = fixture(store, () => at, {
+        config:config({newsEditor:true,limitPerDay:240}),
+        collect:async () => {
+            reads++;
+            return Array.from({length:36}, (_,i) => ({
+                ...article(i,at), title:"OpenAI announces a new " + ["robotics","vision","speech","developer","inference","reasoning"][i%6] + " system for " + ["education","medicine","manufacturing","research","design","business"][Math.floor(i/6)] + " Project" + i,
+                imageUrl:"https://example.org/photo" + i + ".jpg",
+            }));
+        },
+        prepareBatch:ctx => prepareReserve({...ctx,
+            photo:async a => ++checks <= 20 ? null : a,
+            edit:async (_,batch) => {
+                edited += batch.length;
+                return batch.map(e => ({...e, editorReady:true, edited:{text:"checked"}, eventKey:e.id}));
+            },
+        }),
+    });
+    const result = await worker();
+    assert.equal(reads,1);
+    assert.equal(edited,10,JSON.stringify(result));
+    const state = await publicationRepository(store).state();
+    assert.equal(state.entries.filter(e => e.status === "ready").length,10);
+    assert.equal(state.entries.filter(e => e.status === "processing").length,0);
+});

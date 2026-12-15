@@ -57,7 +57,7 @@ export async function buildEdition(edition, state, repository, items, config, no
     return formatted && { id: edition.id, message: formatted.message, articles: formatted.articles.map(eventIdentity) };
 }
 
-export async function replenish({ store, repository, state, collect, config, slot, now, deadline, log, stats, continuation = false }) {
+export async function replenish({ store, repository, state, collect, config, slot, now, deadline, log, stats, overflow = [], continuation = false }) {
     const start = now();
     const queue = readyQueue(state, config, start, {});
     const idle = start - (state.lastSuccessAt || 0);
@@ -104,6 +104,9 @@ export async function replenish({ store, repository, state, collect, config, slo
     const urgent = additions.filter(a => bucket(a, now()) === 0 && a.article.score > (queue.at(-1)?.article.score || 0)).length;
     const room = Math.max(0, 20 - queue.length, queue.length >= 20 ? Math.min(urgent, 23 - queue.length) : 0);
     queue.push(...additions.slice(0, room));
+    // The rest already live in topic caches. Admit them in small batches
+    // after screening, without running a second collection.
+    overflow.push(...additions.slice(room));
     queue.sort(orderQueue(now()));
     const next = publicationSchedule(slot + HALF_HOUR, state);
     let preparedEdition;

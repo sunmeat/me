@@ -105,12 +105,13 @@ export function createPublisher({
                 previousSuccessAt: state.lastSuccessAt || null };
             const completed = live && state.completedSlot === edition.slot && state.collectedSlot === edition.slot;
             if (completed) return finish("queued", { ...stats, queued: ready.length, reason: gate?.reason || "slot_already_processed" });
+            const overflow = [];
             let collected = state.collectedSlot === edition.slot;
             async function refill() {
                 collected = true;
                 stage = "prefetch";
                 state = await replenish({ store, repository, state, collect, config, slot: edition.slot,
-                    now, deadline: strictEditor ? deadline : started + 28000, log, stats });
+                    now, deadline: strictEditor ? deadline : started + 28000, log, stats, overflow });
                 ready = readyQueue(state, config, now(), {});
             }
             if (!strictEditor && live && !gate && !collected && !ready.length && edition.format === "breaking") await refill();
@@ -156,7 +157,7 @@ export function createPublisher({
                     }
                 }
                 try {
-                    state = await prepareBatch({ state, repository, store, config, now, deadline, log });
+                    state = await prepareBatch({ state, repository, store, config, now, deadline, log, overflow });
                 } catch (error) {
                     log("preparation_failed", { level: "error", reason: error.name });
                     // Completed deliveries already have durable receipts. Leave the

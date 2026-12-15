@@ -133,7 +133,7 @@ export async function edit(store, articles, env = process.env, fetcher = fetch, 
     await update(store, key, (s) => (s?.[id]?.owner === owner ? { ...s, [id]: { expires: result ? expires : Math.min(expires, Date.now() + 60000), result } } : null));
     if (result) {
       results[a.id] = result;
-      console.info("ai-news-editor-contract", JSON.stringify({ stage: "row_decision", publicationType: result.publicationType, importance: result.importance }));
+      console.info("ai-news-editor-contract", JSON.stringify({ stage: "row_decision", publicationType: result.publicationType, rejection: result.rejectionCode, importance: result.importance }));
     }
   }
   if (jobs.some(({a}) => !results[a.id])) await update(store, control, s => ({ ...s,
