@@ -99,6 +99,7 @@ test("strict five item batch keeps four valid items and avoids repeated requests
   const invoke = (_url, opt) => {
     calls++;
     assert.equal(JSON.parse(opt.body).reasoning_effort, "none");
+    assert.ok(JSON.parse(opt.body).max_completion_tokens >= 4000);
     assert.equal(JSON.parse(opt.body).model, "deepseek-ai/deepseek-v4.1-flash-1214");
     return api({ articles: rows });
   };
