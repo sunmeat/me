@@ -236,3 +236,44 @@ test("old tariff pin does not authorize the new editor model",()=>{
  assert.equal(settings({...env,AI_NEWS_VERIFIED_MODEL:"deepseek-ai/deepseek-v4.1-flash-1017"}).reason,"unverified_tariff");
  assert.equal(settings(env).reason,"");
 });
+
+
+test("valid editor JSON without usage remains usable while the full hold enforces budget", async () => {
+  const s = store();
+  const payload = { articles: [row(articles[0])] };
+  let calls = 0;
+  const result = await generate(s, "articles", [{ role: "user", content: JSON.stringify([articles[0]]) }], 400, env, () => {
+    calls++;
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(payload) } }] }));
+  });
+  assert.deepEqual(result, payload);
+  const state = (await s.read(control)).value;
+  const d = Object.values(state.days)[0];
+  assert.equal(d.spent, 0);
+  assert.equal(d.articles, 1);
+  assert.equal(d.requests, 1);
+  assert.ok(d.held > 0);
+  assert.equal(Object.values(state.holds)[0].unknown, true);
+  assert.equal(settings(env, state).reason, "");
+  assert.equal(await generate(s, "test", [], 400, { ...env, AI_NEWS_DAILY_BUDGET_USD: d.held / 1e6 }, () => { calls++; }), null);
+  assert.equal(calls, 1);
+});
+test("invalid provider usage retains hold and stops new requests without discarding valid JSON", async () => {
+  const s = store();
+  const result = await generate(s, "test", [], 400, env, () =>
+    new Response(JSON.stringify({
+      usage: { prompt_tokens: 100, completion_tokens: 401 },
+      choices: [{ message: { content: JSON.stringify({ ok: true }) } }],
+    })));
+  assert.deepEqual(result, { ok: true });
+  const state = (await s.read(control)).value;
+  assert.equal(state.stop, true);
+  assert.equal(settings(env, state).reason, "disabled");
+  assert.equal(Object.values(state.holds)[0].unknown, true);
+});
+test("editor accepts fenced JSON but rejects malformed content", async () => {
+  const s = store();
+  const response = content => new Response(JSON.stringify({ usage, choices: [{ message: { content } }] }));
+  assert.deepEqual(await generate(s, "test", [], 400, env, () => response("```json\n{\"ok\":true}\n```")), { ok: true });
+  assert.equal(await generate(s, "test", [], 400, env, () => response("{not json}")), null);
+});
