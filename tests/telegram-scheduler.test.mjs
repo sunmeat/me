@@ -98,14 +98,15 @@ test("concurrent digest requests share the same lease and interval with breaking
     assert.equal(sends,2);
     assert.equal((await publicationRepository(store).state()).editionHistory.length,1);
 });
-test("text delivery does not send images, links previews or paid broadcasts; errors stay errors", async () => {
+test("edition delivery sends a PNG cover and caption, no link previews or paid broadcasts; errors stay errors", async () => {
     const message={text:"<b>Test</b>",parse_mode:"HTML"};
     const result=await sendEdition(message,config(),{fetcher:async(url,{body})=>{
-        assert.ok(url.endsWith("/sendMessage"));
-        const data=JSON.parse(body);
-        assert.equal(data.link_preview_options.is_disabled,true);
-        assert.equal(data.allow_paid_broadcast,false);
-        assert.equal(data.reply_markup,undefined);
+        assert.ok(url.endsWith("/sendPhoto"));
+        assert.equal(body.get("caption"),message.text);
+        assert.equal(body.get("photo").type,"image/png");
+        assert.equal(body.get("allow_paid_broadcast"),"false");
+        assert.equal(body.get("link_preview_options"),null);
+        assert.equal(body.get("reply_markup"),null);
         return Response.json({ok:true,result:{message_id:123}});
     }});
     assert.equal(result.messageId,123);

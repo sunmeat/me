@@ -1,3 +1,5 @@
+import { digestCover } from "./digest-cover.js";
+import { captionFits } from "./digest-formatter.js";
 import { channelUsername } from "./config.js";
 import { resolveNewsImages } from "../../src/shared/news-images.js";
 import { downloadApprovedImage } from "../news/images/image-validator.js";
@@ -123,17 +125,30 @@ export async function sendPublication(article, message, config, {
             log("photo_fallback", { reason: "telegram_bad_photo_url", host });
         }
     } else log("image_skipped", { reason: original ? "deadline" : "missing_original" });
-    // Never attach a webpage preview: it repeats the headline and excerpt.
-    // If no genuine photo can be sent, publish only the caption instead of artwork.
-    log("image_fallback", { reason: "text_only_no_original" });
+    // Use our own existing brand/topic/category PNGs. Only definitive photo
+    // rejection may advance to another image; uncertainty must never duplicate a post.
+    for (const option of options.filter(option => !option.original)) {
+        if (remaining() <= 1200) break;
+        const result = await send("sendPhoto", { ...base, caption: text }, new URL(option.src, "https://sunmeat.dev").href);
+        log("image_delivery", { mode: "branded_fallback", status: result.status });
+        if (result.status !== "bad-photo") return result;
+    }
+    // Last resort only: never attach a webpage preview, which repeats the article.
+    log("image_fallback", { reason: "all_photos_unavailable" });
     return send("sendMessage", { ...base, text, link_preview_options: { is_disabled: true } });
 }
 
-// Text-only editions deliberately have no keyboard, image, or link preview.
+// Editions have a dedicated cover, no keyboard and no link preview.
 export async function sendEdition(message, config, { fetcher = fetch, log = () => {} } = {}) {
     const { text, parse_mode } = message;
-    const outcome = await request(config, fetcher, "sendMessage", {
-        chat_id: config.chatId, text, parse_mode, allow_paid_broadcast: false, link_preview_options: { is_disabled: true },
+    const base = { chat_id: config.chatId, parse_mode, allow_paid_broadcast: false };
+    let outcome;
+    if (captionFits(text)) {
+        outcome = await request(config, fetcher, "sendPhoto", { ...base, caption: text }, digestCover(text), log);
+        if (outcome.status === "bad-photo") outcome = undefined;
+    }
+    if (!outcome) outcome = await request(config, fetcher, "sendMessage", {
+        ...base, text, link_preview_options: { is_disabled: true },
     }, null, log);
     if (outcome.status !== "ok") return outcome;
     const messageId = outcome.result?.message_id;
