@@ -8,6 +8,7 @@ import { resolveNewsImages } from "../../src/shared/news-images.js";
 import { TOPICS } from "../../src/shared/news-topics.js";
 import { publicationDay } from "./config.js";
 import { formatPublication } from "./message-formatter.js";
+import { captionFits } from "./digest-formatter.js";
 import { eventIdentity, publicationRepository } from "./publication-repository.js";
 import { kyivClock, publicationSchedule, publicationGate, utcSlot } from "./publication-scheduler.js";
 import { prepareDigest, readTopicCache } from "./digest-publisher.js";
@@ -177,7 +178,7 @@ export function createPublisher({
                 if (scheduledEdition) {
                     stage = "edition_selection";
                     const context = { edition, state, repository, store, aggregator, config, now, log, precollected: Boolean(collect) };
-                    const result = live ? { prepared: state.preparedEdition?.id === edition.id ? state.preparedEdition :
+                    const result = live ? { prepared: state.preparedEdition?.id === edition.id && captionFits(state.preparedEdition.message.text) ? state.preparedEdition :
                         await buildEdition(edition, state, repository, ready.map(e => e.article), config, now()).catch(() => null) } :
                         await (edition.format === "weekly" ? prepareWeekly(context) : prepareDigest(context));
                     const prepared = result.prepared;
@@ -371,7 +372,7 @@ export function createPublisher({
                                 image: options.some(option => option.original && config.imageHosts.has(new URL(option.src).hostname))
                                     ? "approved_original" : options.some(option => option.original) &&
                                         item.article.imageKind === "rss" && ["official-rss", "editorial-rss"].includes(item.article.providerId)
-                                        ? "publisher_rss_original" : "text_only",
+                                        ? "publisher_rss_original" : "branded_fallback",
                             }];
                         });
 
@@ -425,8 +426,7 @@ export function createPublisher({
                         return resultOf(publishedIds.length ? "published" : "queued", { reason: "slot_boundary", queued });
                     }
                     const channel = access.username || config.chatId;
-                    const message = candidate.message && candidate.channel === channel ? candidate.message :
-                        formatPublication(candidate.article, at, channel);
+                    const message = formatPublication(candidate.article, at, channel);
                     const reserved = { ...candidate, attempts: candidate.attempts + 1, status: "reserved", updatedAt: at };
                     const day = publicationDay(edition.slot);
                     const first = publishedIds.length === 0;
