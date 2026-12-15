@@ -118,7 +118,7 @@ export default function PromoCarousel(){
 
             <div className={slideClass(4)} inert={!reduced&&active!==4} aria-hidden={!reduced&&active!==4?true:undefined}>
                 <a className="promo-telegram" href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer" aria-label={t.telegram}>
-                    <img className="promo-telegram__art" src={TELEGRAM_BANNER} alt="AI News | LLM | AI Coding | Neural Networks | AI Tools — t.me/sanyaGPT" width="1330" height="530" decoding="async"/>
+                    <img className="promo-telegram__art" src={TELEGRAM_BANNER} alt="Alex News | LLM | AI Coding | Neural Networks | AI Tools — t.me/sanyaGPT" width="1330" height="530" decoding="async"/>
                     <span className="promo-telegram__cta promo-cta">
                         <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.8 3.4 2.7 10.8c-1.3.5-1.3 1.2-.2 1.6l4.9 1.5 1.9 5.8c.2.6.3.8.7.8.4 0 .6-.2.9-.5l2.4-2.3 5 3.7c.9.5 1.5.2 1.7-.9l3.2-15.1c.3-1.4-.5-2-1.4-2zM8.2 13.5l10.9-6.9c.5-.3.9-.1.5.2l-9 8.1-.4 4.2z"/></svg>
                         <span>{t.telegram}</span><span className="promo-cta__arrow" aria-hidden="true">↗</span>

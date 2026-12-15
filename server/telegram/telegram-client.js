@@ -156,8 +156,7 @@ export async function sendEdition(message, config, { fetcher = fetch, log = (...
     const base = { chat_id: config.chatId, parse_mode, allow_paid_broadcast: false };
     let outcome;
     if (captionFits(text)) {
-        outcome = await request(config, fetcher, "sendPhoto", { ...base, caption: text }, ["morning","afternoon","evening","weekly"].includes(message.cover)?
-            "https://sunmeat.dev/images/news/editions/"+message.cover+".png":digestCover(text), log);
+        outcome = await request(config, fetcher, "sendPhoto", { ...base, caption: text }, digestCover(({morning:"Morning Brief",afternoon:"Midday Brief",evening:"Evening Brief",weekly:"Weekly Review"})[message.cover] || text), log);
         if (outcome.status === "bad-photo") outcome = undefined;
     }
     if (!outcome) outcome = await request(config, fetcher, "sendMessage", {

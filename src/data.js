@@ -219,7 +219,7 @@ export const SITES = [
         url: "https://t.me/sanyaGPT",
         domain: "t.me/sanyaGPT",
         mono: "🤖",
-        tag: "AI News Channel",
+        tag: "Alex News Channel",
         status: "live",
         desc: "Follow AI news in English on Telegram: model releases, research, coding tools and industry updates. An automated pipeline selects relevant stories, filters duplicates and links to original sources.",
     },
