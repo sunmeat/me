@@ -4,7 +4,7 @@ export const HALF_HOUR = 30 * 60000;
 const clock = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Europe/Kyiv", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
-export const utcSlot = now => Math.floor(now / HALF_HOUR) * HALF_HOUR;
+export const utcSlot = (now, exact = false) => Math.floor((now + (exact ? 0 : 300000)) / HALF_HOUR) * HALF_HOUR;
 export function kyivClock(now) {
     const p = Object.fromEntries(clock.formatToParts(now).map(({ type, value }) => [type, value]));
     return { day: publicationDay(now), weekday: p.weekday, hour: Number(p.hour), minute: Number(p.minute) };
@@ -17,8 +17,8 @@ function scheduled(at) {
     return kind ? { id: p.day + ":" + kind, kind, format: kind === "weekly" ? "weekly" : "digest", at,
         day: p.day, windowHours: kind === "weekly" ? 168 : kind === "morning" ? (p.weekday === "Mon" ? 60 : 12) : 6 } : null;
 }
-export function publicationSchedule(now, state = {}) {
-    const slot = utcSlot(now);
+export function publicationSchedule(now, state = {}, exact = false) {
+    const slot = utcSlot(now, exact);
     const due = scheduled(slot);
     if (due && !(state.editionHistory || []).some(e => e.id === due.id)) return { ...due, slot };
     const pending = state.editorPendingEdition?.edition;
@@ -27,10 +27,10 @@ export function publicationSchedule(now, state = {}) {
     return { format: "breaking", kind: "breaking", id: "breaking:" + slot, at: slot, slot, day: publicationDay(slot) };
 }
 export function publicationGate(state, now, config) {
-    const slot = utcSlot(now);
+    const slot = utcSlot(now, config.strictBatchInterval);
     const last = Math.max(state.lastAttemptAt || 0, state.lastSuccessAt || 0);
     // A reservation counts for its slot even if the worker crashes before writing a receipt.
-    if (state.lastSlot === slot || (last > 0 && utcSlot(last) >= slot))
+    if (state.lastSlot === slot || (last > 0 && utcSlot(last, config.strictBatchInterval) >= slot))
         return { reason: "slot_already_published" };
     const configured = Math.max(HALF_HOUR, config.minInterval || 0);
     const recovery = state.recoveryHoldAt || 0;

@@ -451,7 +451,7 @@ test("independent preparation admits a trusted story with a thematic photo, and 
 });
 test("five-minute scheduler cannot publish early or bypass thirty-minute batch interval", () => {
     const at=ms("2026-12-12T07:30Z");
-    assert.equal(publicationSchedule(at-60000).slot,at-HALF_HOUR);
+    assert.equal(publicationSchedule(at-60000, {}, true).slot,at-HALF_HOUR);
     assert.equal(publicationGate({lastBatchAt:at-20*60000},at,config({slotBased:true,postsPerSlot:5,strictBatchInterval:true})).reason,"minimum_interval");
     assert.equal(publicationGate({lastBatchAt:at-30*60000},at,config({slotBased:true,postsPerSlot:5,strictBatchInterval:true})),null);
 });

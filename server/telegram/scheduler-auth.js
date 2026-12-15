@@ -15,7 +15,7 @@ export async function verifySchedulerToken(token, route, { fetcher = fetch, now 
         const header = JSON.parse(Buffer.from(encodedHeader, "base64url").toString("utf8"));
         const claims = JSON.parse(Buffer.from(encodedClaims, "base64url").toString("utf8"));
         const seconds = Math.floor(now() / 1000);
-        if (header.alg !== "RS256" || typeof header.kid !== "string" || header.kid.length > 200 ||
+        if (header.alg !== "RS256" || typeof header.kid !== "string" || !header.kid.length || header.kid.length > 200 ||
             claims.iss !== issuer || claims.aud !== "https://sunmeat.dev/api/telegram/" + route ||
             claims.repository !== repository || claims.repository_id !== "1405371445" || claims.repository_owner_id !== "7753892" ||
             claims.ref !== "refs/heads/master" || claims.workflow_ref !== workflowRef ||
@@ -25,7 +25,7 @@ export async function verifySchedulerToken(token, route, { fetcher = fetch, now 
             !Number.isSafeInteger(claims.iat) || claims.iat > seconds + 30 || claims.iat < seconds - 600 ||
             !Number.isSafeInteger(claims.nbf) || claims.nbf > seconds + 30) return false;
         let keys = useCache && cache.until > now() ? cache.keys : [];
-        if (!keys.some(k => k.kid === header.kid)) {
+        if (!keys.length) {
             const res = await fetcher(keyUrl, { signal: AbortSignal.timeout(4500), redirect: "error" });
             if (!res.ok) return false;
             const data = await res.json();

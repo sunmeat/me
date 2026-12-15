@@ -82,7 +82,7 @@ export function createPublisher({
         let access;
         let stage = "acquire";
         try {
-            let state = config.dryRun ? await repository.state() : await repository.acquire(started, publicationDay(utcSlot(started)), prepareOnly ? 180000 : longEditor ? 315000 : 90000);
+            let state = config.dryRun ? await repository.state() : await repository.acquire(started, publicationDay(utcSlot(started, config.strictBatchInterval)), prepareOnly ? 180000 : longEditor ? 315000 : 90000);
             if (!state) {
                 const latest = await repository.state();
                 log("lease_skipped", { activeLease: latest.leaseUntil > started, cooldown: latest.lastRunAt + 60000 > started });
@@ -101,7 +101,7 @@ export function createPublisher({
                 state = await repository.change(owner, now(), latest => ({ ...latest, entries: latest.entries.filter(e => !(e.status === "failed" && e.error === "source_or_photo" && !e.attempts)) }));
                 if (!state) return finish("storage_unavailable", { stage: "reopen_photo_rejections" });
             }
-            let edition = publicationSchedule(started, state);
+            let edition = publicationSchedule(started, state, config.strictBatchInterval);
             log("schedule", { format: edition.format, kind: edition.kind, slot: edition.slot,
                 kyiv: kyivClock(started), previousSuccessAt: state.lastSuccessAt || state.entries.filter(e => e.sentAt).reduce((m,e) => Math.max(m,e.sentAt), 0) || null });
             const gate = !config.dryRun && publicationGate(state, started, gateConfig);
@@ -114,7 +114,7 @@ export function createPublisher({
             if (live && prepareOnly) {
                 state = await repository.change(owner, now(), latest => ({ ...latest, lastPrepareWorkerAt: now() }));
                 if (!state) return finish("storage_unavailable", { stage: "reserve_heartbeat" });
-                const next = publicationSchedule(edition.slot + 1800000, state);
+                const next = publicationSchedule(edition.slot + 1800000, state, config.strictBatchInterval);
                 const pending = state.editorPendingEdition;
                 const needsEdition = next.format !== "breaking" && !(state.preparedEdition?.id === next.id && state.preparedEdition.editorReady) && !(pending?.edition?.id === next.id && pending.prepared?.editorReady);
                 if (ready.filter(isPrepared).length >= (config.reserveTarget || 10) && state.collectedSlot === edition.slot && !needsEdition) {
@@ -160,7 +160,7 @@ export function createPublisher({
             if (!publishOnly && strictEditor && !editorConfig.reason && now() < deadline) {
                 stage = "prepare_next";
                 const pending = state.editorPendingEdition;
-                const next = pending?.edition && !pending.prepared?.editorReady && pending.edition.at <= edition.slot && edition.slot - pending.edition.at < (pending.edition.kind === "weekly" ? 24 : 6) * hour ? pending.edition : publicationSchedule(edition.slot + 1800000, state);
+                const next = pending?.edition && !pending.prepared?.editorReady && pending.edition.at <= edition.slot && edition.slot - pending.edition.at < (pending.edition.kind === "weekly" ? 24 : 6) * hour ? pending.edition : publicationSchedule(edition.slot + 1800000, state, config.strictBatchInterval);
                 const source = pending?.edition?.id === next.id && pending.prepared ? pending.prepared : state.preparedEdition;
                 if (source && source.id === next.id && !source.editorReady && deadline - now() > 15000) {
                     const prepared = await prepareDigestCopy(store, next, source, now(), {
@@ -302,7 +302,7 @@ export function createPublisher({
                     }
                     stage = "edition_reserve";
                     const at = now();
-                    if (utcSlot(at) !== edition.slot || edition.slot + 1800000 - at < 30000)
+                    if (utcSlot(at, config.strictBatchInterval) !== edition.slot || edition.slot + 1800000 - at < 30000)
                         return resultOf("queued", { reason: "slot_boundary", format: edition.format });
                     const record = { id: edition.id, format: edition.format, kind: edition.kind, at: edition.at,
                         status: "reserved", events: prepared.articles.map(eventIdentity), reservedAt: at };
@@ -518,7 +518,7 @@ export function createPublisher({
 
                     stage = "reserve";
                     const at = now();
-                    if (utcSlot(at) !== edition.slot || edition.slot + 1800000 - at < 30000) {
+                    if (utcSlot(at, config.strictBatchInterval) !== edition.slot || edition.slot + 1800000 - at < 30000) {
                         return resultOf(publishedIds.length ? "published" : "queued", { reason: "slot_boundary", queued });
                     }
                     const channel = access.username || config.chatId;
