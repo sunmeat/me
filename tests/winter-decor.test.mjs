@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createWinterFlakes, showSeasonalSnow, SNOW_END, WINTER_FLAKES_DESKTOP, WINTER_FLAKES_MOBILE} from "../src/seasonal-snow.js";
+import {createWinterFlakes, showSeasonalSnow, showHolidayMusic, SNOW_END, WINTER_FLAKES_DESKTOP, WINTER_FLAKES_MOBILE} from "../src/seasonal-snow.js";
 test("winter uses deterministic, bounded particles in three depths", () => {
     const flakes = createWinterFlakes();
     assert.deepEqual(flakes, createWinterFlakes());
@@ -17,6 +17,7 @@ test("winter uses deterministic, bounded particles in three depths", () => {
     assert.ok(flakes.slice(0,28).filter(f=>f.x<24||f.x>76).length>=20);
 });
 test("season shuts off at the Kyiv cutoff", () => {
+    assert.equal(SNOW_END, Date.parse("2027-01-14T22:00:00Z"));
     assert.equal(showSeasonalSnow(SNOW_END - 1), true);
     assert.equal(showSeasonalSnow(SNOW_END), false);
 });
@@ -35,5 +36,14 @@ test("weather interpolates continuously between calm and flurry", async () => {
         assert.ok(w.density>=.3&&w.density<=1);
         assert.ok(Math.abs(w.wind-winterWeatherAt(t+.01).wind)<1);
         assert.ok(w.fall>=.7&&w.fall<=1.5);
+    }
+});
+
+test("holiday music applies to all ordinary editions only before the Kyiv cutoff", async () => {
+    const {SUPPORTED_LANGUAGES} = await import("../src/language-routing.js");
+    for (const language of SUPPORTED_LANGUAGES) {
+        assert.equal(showHolidayMusic(language, SNOW_END - 1), !["ko-KP", "qya"].includes(language));
+        assert.equal(showHolidayMusic(language, SNOW_END), false);
+        assert.equal(showHolidayMusic(language, SNOW_END + 1), false);
     }
 });

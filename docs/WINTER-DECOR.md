@@ -11,10 +11,12 @@ The holiday layer is mounted once in `src/main.jsx` for the portfolio, localized
 - `src/components/styles/WinterDecor.css`: visual tokens, garland, snow caps, footer glow and responsive/reduced-motion behavior.
 - `tests/winter-decor.test.mjs`: particle budget, position, opacity and cutoff.
 
-Default cutoff: March 1, 2027 at 00:00 Kyiv time (the pre-existing seasonal-snow cutoff). Disable immediately for future builds by setting `VITE_WINTER_DECOR=off`, or adjust `SNOW_END` to change the season. No dependency, external image or additional network request is required. Snow uses one bounded Canvas 2D loop, with pre-rendered particle sprites, a ~20 FPS paint cap and bounded 650,000-pixel backing store and a 78-second smooth weather cycle.
+Default cutoff: January 15, 2027 at 00:00 Kyiv time (January 14 is the final full festive day). The same cutoff disables the holiday soundtrack, snowfall, winter villages and garlands. Disable immediately for future builds by setting `VITE_WINTER_DECOR=off`, or adjust `SNOW_END` to change the season. No dependency, external image or additional network request is required. Snow uses one bounded Canvas 2D loop, with pre-rendered particle sprites, a ~20 FPS paint cap and bounded 650,000-pixel backing store and a 78-second smooth weather cycle.
 
 Desktop supports up to 84 particles in three depth layers, mobile 32; reduced-motion disables falling snow and keeps lights static. Hidden tabs pause animations. The main hero snow cap is removed. The light palette follows existing text/accent tokens, with special colors for themed editions and explicit light-theme overrides.
 
 Before deployment run `npm run lint` and `npm run build`. Review the main page, news, .NET, support and Knotty Pine routes at 390px and 1440px; switch languages (including RTL, Korean and Quenya), check menus, links, forms, keyboard focus and reduced motion. Compare performance with the flag off; use the browser Performance panel for actual measurements.
 
 The Quenya edition uses elven clothing, the Korean edition uses fictional security-officer costumes, and the Ukrainian edition has a stylized Bandera portrait and Saint Nicholas. The second postcard uses two seamless scrolling background layers.
+
+`src/components/HolidayMusic.jsx` plays `/5535432.mp3` on the localized portfolio and .NET routes except `ko-KP` and `qya`, which retain their original tracks. Audible autoplay is attempted on entry, with a first-interaction fallback and a manual toggle. Playback position and explicit mute preference are persisted locally. The cutoff and `VITE_WINTER_DECOR=off` disable this seasonal player; no redeploy is needed at the cutoff.

@@ -24,6 +24,7 @@ import DotnetShowcase from "./components/DotnetShowcase.jsx";
 import {isSupportPath,isDotnetPath} from "./language-routing.js";
 import KoreanMarch from "./components/KoreanMarch.jsx";
 import QuenyaMusic from "./components/QuenyaMusic.jsx";
+import HolidayMusic from "./components/HolidayMusic.jsx";
 import WinterVillage from "./components/WinterVillage.jsx";
 
 export default function App() {
@@ -33,6 +34,7 @@ export default function App() {
         <LanguageProvider>
         <KoreanMarch/>
         <QuenyaMusic/>
+        <HolidayMusic/>
         <div className="page">
             <Nav/>
             {isDotnetPath(window.location.pathname) ? <DotnetShowcase/> : <main>

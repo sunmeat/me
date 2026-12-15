@@ -1,7 +1,11 @@
-// End of February 28, 2027 in Kyiv (UTC+02:00).
-export const SNOW_END = Date.parse("2027-03-01T00:00:00+02:00");
+// End of January 14, 2027 in Kyiv (UTC+02:00).
+export const SNOW_END = Date.parse("2027-01-15T00:00:00+02:00");
 export function showSeasonalSnow(now = Date.now()) {
     return now < SNOW_END;
+}
+// The Korean and Quenya editions retain their own soundtracks.
+export function showHolidayMusic(language, now = Date.now()) {
+    return language !== "ko-KP" && language !== "qya" && showSeasonalSnow(now);
 }
 export const WINTER_FLAKES_DESKTOP = 72;
 export const WINTER_FLAKES_MOBILE = 28;
