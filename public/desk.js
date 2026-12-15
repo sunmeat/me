@@ -1,4 +1,4 @@
-import {deskText} from "/desk-locales.js";
+import {deskText, DESK_LANGUAGES} from "/desk-locales.js";
 const $ = (s) => document.querySelector(s),
   main = $("#desk-main"),
   nav = $("#desk-nav");
@@ -6,11 +6,13 @@ let auth, authSdk,
   state,
   page = 0;
 let language = new URLSearchParams(location.search).get("lang") || "uk";
+if(!DESK_LANGUAGES.includes(language)) language="uk";
 const t = (s) => deskText(s.split("|")[0],language);
+const localeForFormatting=()=>["hv","qya"].includes(language)?"en":language;
 function node(parent, tag, label = "", cls = "") {
   const e = document.createElement(tag);
   e.textContent = label;
-  if (["button","label","h1","h2","p","small","b","span"].includes(tag) && /[А-Яа-яІіЇїЄєҐґ]/u.test(label) && deskText(label,"en") !== label) {
+  if (["button","label","h1","h2","p","small","b","span","a","div"].includes(tag) && (deskText(label,language)!==label || deskText(label,"en")!==label || deskText(label,"uk")!==label)) {
     e.dataset.deskLabel = label;
     e.textContent = t(label);
   }
@@ -18,6 +20,7 @@ function node(parent, tag, label = "", cls = "") {
   parent.append(e);
   return e;
 }
+const rawNode=(parent,tag,value)=>{const e=document.createElement(tag);e.textContent=value??"";parent.append(e);return e;};
 const box = (parent = main) => node(parent, "section");
 function button(parent, name, fn, cls = "") {
   const b = node(parent, "button", name, cls);
@@ -147,9 +150,9 @@ function preview(parent, a) {
     img.src = a.imageUrl;
   }
   node(b, "p", state.categories[a.category] || a.category);
-  node(b, "b", a.headline);
-  node(b, "p", a.summary);
-  node(b, "p", a.editorialTake);
+  rawNode(b, "b", a.headline);
+  rawNode(b, "p", a.summary);
+  rawNode(b, "p", a.editorialTake);
   if (a.url?.startsWith("https://")) {
     const link = node(b, "a", "📖 Read full article");
     link.href = a.url;
@@ -299,7 +302,7 @@ function render() {
     ]) {
       const card = box(g);
       node(card, "small", name);
-      node(card, "b", name === "Режим" || name.startsWith("Черга") ? String(v) : "$" + (v / 1e6).toLocaleString("en-US", {minimumFractionDigits:2,maximumFractionDigits:6}), "desk-metric");
+      node(card, "b", name === "Режим" || name.startsWith("Черга") ? String(v) : "$" + (v / 1e6).toLocaleString(localeForFormatting(), {minimumFractionDigits:2,maximumFractionDigits:6}), "desk-metric");
     }
     const explanations = {
       classic:"Обрано класичний режим.",
@@ -373,10 +376,10 @@ function render() {
         "small",
         a.source +
           " · " +
-          (item.held ? "HOLD" : item.nextAttemptAt ? new Date(item.nextAttemptAt).toLocaleString() : "Next"),
+          (item.held ? "HOLD" : item.nextAttemptAt ? new Date(item.nextAttemptAt).toLocaleString(localeForFormatting()) : "Next"),
       );
-      node(c, "h2", item.title);
-      node(c, "p", a.excerpt);
+      rawNode(c, "h2", item.title);
+      rawNode(c, "p", a.excerpt);
       if (item.manual || page === 2) continue;
       const when = field(c, "Час", "", "datetime-local");
       button(c, "Затвердити", async () => {
@@ -416,7 +419,7 @@ function render() {
   if ([3, 4, 8].includes(page)) {
     const c = box();
     for (const [id, ts] of Object.entries(state.authors))
-      button(c, new Date(ts).toLocaleString(), async () => {
+      button(c, new Date(ts).toLocaleString(localeForFormatting()), async () => {
         main.replaceChildren();
         editor(await api("load", { id }));
       });
@@ -456,7 +459,7 @@ function render() {
     const { recentSlots, ...summary } = state.analytics;
     inspect(c, summary);
     for (const row of recentSlots) {
-      node(c, "span", new Date(row.at).toLocaleString() + " · " + row.posts);
+      node(c, "span", new Date(row.at).toLocaleString(localeForFormatting()) + " · " + row.posts);
       const bar = node(c, "meter");
       bar.max = 5;
       bar.value = row.posts;
@@ -485,6 +488,7 @@ function render() {
 initAuth();
 
 window.addEventListener("alex-news-language",event=>{
+ if(!DESK_LANGUAGES.includes(event.detail))return;
  language=event.detail;
  if(auth) auth.languageCode=language==="ko-KP"?"ko":["hv","qya","sa"].includes(language)?"en":language;
  document.querySelectorAll("[data-desk-label]").forEach(el=>{
