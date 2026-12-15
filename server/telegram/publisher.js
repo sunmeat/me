@@ -49,7 +49,11 @@ export function createPublisher({
     const gateConfig = { ...config, slotBased: live, postsPerSlot: batchSize, limitPerDay: dailyLimit };
     return async function publish(runId = randomUUID()) {
         const started = now();
-        const transportConfig = live ? { ...config, deadline: Date.now() + 45000 } : config;
+        const longEditor = live && config.newsEditor;
+        const sendDeadline = longEditor ? 100000 : 45000;
+        const editorialDeadline = longEditor ? 75000 : 46000;
+        const deliveryCutoff = longEditor ? 85000 : 30000;
+        const transportConfig = live ? { ...config, deadline: Date.now() + sendDeadline } : config;
         const log = (stage, fields = {}) => logger({ service: "telegram_publish", runId, stage,
             elapsedMs: now() - started, ...fields });
         const publishedIds = [];
@@ -78,7 +82,7 @@ export function createPublisher({
         let access;
         let stage = "acquire";
         try {
-            let state = config.dryRun ? await repository.state() : await repository.acquire(started, publicationDay(utcSlot(started)));
+            let state = config.dryRun ? await repository.state() : await repository.acquire(started, publicationDay(utcSlot(started)), longEditor ? 150000 : 90000);
             if (!state) {
                 const latest = await repository.state();
                 log("lease_skipped", { activeLease: latest.leaseUntil > started, cooldown: latest.lastRunAt + 60000 > started });
@@ -230,11 +234,11 @@ export function createPublisher({
                     if (desk) {
                         if (strictEditor) {
                             const raw=prepared;
-                            if (!prepared.editorReady && !editorConfig.reason && now()-started<36000) {
+                            if (!prepared.editorReady && !editorConfig.reason && now()-started<Math.min(36000, editorialDeadline-10000)) {
                                 stage="editor_edition_prepare";
-                                prepared=await synthesis(store,edition,raw,now(),{required:true,deadline:Date.now()+Math.max(1000,46000-(now()-started))}).catch(()=>null);
+                                prepared=await synthesis(store,edition,raw,now(),{required:true,deadline:Date.now()+Math.max(1000,editorialDeadline-(now()-started))}).catch(()=>null);
                             } else if (!prepared.editorReady) prepared=null;
-                            if (!prepared || now()-started>=30000) {
+                            if (!prepared || now()-started>=deliveryCutoff) {
                                 if(!await repository.change(owner,now(),latest=>({...latest,editorPendingEdition:{edition,prepared:prepared||raw}})))
                                     return resultOf("storage_unavailable",{stage:"save_editor_edition"});
                                 return resultOf("queued",{format:edition.format,reason:editorConfig.reason?"editor_"+editorConfig.reason:"editor_pending"});
@@ -438,9 +442,9 @@ export function createPublisher({
                         const batch=automatic.filter(e=>!e.editorReady || !e.edited).slice(0,5);
                         let processed=[];
                         if (!readyAI.length && personal.length<ordinaryLimit && batch.length &&
-                            !editorConfig.reason && now()-started<36000) {
+                            !editorConfig.reason && now()-started<Math.min(36000, editorialDeadline-10000)) {
                             stage="editor_prepare";
-                            processed=await prepareAI(store,batch,{deadline:Date.now()+Math.max(1000,46000-(now()-started))})
+                            processed=await prepareAI(store,batch,{deadline:Date.now()+Math.max(1000,editorialDeadline-(now()-started))})
                                 .catch(error=>{log("editor_error",{reason:error?.name||"editor_error",level:"error"});return batch;});
                         }
                         const removed=processed.length || (batch.length && stage==="editor_prepare") ?
@@ -456,7 +460,7 @@ export function createPublisher({
                         eligible=[...personal,...readyAI,...fresh];
                         const waiting=Math.max(0,automatic.length-readyAI.length-fresh.length-removed.length);
                         log("editor_batch",{candidates:automatic.length,ai:readyAI.length+fresh.length,classic:0,rejected:removed.length,waiting,reason:editorConfig.reason||null});
-                        if ((!eligible.length && waiting) || (eligible.length && now()-started>=30000))
+                        if ((!eligible.length && waiting) || (eligible.length && now()-started>=deliveryCutoff))
                             return resultOf("queued",{reason:editorConfig.reason?"editor_"+editorConfig.reason:"editor_pending",format:"breaking",queued:waiting+eligible.length});
                     }
                 }
@@ -464,7 +468,7 @@ export function createPublisher({
                 let queued = eligible.length;
 
                 for (const candidate of eligible) {
-                    if (publishedIds.length >= ordinaryLimit || live && now() - started > (deferredEdition ? 11000 : 30000)) break;
+                    if (publishedIds.length >= ordinaryLimit || live && now() - started > (deferredEdition ? 11000 : deliveryCutoff)) break;
                     stage = "candidate_history";
                     if(candidate.eventKey&&state.entries.some(e=>e.eventKey===candidate.eventKey&&["published","uncertain"].includes(e.status))){duplicates.add(candidate.hash);continue}
                     const known = await repository.known(candidate,now());

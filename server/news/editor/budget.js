@@ -30,7 +30,7 @@ export const cost = (input, output, cached = 0) =>
   Math.ceil(((input - cached) * rates.input + output * rates.output + cached * rates.cached) / 1000);
 export const estimate = (body) => Buffer.byteLength(JSON.stringify(body)) + 512;
 const count = (n) => Number.isSafeInteger(n) && n >= 0;
-export async function reserve(store, env, body, type, now = Date.now()) {
+export async function reserve(store, env, body, type, now = Date.now(), executionMs = 45000) {
   const day = publicationDay(now),
     month = day.slice(0, 7),
     id = randomUUID();
@@ -43,7 +43,7 @@ export async function reserve(store, env, body, type, now = Date.now()) {
     !output ||
     !count(amount) ||
     !amount ||
-    publicationDay(now + 45000) !== day
+    publicationDay(now + executionMs) !== day
   )
     return null;
   const saved = await update(store, control, (old) => {
@@ -123,10 +123,10 @@ export async function generate(store, type, messages, output, env = process.env,
     stream: false,
   };
   // Generation is allowed to use the editorial phase; delivery can happen in a later cycle.
-  const end = Math.min(deadline, Date.now() + 42000);
+  const end = Math.min(deadline, Date.now() + 75000);
   for (let n = 0; n <= Math.min(2, Number(env.AI_NEWS_MAX_RETRIES ?? 2)); n++) {
     if (Date.now() + 1000 > end) return null;
-    const r = await reserve(store, env, body, type);
+    const r = await reserve(store, env, body, type, Date.now(), Math.max(45000, end - Date.now()));
     if (!r) return null;
     if (type === "articles") {
       try {

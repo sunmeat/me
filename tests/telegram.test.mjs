@@ -450,3 +450,21 @@ test("publisher RSS image goes to Telegram sendPhoto directly without a server d
     assert.equal(result.status, "published");
     assert.deepEqual(calls, [["sendPhoto", article.imageUrl]]);
 });
+
+test("authenticated cron can acknowledge a deferred run without reporting publication", async () => {
+    const secret = "a".repeat(40);
+    let release, task, response, code, runs = 0;
+    const pending = new Promise(resolve => { release = resolve; });
+    const handler = createTelegramHandler({ secret, run: async () => {
+        runs++; await pending; return { status: "published", posts: 1 };
+    } });
+    const res = { setHeader() {}, status(n) { code = n; return this; }, json(data) { response = data; return data; } };
+    await handler({ method: "POST", headers: { authorization: "Bearer " + secret } }, res, p => { task = p; });
+    assert.equal(code, 202);
+    assert.equal(response.status, "accepted");
+    assert.ok(response.runId);
+    assert.ok(task instanceof Promise);
+    assert.equal(runs, 1);
+    release();
+    await task;
+});

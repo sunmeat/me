@@ -3,7 +3,7 @@
     "api/ai-news.js": { "maxDuration": 60, "includeFiles": "EDITORIAL_SYSTEM_PROMPT.md" },
     "api/telegram/publish.js": {
       "includeFiles": "EDITORIAL_SYSTEM_PROMPT.md",
-      "maxDuration": 60
+      "maxDuration": 120
     },
     "api/project-advisor.js": {
       "maxDuration": 60

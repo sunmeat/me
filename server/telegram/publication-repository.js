@@ -55,7 +55,7 @@ export function publicationRepository(store) {
         change(owner, now, mutate) {
             return update(store, stateKey, value => value?.owner === owner && value.leaseUntil > now ? mutate(value) : null);
         },
-        async acquire(now, day) {
+        async acquire(now, day, leaseMs = 90000) {
             const owner = randomUUID();
             return update(store, stateKey, current => {
                 const value = current || initial();
@@ -66,7 +66,7 @@ export function publicationRepository(store) {
                 const abandoned = value.entries.some(item => item.status === "reserved") || oldEditions.some(item => item.status === "reserved");
                 const editionHistory = oldEditions.filter(e => e.at + 9 * dayMs > now)
                     .map(e => e.status === "reserved" ? { ...e, status: "uncertain", sentAt: now } : e);
-                return { ...value, entries, editionHistory, owner, leaseUntil: now + 90000,
+                return { ...value, entries, editionHistory, owner, leaseUntil: now + leaseMs,
                     previousRunAt: value.lastRunAt ?? now, lastRunAt: now, day,
                     recoveryHoldAt: abandoned ? Math.max(value.recoveryHoldAt || 0, value.leaseUntil || 0, (value.lastAttemptAt || now) + 90000) : value.recoveryHoldAt || 0,
                     dailyCount: day === value.day ? value.dailyCount : 0 };

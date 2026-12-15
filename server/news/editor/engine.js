@@ -76,7 +76,7 @@ export async function edit(store, articles, env = process.env, fetcher = fetch, 
       continue;
     }
     const lock = await update(store, key, (s) =>
-      s?.[id]?.expires > now ? null : { ...s, [id]: { owner, expires: Math.min(expires, now + 60000) } },
+      s?.[id]?.expires > now ? null : { ...s, [id]: { owner, expires: Math.min(expires, Math.max(now + 60000, deadline + 10000)) } },
     );
     if (lock) jobs.push({ a, key, id, expires });
   }

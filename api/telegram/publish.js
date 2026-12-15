@@ -17,7 +17,7 @@ const cycle = createPublisher({ config, store: storage, collect: collectNews });
 async function publish(id) {
   const start = Date.now();
   const result = await cycle(id);
-  if (storage && !config.dryRun && config.enabled && Date.now() - start < 30000 && result.status !== "busy") {
+  if (storage && !config.dryRun && config.enabled && Date.now() - start < 100000 && result.status !== "busy") {
     await logCycle(storage, result, Date.now()).catch(() => {});
     await sweep(storage, Date.now()).catch(() => console.warn("News cleanup incomplete"));
   }
@@ -40,7 +40,7 @@ const noErrors = new Set(["published", "dry_run", "disabled", "busy", "limited",
 export function createTelegramHandler({ secret = config.secret, run = publish, now = Date.now } = {}) {
   let limitUntil = 0;
   let calls = 0;
-  return async function handler(req, res) {
+  return async function handler(req, res, defer) {
     res.setHeader("Cache-Control", "no-store");
     if (req.method !== "POST") {
       res.setHeader("Allow", "POST");
@@ -72,6 +72,13 @@ export function createTelegramHandler({ secret = config.secret, run = publish, n
     }
     const runId = randomUUID();
     try {
+      if (typeof defer === "function") {
+        const task = Promise.resolve().then(() => run(runId)).then(result => {
+          console.info(JSON.stringify({ service: "telegram_publish", runId, stage: "async_result", status: result.status, posts: result.posts ?? 0, reason: result.reason ?? null }));
+        }).catch(() => console.error(JSON.stringify({ service: "telegram_publish", runId, stage: "handler_error" })));
+        defer(task);
+        return res.status(202).json({ status: "accepted", runId });
+      }
       const result = await run(runId);
       if (result.retryMs > 0) res.setHeader("Retry-After", String(Math.ceil(result.retryMs / 1000)));
       return res.status(noErrors.has(result.status) ? 200 : (errors[result.status] ?? 500)).json(result);
@@ -82,4 +89,27 @@ export function createTelegramHandler({ secret = config.secret, run = publish, n
   };
 }
 
-export default createTelegramHandler();
+const handler = createTelegramHandler();
+// Vercel Web Handler context registers the promise with the invocation lifecycle.
+// Without a supported context, await completion rather than detach an unsafe task.
+export async function POST(request, context) {
+  let body;
+  try {
+    const raw = await request.text();
+    body = raw.trim() ? JSON.parse(raw) : undefined;
+  } catch {
+    return Response.json({ status: "invalid_request" }, { status: 400 });
+  }
+  const headers = new Headers();
+  let status = 200;
+  const response = {
+    setHeader(name, value) { headers.set(name, value); },
+    status(code) { status = code; return this; },
+    json(data) { return Response.json(data, { status, headers }); },
+  };
+  const defer = typeof context?.waitUntil === "function" ? context.waitUntil.bind(context) : undefined;
+  return handler({
+    method: "POST", headers: { authorization: request.headers.get("authorization") },
+    query: Object.fromEntries(new URL(request.url).searchParams), body,
+  }, response, defer);
+}
