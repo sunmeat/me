@@ -153,6 +153,8 @@ test("cleanup preview and repeated CAS preserve four independent editions and au
   for (const kind of kinds) {
     const prepared = brief({ articles, message: { text: "test" } }, kind);
     assert.equal(prepared.message.cover, kind);
+    assert.match(prepared.message.text, /• <a href=/);
+    assert.doesNotMatch(prepared.message.text, /\n<a href=/);
     await archive(s, { id: "2026-12-10:" + kind, kind }, prepared, "published", 12, now);
   }
   await s.write("author:1", { title: "permanent" }, null);
@@ -169,8 +171,8 @@ test("cleanup preview and repeated CAS preserve four independent editions and au
 test("server authorization rejects invalid key, policy requires approval", async () => {
   let code;
   const s = store();
-  await handler(s, "a".repeat(40))(
-    { method: "POST", headers: {} },
+  await handler(s, async () => false)(
+    { method: "POST", headers: { "content-type": "application/json" } },
     {
       setHeader() {},
       status(n) {

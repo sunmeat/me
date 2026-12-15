@@ -6,7 +6,7 @@
   "homepage": "https://sunmeat.dev",
   "scripts": {
     "dev": "vite",
-    "build": "npm run test && vite build",
+    "build": "npm run test && node scripts/refresh-alex-news-png.mjs && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
     "predeploy": "npm run build",

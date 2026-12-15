@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { authorizedGoogle, firebaseWebConfig } from "../server/news/editor/auth.js";
 import { z } from "zod";
 import { firestoreStore, update } from "../server/news/store.js";
 import { publicUrl } from "../server/news/articles.js";
@@ -13,7 +13,6 @@ import { draft, saveDraft, approve, decide, queueKey, reasons } from "../server/
 import { categories, formats, formatPost } from "../server/news/editor/policy.js";
 import { summarize } from "../server/news/editor/history.js";
 import { sweep, cleanup, day } from "../server/news/editor/retention.js";
-const digest = (s) => createHash("sha256").update(s).digest();
 const switches = z.strictObject({
   mode: z.enum(["classic", "auto", "ai"]),
   stop: z.boolean(),
@@ -192,20 +191,17 @@ export async function command(store, b) {
   }
   throw Error();
 }
-export function handler(store, secret, tokenHash = "") {
+export function handler(store, authorize = authorizedGoogle, env = process.env) {
   return async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
-    const header = req.headers?.authorization;
-    const authorized =
-      typeof header === "string" &&
-      header.startsWith("Bearer ") &&
-      header.length <= 512 &&
-      ((secret?.length >= 32 && timingSafeEqual(digest(header), digest("Bearer " + secret))) ||
-        (/^[a-f0-9]{64}$/.test(tokenHash) &&
-          timingSafeEqual(digest(header.slice(7)), Buffer.from(tokenHash, "hex"))));
-    if (!authorized) return res.status(401).json({ error: "unauthorized" });
-    if (req.method !== "POST" || !req.headers["content-type"]?.startsWith("application/json"))
+    if (req.method === "GET") {
+      const config = firebaseWebConfig(env);
+      return config ? res.status(200).json(config) : res.status(503).json({ error: "auth_unavailable" });
+    }
+    if (req.method !== "POST" || !req.headers?.["content-type"]?.startsWith("application/json"))
       return res.status(405).json({ error: "method" });
+    if (!(typeof authorize === "function" && await authorize(req.headers?.authorization, env)))
+      return res.status(401).json({ error: "unauthorized" });
     if (!store?.shared) return res.status(503).json({ error: "storage" });
     try {
       const result = await command(store, req.body);
@@ -215,8 +211,4 @@ export function handler(store, secret, tokenHash = "") {
     }
   };
 }
-export default handler(
-  firestoreStore(process.env, fetch, { resilient: true }),
-  process.env.AI_NEWS_ADMIN_TOKEN,
-  process.env.AI_NEWS_ADMIN_SHA256,
-);
+export default handler(firestoreStore(process.env, fetch, { resilient: true }));

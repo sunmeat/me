@@ -30,7 +30,7 @@ export function brief(prepared, kind) {
               ? "Tools Worth Trying"
               : "Industry & Infrastructure";
     if (!sections.has(section)) sections.set(section, []);
-    sections.get(section).push('<a href="' + html(url) + '">' + html(title) + "</a>");
+    sections.get(section).push('• <a href="' + html(url) + '">' + html(title) + "</a>");
   }
   const lead = [...sections.entries()].slice(1).sort((a, b) => b[1].length - a[1].length)[0]?.[0];
   const take = {
@@ -54,7 +54,7 @@ export function brief(prepared, kind) {
     for (const n of [80, 60, 40, 30]) {
       const lines = prepared.articles.map(
         (a) =>
-          '<a href="' + html(publicUrl(a.canonicalUrl || a.originalUrl)) + '">' + html(clip(a.title, n)) + "</a>",
+          '• <a href="' + html(publicUrl(a.canonicalUrl || a.originalUrl)) + '">' + html(clip(a.title, n)) + "</a>",
       );
       text = ["<b>" + headings[kind] + "</b>", ...lines].join("\n\n");
       if (captionFits(text) && text.length <= 4096) break;

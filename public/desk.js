@@ -2,7 +2,7 @@ const $ = (s) => document.querySelector(s),
   main = $("main"),
   nav = $("nav");
 let ru = false,
-  key = "",
+  auth, authSdk,
   state,
   page = 0;
 const t = (s) => s.split("|")[Number(ru)] || s.split("|")[0];
@@ -39,11 +39,14 @@ const msg = (s) => ($("#status").textContent = t(s));
 async function api(action, data = {}) {
   msg("Зачекайте…|Подождите…");
   try {
+    const token = await auth.currentUser?.getIdToken();
+    if (!token) throw Error("Sign in required");
     const r = await fetch("/api/ai-news", {
       method: "POST",
-      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: JSON.stringify({ action, ...data }),
     });
+    if (r.status === 401) { await authSdk.signOut(auth); throw Error("Unauthorized"); }
     if (!r.ok) throw Error();
     const value = await r.json();
     msg("");
@@ -78,12 +81,33 @@ function login() {
   nav.replaceChildren();
   const b = box();
   node(b, "h1", t("Вхід редактора|Вход редактора"));
-  const password = field(b, "Ключ доступу|Ключ доступа", "", "password");
-  button(b, "Увійти|Войти", async () => {
-    key = password.value;
-    password.value = "";
-    await refresh();
+  node(b, "p", t("Приватна редакція Alex News. Увійдіть дозволеним Google-акаунтом.|Частная редакция Alex News. Войдите разрешённым Google-аккаунтом."));
+  const signIn = button(b, "G · Увійти через Google|G · Войти через Google", async () => {
+    try {
+      const provider = new authSdk.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      await authSdk.signInWithPopup(auth, provider);
+    } catch { msg("Не вдалося увійти через Google|Не удалось войти через Google"); }
   });
+  signIn.disabled = !auth;
+}
+async function initAuth() {
+  login();
+  try {
+    const r = await fetch("/api/ai-news", { cache: "no-store" });
+    if (!r.ok) throw Error("Configuration");
+    const config = await r.json();
+    const sdk = "https://www.gstatic.com/firebasejs/11.10.0/";
+    const appSdk = await import(sdk + "firebase-app.js");
+    authSdk = await import(sdk + "firebase-auth.js");
+    auth = authSdk.getAuth(appSdk.initializeApp(config));
+    await authSdk.setPersistence(auth, authSdk.browserSessionPersistence);
+    authSdk.onAuthStateChanged(auth, async user => {
+      if (!user) { state = null; login(); return; }
+      try { await refresh(); }
+      catch { state = null; login(); msg("Немає доступу або сервер недоступний|Нет доступа или сервер недоступен"); }
+    });
+  } catch { msg("Firebase недоступний. Перевірте налаштування.|Firebase недоступен. Проверьте настройки."); }
 }
 function exportJson(name, data) {
   const a = document.createElement("a");
@@ -228,9 +252,9 @@ function render() {
       page === i ? "active" : "",
     ),
   );
-  button(nav, "Вийти|Выйти", () => {
-    key = "";
+  button(nav, "Вийти|Выйти", async () => {
     state = null;
+    await authSdk.signOut(auth);
     login();
   });
   node(main, "h1", t(names[page]));
@@ -425,4 +449,4 @@ $("#lang").onclick = () => {
   if (state) render();
   else login();
 };
-login();
+initAuth();

@@ -112,7 +112,7 @@ for (const [index, [key, title, bg, color]] of covers.entries()) {
       '<g transform="scale(.9) rotate(' + index * 17 + ')">' + rings + "</g>" + mesh) +
     '</g><g font-family="DejaVu Sans" font-weight="bold"><path d="M82 89h86" stroke="' +
     color +
-    '" stroke-width="8"/><text x="80" y="164" font-size="46" letter-spacing="7" fill="white">AI NEWS</text><text x="74" y="376" fill="white" font-size="' +
+    '" stroke-width="8"/><text x="80" y="164" font-size="46" letter-spacing="7" fill="white">ALEX NEWS</text><text x="74" y="376" fill="white" font-size="' +
     (title.length > 13 ? 68 : 78) +
     '" letter-spacing="-3">' +
     title +

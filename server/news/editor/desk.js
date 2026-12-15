@@ -95,7 +95,7 @@ export async function approve(store, id, revision, at, now = Date.now()) {
       imageUrl: a.imageUrl,
       tags: ["AI Tools"],
       publishedAt: new Date(now).toISOString(),
-      source: "AI News",
+      source: "Alex News",
       score: a.priority,
       authorFormat: formats.indexOf(a.category),
     };
