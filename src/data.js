@@ -224,6 +224,16 @@ export const SITES = [
         desc: "Follow AI news in English on Telegram: model releases, research, coding tools and industry updates. An automated pipeline selects relevant stories, filters duplicates and links to original sources.",
     },
     {
+        id: "alex-harness",
+        name: "Alex Harness",
+        url: "https://github.com/sunmeat/alex-harness",
+        domain: "github.com/sunmeat/alex-harness",
+        mono: "⚡",
+        tag: "AI Developer Tools",
+        status: "wip",
+        desc: "An independent Windows extension pack for DeepSeek Harness Desktop: 9 preview plugins, 12 engineering skills, Ukrainian localization, prompt library and local usage statistics. Requires the original app.",
+    },
+    {
         id: "alexflow",
         name: "AlexFlow",
         url: "https://alexflow.vercel.app/",

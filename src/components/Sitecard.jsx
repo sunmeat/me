@@ -8,6 +8,7 @@ import {diffDescription} from "../diff-copy.js";
 import {morphDescription} from "../morph-copy.js";
 import {forgeDescription} from "../forge-copy.js";
 import {alexflowCopy} from "../alexflow-copy.js";
+import {alexHarnessCopy} from "../alex-harness-copy.js";
 import {odesaWalksCopy} from "../odesa-walks-copy.js";
 import {sanyaGptCopy} from "../sanya-gpt-copy.js";
 
@@ -33,9 +34,10 @@ const catalogCardNames = {"sunmeat-nexus":"Nexus","sunmeat-lens":"Lens","sunmeat
 function SiteCard({site,downloads}) {
     const {language} = useLanguage();
     const isAlexFlow = site.id === "alexflow";
+    const isAlexHarness = site.id === "alex-harness";
     const isOdesaWalks = site.id === "odesa-walks";
     const isSanyaGpt = site.id === "sanya-gpt";
-    const flowCopy = isSanyaGpt ? sanyaGptCopy(language) : isOdesaWalks ? odesaWalksCopy(language) : isAlexFlow ? alexflowCopy(language) : null;
+    const flowCopy = isAlexHarness ? alexHarnessCopy(language) : isSanyaGpt ? sanyaGptCopy(language) : isOdesaWalks ? odesaWalksCopy(language) : isAlexFlow ? alexflowCopy(language) : null;
     const isPrism = site.id === "sunmeat-prism";
     const isPulse = site.id === "sunmeat-pulse";
     const isGuard = site.id === "sunmeat-guard";
@@ -49,7 +51,7 @@ function SiteCard({site,downloads}) {
     const status = isLibrary ? "live" : site.status;
 
     return (
-        <a className="site-card" translate={isLibrary || isAlexFlow || isOdesaWalks || isSanyaGpt ? "no" : undefined} href={site.url} target="_blank" rel="noopener noreferrer">
+        <a className="site-card" translate={isLibrary || isAlexFlow || isAlexHarness || isOdesaWalks || isSanyaGpt ? "no" : undefined} href={site.url} target="_blank" rel="noopener noreferrer">
             <div className="site-card__top">
                 <div className="site-card__icon">{site.mono}</div>
                 <div className="site-card__heading">
