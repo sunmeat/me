@@ -35,7 +35,7 @@ export const schema = z.strictObject({
   keyNumbers: list,
   keywords: list,
   entities: list,
-  evidenceReferences: list.min(1),
+  evidenceReferences: z.array(z.string().trim().min(1).max(2300)).min(1).max(8),
   eventFingerprint: line,
   duplicateOf: line.nullable(),
   isUnconfirmed: z.boolean(),

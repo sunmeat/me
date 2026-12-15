@@ -4,7 +4,7 @@ import { newsCacheKey } from "./aggregate.js";
 import { feedCatalog } from "./feed-catalog.js";
 import { request } from "./http.js";
 import { googleNews, officialSources } from "./public-providers.js";
-import { articleQuality, editorialImpact, editorialIssue, sourceTier } from "./quality.js";
+import { articleQuality, editorialImpact, editorialIssue, editorialExcerpt, sourceTier } from "./quality.js";
 import { parseFeed, plainText } from "./rss.js";
 import { getTopic } from "./topics.js";
 import { rotate, recordSource, discover } from "./rotation.js";
@@ -175,6 +175,14 @@ export async function collectNews(store, { at = Date.now(), fetcher = fetch, log
                 matched = true;
                 if (row.publisherUrl) Object.assign(item, {publisherUrl:row.publisherUrl});
                 if (!siteArticle(item)) continue;
+                // Use the same publisher's full RSS lead instead of a short teaser.
+                // Do not combine evidence from merely similar events.
+                if (row.content && row.content.length > item.excerpt.length) {
+                    const lead = editorialExcerpt(item.title, row.content, {
+                        official: item.official, trusted: sourceTier(item) > 0,
+                    });
+                    if (lead.length > item.excerpt.length) item.description = item.excerpt = lead;
+                }
                 usable = true;
                 const key = newsCacheKey(topic);
                 if (!batches.has(key)) batches.set(key, []);

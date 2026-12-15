@@ -22,7 +22,7 @@ const spec =
   "Copy articleId and evidence URLs character-for-character from the input. Use the exact uppercase category codes, not display labels. " +
   "factors must be a JSON array of exactly seven integers in the order stated above, not an object. Every score must be a JSON integer. " +
   "Include every field even for rejected articles. Use null for absent nullable fields and [] for absent optional lists; evidenceReferences must contain at least the input URL. " +
-  "Headline <= 145 characters; summary <= 360 characters; all other individual strings <= 230 characters; secondary <= 3 entries; other arrays <= 8 entries. " +
+  "Headline <= 145 characters; summary <= 360 characters; copy full evidence URLs even when long, all other individual strings <= 230 characters; secondary <= 3 entries; other arrays <= 8 entries. " +
   "Write in English. Include a distinct, grounded editorialTake (one sentence, 12–20 words, maximum 150 characters) for every publishable story. Use null for developerInsight unless essential, otherwise keep it under 150 characters. Do not repeat the headline, summary or whyItMatters. Do not invent numbers or evidence. Return a single JSON object with the articles array. The field name must be headline, its value a non-empty JSON string, never null or an object. Do not use title instead of headline. All publication decisions and evidence fields must be present.";
 // Normalize transport-level naming differences only. The canonical schema and
 // all editorial/evidence checks still run afterwards; extra model metadata
@@ -59,7 +59,7 @@ export const messages = (instruction, data, policy = profile) => {
   ];
 };
 export const cacheKey = (a, policy) =>
-  hash([a.id, a.canonicalUrl, a.title, a.excerpt, model, prompt, spec, policy, 2]);
+  hash([a.id, a.canonicalUrl, a.title, a.excerpt, a.source, a.verifiedOrigins, model, prompt, spec, policy, 2]);
 export async function edit(store, articles, env = process.env, fetcher = fetch, { deadline = Date.now() + 45000 } = {}) {
   const state = (await store.read(control)).value || {};
   if (settings(env, state).reason) return {};
@@ -83,28 +83,21 @@ export async function edit(store, articles, env = process.env, fetcher = fetch, 
       if (current.result) results[a.id] = current.result;
       continue;
     }
+    // One unusually long URL must not prevent the other articles being edited.
+    const input = {
+      articleId: a.id, title: a.title, url: a.originalUrl, publisher: a.source,
+      excerpt: a.excerpt?.slice(0, 850),
+      verifiedOrigins: (a.verifiedOrigins || []).map(({ url, origin }) => ({ url, origin })),
+      publishedAt: a.publishedAt, eventAt: a.eventAt,
+    };
+    if (Buffer.byteLength(JSON.stringify(input)) > Number(env.AI_NEWS_MAX_INPUT_TOKENS_PER_ARTICLE || 2000)) continue;
     const lock = await update(store, key, (s) =>
       s?.[id]?.expires > now ? null : { ...s, [id]: { owner, expires: Math.min(expires, Math.max(now + 60000, deadline + 10000)) } },
     );
-    if (lock) jobs.push({ a, key, id, expires });
+    if (lock) jobs.push({ a, key, id, expires, input });
   }
   if (!jobs.length || Date.now() + 1000 >= deadline) return results;
-  const input = jobs.map(({ a }) => ({
-    articleId: a.id,
-    title: a.title,
-    url: a.originalUrl,
-    excerpt: a.excerpt?.slice(0, 850),
-    verifiedOrigins: (a.verifiedOrigins || []).map(({ url, origin }) => ({ url, origin })),
-    publishedAt: a.publishedAt,
-    eventAt: a.eventAt,
-  }));
-  const request = messages(spec, input, policy);
-  if (
-    input.some(
-      (a) => Buffer.byteLength(JSON.stringify(a)) > Number(env.AI_NEWS_MAX_INPUT_TOKENS_PER_ARTICLE || 2000),
-    )
-  )
-    return results;
+  const request = messages(spec, jobs.map(job => job.input), policy);
   const data = await generate(
     store,
     "articles",

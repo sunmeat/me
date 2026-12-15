@@ -348,3 +348,17 @@ test("weekly layout reserves room for a single AI perspective and preserves all 
   assert.equal(text.match(/<a href=/g).length,15);
   assert.ok(text.replace(/<[^>]*>/g,"").length <= 1024);
 });
+
+test("long exact source URLs remain verifiable and oversize input cannot poison the batch",async () => {
+  const a = {...articles[0],originalUrl:"https://example.org/" + "a".repeat(270)};
+  const b = {...articles[1],originalUrl:"https://example.org/" + "b".repeat(1990)};
+  assert.equal(validate(row(a),a).publicationType,"BREAKING NEWS");
+  assert.equal(validate({...row(a),evidenceReferences:[a.originalUrl+"x"]},a).publicationType,"REJECTED");
+  let sent;
+  const result = await edit(store(),[a,b],env,(_,options) => {
+    sent = JSON.parse(JSON.parse(options.body).messages.at(-1).content);
+    return api({articles:[row(a)]});
+  });
+  assert.deepEqual(sent.map(item=>item.url),[a.originalUrl]);
+  assert.equal(result[a.id].publicationType,"BREAKING NEWS");
+});
