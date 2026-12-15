@@ -7,17 +7,17 @@ import { createPublisher } from "../../server/telegram/publisher.js";
 import { logCycle } from "../../server/news/editor/history.js";
 import { sweep } from "../../server/news/editor/retention.js";
 const digest = (value) => createHash("sha256").update(value).digest();
-const config = { ...telegramConfig(), newsEditor: true };
+const config = { ...telegramConfig(), newsEditor: true, editorialFallback: true, reserveTarget: 12 };
 config.limitPerDay = Math.min(
   config.limitPerDay,
   Math.max(1, Number.parseInt(process.env.AI_NEWS_MAX_DAILY_ARTICLES, 10) || 240),
 );
 const storage = firestoreStore(process.env, fetch, { resilient: true });
 const cycle = createPublisher({ config, store: storage, collect: collectNews });
-async function publish(id) {
+async function publish(id, options = {}) {
   const start = Date.now();
-  const result = await cycle(id);
-  if (storage && !config.dryRun && config.enabled && Date.now() - start < 270000 && result.status !== "busy") {
+  const result = await cycle(id, options);
+  if (!options.prepareOnly && storage && !config.dryRun && config.enabled && Date.now() - start < 270000 && result.status !== "busy") {
     await logCycle(storage, result, Date.now()).catch(() => {});
     await sweep(storage, Date.now()).catch(() => console.warn("News cleanup incomplete"));
   }
@@ -89,10 +89,11 @@ export function createTelegramHandler({ secret = config.secret, run = publish, n
   };
 }
 
-const handler = createTelegramHandler();
+export const handler = createTelegramHandler({ run: id => publish(id, { publishOnly: process.env.TELEGRAM_INDEPENDENT_WORKERS === "true" }) });
+export const prepareHandler = createTelegramHandler({ run: id => publish(id, { prepareOnly: true }) });
 // Vercel Web Handler context registers the promise with the invocation lifecycle.
 // Without a supported context, await completion rather than detach an unsafe task.
-export async function POST(request, context) {
+export async function handleWebRequest(request, context, selectedHandler = handler) {
   let body;
   try {
     const raw = await request.text();
@@ -108,8 +109,10 @@ export async function POST(request, context) {
     json(data) { return Response.json(data, { status, headers }); },
   };
   const defer = typeof context?.waitUntil === "function" ? context.waitUntil.bind(context) : undefined;
-  return handler({
+  return selectedHandler({
     method: "POST", headers: { authorization: request.headers.get("authorization") },
     query: Object.fromEntries(new URL(request.url).searchParams), body,
   }, response, defer);
 }
+
+export async function POST(request, context) { return handleWebRequest(request, context); }

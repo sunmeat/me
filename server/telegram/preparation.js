@@ -1,5 +1,5 @@
 import { photographicOriginal } from "../news/images/photo.js";
-import { editorialImage } from "../../src/shared/news-images.js";
+import { editorialImage, resolveNewsImages } from "../../src/shared/news-images.js";
 import { downloadApprovedImage } from "../news/images/image-validator.js";
 import { enrich, mayEnrich } from "../news/metadata.js";
 import { control, settings } from "../news/editor/budget.js";
@@ -47,27 +47,43 @@ export async function prepareReserve({ state, repository, store, config, now, de
     const failures = {};
     const candidates = queue.filter(e => !isPrepared(e) && e.nextAttemptAt <= now())
         .sort((a,b) => (a.editAttempts || 0) - (b.editAttempts || 0));
-    // Rank and deduplication ran across the entire collection in replenish.
-    // Do not pay for or persist overflow with no plausible original photo.
-    candidates.push(...overflow.filter(e => e.article.imageUrl || mayEnrich(e.article)));
+    // A missing photograph must not disqualify a verified story.
+    candidates.push(...overflow.filter(e => config.editorialFallback || e.article.imageUrl || mayEnrich(e.article)));
+    const reserveTarget = config.reserveTarget || 10;
     const limit = Math.min(5, Math.max(1, Number(process.env.AI_NEWS_BATCH_SIZE) || 5));
     let priorDenial;
-    while (ready.length < 10 && candidates.length && deadline - now() > 15000) {
+    while (ready.length < reserveTarget && candidates.length && deadline - now() > 15000) {
         const policy = (await store.read(control)).value || {};
         if (policy.paused || settings(process.env, policy).reason) break;
         if (priorDenial !== undefined && policy.denied && policy.denied !== priorDenial) break;
         priorDenial = policy.denied || null;
         const batch = [], valid = [];
-        const target = Math.min(limit, 10 - ready.length);
+        const target = Math.min(limit, reserveTarget - ready.length);
         const existing = new Set(state.entries.map(e => e.hash));
         while (valid.length < target && candidates.length && deadline - now() > 15000) {
             const slice = candidates.splice(0, target - valid.length);
             const checked = await Promise.all(slice.map(async e => {
-                if (!allowed(e.article)) return null;
-                const article = await photo(e.article, store, config).catch(() => null);
-                if (!article) return null;
+                if (!allowed(e.article)) {
+                    failures.source = (failures.source || 0) + 1;
+                    return null;
+                }
                 const known = await repository.known(e, now());
-                if (known && !(known.hash === e.hash && known.status === "pending")) return null;
+                if (known && !(known.hash === e.hash && known.status === "pending")) {
+                    failures.duplicate = (failures.duplicate || 0) + 1;
+                    return null;
+                }
+                let article = await photo(e.article, store, config).catch(() => null);
+                if (!article && config.editorialFallback) {
+                    const fallback = resolveNewsImages(e.article, { format: "png" }).find(x => !x.original);
+                    if (fallback) {
+                        article = { ...e.article, imageUrl: new URL(fallback.src, "https://sunmeat.dev").href, imageKind: "editorial-fallback" };
+                        failures.photo_fallback = (failures.photo_fallback || 0) + 1;
+                    }
+                }
+                if (!article) {
+                    failures.photo_unavailable = (failures.photo_unavailable || 0) + 1;
+                    return null;
+                }
                 return { ...e, article };
             }));
             for (const [i, item] of checked.entries()) {
@@ -115,6 +131,6 @@ export async function prepareReserve({ state, repository, store, config, now, de
         }
         await save(changes);
     }
-    log("reserve", { ready: ready.length, target: 10, failures, editionReady: state.preparedEdition?.editorReady === true });
+    log("reserve", { ready: ready.length, target: reserveTarget, failures, editionReady: state.preparedEdition?.editorReady === true });
     return state;
 }

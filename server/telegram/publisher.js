@@ -47,7 +47,7 @@ export function createPublisher({
     const dailyLimit = config.limitPerDay;
     const live = Boolean(collect && !config.dryRun);
     const gateConfig = { ...config, slotBased: live, postsPerSlot: batchSize, limitPerDay: dailyLimit };
-    return async function publish(runId = randomUUID()) {
+    return async function publish(runId = randomUUID(), { prepareOnly = false, publishOnly = false } = {}) {
         const started = now();
         const longEditor = live && config.newsEditor;
         const sendDeadline = longEditor ? 100000 : 45000;
@@ -104,7 +104,7 @@ export function createPublisher({
             const stats = { slot: edition.slot, queueBefore: ready.length, rejectedPending: rejected,
                 previousSuccessAt: state.lastSuccessAt || null };
             const completed = live && state.completedSlot === edition.slot && state.collectedSlot === edition.slot;
-            if (completed) return finish("queued", { ...stats, queued: ready.length, reason: gate?.reason || "slot_already_processed" });
+            if (completed && !prepareOnly) return finish("queued", { ...stats, queued: ready.length, reason: gate?.reason || "slot_already_processed" });
             const overflow = [];
             let collected = state.collectedSlot === edition.slot;
             async function refill() {
@@ -114,12 +114,12 @@ export function createPublisher({
                     now, deadline: strictEditor ? deadline : started + 28000, log, stats, overflow });
                 ready = readyQueue(state, config, now(), {});
             }
-            if (!strictEditor && live && !gate && !collected && !ready.length && edition.format === "breaking") await refill();
+            if (!prepareOnly && !publishOnly && !strictEditor && live && !gate && !collected && !ready.length && edition.format === "breaking") await refill();
             const deliveryStart = now();
             const collectedBeforeDelivery = collected;
             let result;
             try {
-                result = await publishStage();
+                result = prepareOnly ? resultOf("queued", { reason: "reserve_worker" }) : await publishStage();
             } catch (error) {
                 if (!live) throw error;
                 const details = error instanceof FirestoreError ? { operation: error.operation, upstreamStatus: error.status, storageReason: error.reason } : {};
@@ -133,17 +133,17 @@ export function createPublisher({
             stats.publicationMs = now() - deliveryStart - (collectedBeforeDelivery ? 0 : stats.collectionMs || 0);
             state = await repository.state();
             stats.remaining = state.entries.filter(active).length;
-            if (!collected && now() < (strictEditor ? deadline - 25000 : started + 28000)) await refill();
-            else if (!strictEditor && now() - started < 28000 && result.status === "published" && ["digest", "weekly"].includes(result.format)) {
+            if (!publishOnly && (prepareOnly || !collected) && now() < (strictEditor ? deadline - 25000 : started + 28000)) await refill();
+            else if (!publishOnly && !strictEditor && now() - started < 28000 && result.status === "published" && ["digest", "weekly"].includes(result.format)) {
                 // Cold bootstrap only. The digest was assembled during this request.
                 // Finish the sweep with a separate RSS slice, never a second credit call.
                 state = await replenish({ store, repository, state, collect, config: { ...config, allowCredits: false },
                     slot: edition.slot, now, deadline: strictEditor ? deadline : started + 28000, log, stats, continuation: true });
             }
-            if (strictEditor && !editorConfig.reason && now() < deadline) {
+            if (!publishOnly && strictEditor && !editorConfig.reason && now() < deadline) {
                 stage = "prepare_next";
-                const next = publicationSchedule(edition.slot + 1800000, state);
                 const pending = state.editorPendingEdition;
+                const next = pending?.prepared && !pending.prepared.editorReady && pending.edition.at <= edition.slot ? pending.edition : publicationSchedule(edition.slot + 1800000, state);
                 const source = pending?.edition?.id === next.id ? pending.prepared : state.preparedEdition;
                 if (source && source.id === next.id && !source.editorReady && deadline - now() > 15000) {
                     const prepared = await prepareDigestCopy(store, next, source, now(), {
@@ -166,7 +166,7 @@ export function createPublisher({
                     state = await repository.state();
                 }
             }
-            if (!stats.preparationFailed && state.collectedSlot === edition.slot && (strictEditor || !String(result.reason || "").startsWith("editor_"))) {
+            if (!prepareOnly && !stats.preparationFailed && state.collectedSlot === edition.slot && (result.status === "published" || result.status === "uncertain" || gate?.reason === "slot_already_published")) {
                 state = await repository.change(owner, now(), latest => ({ ...latest, completedSlot: edition.slot }));
                 if (!state) return finish("storage_unavailable", { stage: "complete_slot" });
             }
@@ -527,7 +527,7 @@ export function createPublisher({
                     stage = "send";
                     attempted = true;
                     /** @type {{status:string,blocked?:boolean,retryMs?:number,messageId?:number,error?:string}} */
-                    const result = await send(reserved.article, message, strictEditor && !candidate.manual ? { ...transportConfig, requireOriginal: true } : transportConfig, { log, store })
+                    const result = await send(reserved.article, message, strictEditor && !candidate.manual ? { ...transportConfig, requireOriginal: !config.editorialFallback, preparedPhoto: true } : transportConfig, { log, store })
                         .catch(() => ({ status: "uncertain", error: "telegram_transport" }));
                     if (live && result.blocked && result.status === "failed") result.status = "pending";
                     messageId = result.status === "published" ? result.messageId : undefined;

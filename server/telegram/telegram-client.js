@@ -51,15 +51,26 @@ async function request(config, fetcher, method, payload, photo, log) {
     }
 }
 
-export async function checkTelegramAccess(config, { fetcher = fetch, log = (..._args) => {} } = {}) {
-    const bot = await request(config, fetcher, "getMe", {}, null, log);
+// Only read-only Telegram methods may be retried after an ambiguous response.
+export async function checkTelegramAccess(config, { fetcher = fetch, log = (..._args) => {}, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
+    const probe = async (method, payload) => {
+        for (let attempt = 0; ; attempt++) {
+            const outcome = await request(config, fetcher, method, payload, null, log);
+            const delay = 500 * 2 ** attempt;
+            if (outcome.status !== "uncertain" || attempt >= 3 ||
+                (config.deadline || Infinity) - Date.now() < delay + 5000) return outcome;
+            log("telegram_probe_retry", { method, attempt: attempt + 2, delayMs: delay, reason: outcome.error });
+            await sleep(delay);
+        }
+    };
+    const bot = await probe("getMe", {});
     if (bot.status !== "ok") return bot;
     if (!Number.isInteger(bot.result?.id) || bot.result.is_bot !== true) {
         return { status: "failed", error: "telegram_invalid_bot" };
     }
-    const member = await request(config, fetcher, "getChatMember", {
+    const member = await probe("getChatMember", {
         chat_id: config.chatId, user_id: bot.result.id,
-    }, null, log);
+    });
     if (member.status !== "ok") return member;
     if (member.result?.status === "creator" ||
         (member.result?.status === "administrator" && member.result.can_post_messages === true)) {
@@ -79,8 +90,8 @@ export async function sendPublication(article, message, config, {
     fetcher = fetch, download = downloadApprovedImage, loadMetadata = enrich, store=undefined, log = (..._args) => {},
 } = {}) {
     const remaining = () => (config.deadline || Infinity) - Date.now();
-    let candidate = article;
-    if (!config.requireOriginal && remaining() > 8500 && mayEnrich(article)) {
+    let candidate = article.imageKind === "editorial-fallback" ? { ...article, imageUrl: "" } : article;
+    if (!config.preparedPhoto && !config.requireOriginal && remaining() > 8500 && mayEnrich(article)) {
         const metadata = await loadMetadata(article, store).catch(() => ({}));
         if (metadata?.imageUrl) candidate = { ...article, imageUrl: metadata.imageUrl, imageKind: "metadata" };
     }

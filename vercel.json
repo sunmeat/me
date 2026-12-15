@@ -1,12 +1,19 @@
 {
   "functions": {
-    "api/ai-news.js": { "maxDuration": 60, "includeFiles": "EDITORIAL_SYSTEM_PROMPT.md" },
+    "api/ai-news.js": {
+      "maxDuration": 60,
+      "includeFiles": "EDITORIAL_SYSTEM_PROMPT.md"
+    },
     "api/telegram/publish.js": {
       "includeFiles": "EDITORIAL_SYSTEM_PROMPT.md",
       "maxDuration": 300
     },
     "api/project-advisor.js": {
       "maxDuration": 60
+    },
+    "api/telegram/prepare.js": {
+      "includeFiles": "EDITORIAL_SYSTEM_PROMPT.md",
+      "maxDuration": 300
     }
   },
   "trailingSlash": false,
@@ -39,7 +46,10 @@
     }
   ],
   "rewrites": [
-    { "source": "/admin/ai-news", "destination": "/news-desk.html" },
+    {
+      "source": "/admin/ai-news",
+      "destination": "/news-desk.html"
+    },
     {
       "source": "/dotnet",
       "destination": "/__pages/dotnet.html"
