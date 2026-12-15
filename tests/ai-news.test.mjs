@@ -4,7 +4,7 @@ import { memoryStore, update } from "../server/news/store.js";
 import { editorModel as model } from "../server/deploy.js";
 import { settings, cost, control, reserve, generate, settle, estimate } from "../server/news/editor/budget.js";
 import { validate, formatPost, importance, allowed } from "../server/news/editor/policy.js";
-import { edit } from "../server/news/editor/engine.js";
+import { edit, normalizeArticleRow } from "../server/news/editor/engine.js";
 import { archive, brief } from "../server/news/editor/archive.js";
 import { cleanup, day } from "../server/news/editor/retention.js";
 import { saveDraft, approve, queueKey } from "../server/news/editor/desk.js";
@@ -94,7 +94,7 @@ test("retry is separately charged, preceding uncertainty retained", async () => 
 test("strict five item batch keeps four valid items and avoids repeated requests", async () => {
   const s = store(),
     rows = articles.map(row);
-  rows[2].rogue = true;
+  delete rows[2].evidenceConfidence;
   let calls = 0;
   const invoke = (_url, opt) => {
     calls++;
@@ -277,4 +277,20 @@ test("editor accepts fenced JSON but rejects malformed content", async () => {
   const response = content => new Response(JSON.stringify({ usage, choices: [{ message: { content } }] }));
   assert.deepEqual(await generate(s, "test", [], 400, env, () => response("```json\n{\"ok\":true}\n```")), { ok: true });
   assert.equal(await generate(s, "test", [], 400, env, () => response("{not json}")), null);
+});
+
+test("DeepSeek headline aliases and unused metadata are normalized without weakening evidence checks", async () => {
+  const a = articles[0], canonical = row(a);
+  const alternate = { ...canonical, headline: null, title: canonical.headline, importance: 100, publicationType: "BREAKING NEWS" };
+  assert.deepEqual(normalizeArticleRow(alternate, a), canonical);
+  assert.equal(validate(normalizeArticleRow({ ...alternate, evidenceReferences: ["https://fake.org"] }, a), a).publicationType, "REJECTED");
+  assert.equal(validate(normalizeArticleRow({ ...alternate, shouldPublish: false }, a), a).publicationType, "REJECTED");
+  const incomplete = { ...alternate };
+  delete incomplete.evidenceConfidence;
+  assert.equal(validate(normalizeArticleRow(incomplete, a), a), null);
+  assert.equal(normalizeArticleRow({ ...canonical, headline: null }, a).headline, a.title);
+  const s = store();
+  const result = await edit(s, [a], env, () => api({ articles: [alternate] }));
+  assert.equal(result[a.id].headline, canonical.headline);
+  assert.equal(result[a.id].importance, 90);
 });
