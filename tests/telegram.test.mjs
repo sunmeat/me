@@ -61,8 +61,8 @@ test("formats escaped HTML, 900-character Unicode-safe captions, inline buttons 
     assert.equal(output.allow_paid_broadcast, false);
     assert.equal(output.parse_mode, "HTML");
     assert.deepEqual(output.reply_markup.inline_keyboard.map(([button]) => button.url),
-        [article.originalUrl, "https://t.me/+ootir0BYiSs4ZGJi"]);
-    assert.equal(output.reply_markup.inline_keyboard[1][0].text, "💬 Join the discussion");
+        [article.originalUrl]);
+    assert.doesNotMatch(output.text, /Source:|#BreakingNews|#Robotics/);
     assert.ok(hashtags(article, start, "@fakechannel").includes("#BreakingNews@fakechannel"));
     assert.ok(hashtags(article, start, "@fakechannel").includes("#Robotics@fakechannel"));
     assert.equal(hashtags(article, start + 6 * 3600000, "@fakechannel").includes("#BreakingNews@fakechannel"), false);
@@ -161,7 +161,7 @@ test("refreshes up to three rotating topics through the existing aggregator and 
     assert.equal((await createTestPublisher({ ...options, store: { shared: true, read: async () => { throw Error("unavailable"); } } })()).status, "storage_unavailable");
 });
 
-test("confirmed photo errors fall back to text, while ambiguous timeouts stop", async () => {
+test("confirmed photo errors fall back to branded image, while ambiguous timeouts stop", async () => {
     const article = item(1, { imageUrl: "https://cdn.example.org/photo.jpg" });
     const message = formatPublication(article, start);
     const raster = await readFile(new URL("../public/images/news/topics/openai.png", import.meta.url));
@@ -170,16 +170,17 @@ test("confirmed photo errors fall back to text, while ambiguous timeouts stop", 
         paths.push([url.split("/").at(-1), typeof body === "string" ? JSON.parse(body).photo : body.get("photo").name]);
         if (paths.length === 1) return failedPhoto();
         assert.equal(JSON.parse(body).allow_paid_broadcast, false);
-        assert.deepEqual(JSON.parse(body).link_preview_options, { is_disabled: true });
-        assert.equal(JSON.parse(body).text, message.text);
+        assert.match(JSON.parse(body).photo, /^https:\/\/sunmeat\.dev\/images\/news\//);
+        assert.equal(JSON.parse(body).caption, message.text);
         return ok();
     };
     assert.deepEqual(await sendPublication(article, message, config({ imageHosts: new Set(["cdn.example.org"]) }), {
         fetcher, download: async () => ({ body: raster, mime: "image/png" }),
     }), { status: "published", messageId: 42 });
-    assert.deepEqual(paths, [
-        ["sendPhoto", "news.png"], ["sendMessage", undefined],
-    ]);
+    assert.equal(paths[0][1], "news.png");
+    assert.equal(paths[1][0], "sendPhoto");
+    assert.match(paths[1][1], /^https:\/\/sunmeat\.dev\/images\/news\//);
+    assert.equal(paths.length, 2);
     let calls = 0;
     const out = await sendPublication(article, message, config(), {
         fetcher: async () => { calls++; throw Error("deadline"); },
@@ -377,7 +378,7 @@ test("channel-specific hashtags are scoped to a valid public username and never 
     assert.deepEqual(hashtags(article, start, "-1001234567890"), []);
     assert.deepEqual(hashtags(article, start, "bad username"), []);
     assert.doesNotMatch(formatPublication(article, start).text, /#OpenAI|#AI/);
-    assert.match(formatPublication(article, start, "sanyaGPT").text, /#OpenAI@sanyaGPT/);
+    assert.doesNotMatch(formatPublication(article, start, "sanyaGPT").text, /#OpenAI|#AI/);
 });
 test("numeric channel ID resolves its public username through getChat", async () => {
     const calls = [];
@@ -399,7 +400,7 @@ test("live publisher uses resolved channel username in captions", async () => {
         checkAccess: async () => ({ status: "ok", username: "sanyaGPT" }),
         aggregator: async () => ({ items: [] }),
         send: async (_, message) => {
-            assert.match(message.text, /#OpenAI@sanyaGPT/);
+            assert.doesNotMatch(message.text, /#OpenAI|#AI|Source:/);
             return { status: "published", messageId: 99 };
         },
     })();
@@ -407,7 +408,7 @@ test("live publisher uses resolved channel username in captions", async () => {
 });
 
 
-test("unapproved or missing original sends text once with no preview or placeholder", async () => {
+test("unapproved or missing original sends a branded photo once with no preview", async () => {
     for (const imageUrl of ["https://cdn.example.org/hero.webp", ""]) {
         const article = item(1, { imageUrl });
         const message = formatPublication(article, start);
@@ -416,10 +417,11 @@ test("unapproved or missing original sends text once with no preview or placehol
             download: async () => assert.fail("Unapproved download"),
             fetcher: async (url, { body }) => {
                 calls++;
-                assert.ok(url.endsWith("/sendMessage"));
+                assert.ok(url.endsWith("/sendPhoto"));
                 const payload = JSON.parse(body);
-                assert.deepEqual(payload.link_preview_options, { is_disabled: true });
-                assert.equal(payload.text, message.text);
+                assert.match(payload.photo, /^https:\/\/sunmeat\.dev\/images\/news\//);
+                assert.equal(payload.link_preview_options, undefined);
+                assert.equal(payload.caption, message.text);
                 assert.deepEqual(payload.reply_markup, message.reply_markup);
                 return ok();
             },
