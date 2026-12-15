@@ -88,3 +88,14 @@ test("restricts remote Telegram images to approved public DNS and actual raster 
         assert.equal(await downloadApprovedImage(clean, hosts, async () => { throw new Error(String(status)); }), null);
     }
 });
+
+import sharp from "sharp";
+import { photographicOriginal } from "../server/news/images/photo.js";
+test("screening rejects flat art, undersize images and broken files before AI", async () => {
+    const make = (width,height) => sharp({create:{width,height,channels:3,background:"#30589a"}}).png().toBuffer();
+    assert.equal(await photographicOriginal({body:await make(1200,675)}),false);
+    assert.equal(await photographicOriginal({body:await make(599,345)}),false);
+    assert.equal(await photographicOriginal({body:Buffer.from("not an image")}),false);
+    const body = await readFile(new URL("../public/profile-photo.jpg", import.meta.url));
+    assert.equal(await photographicOriginal({body}),true);
+});

@@ -1,5 +1,6 @@
+import { photographicOriginal } from "../news/images/photo.js";
 import { editorialImage } from "../../src/shared/news-images.js";
-import { downloadApprovedImage, rasterInfo } from "../news/images/image-validator.js";
+import { downloadApprovedImage } from "../news/images/image-validator.js";
 import { enrich, mayEnrich } from "../news/metadata.js";
 import { control, settings } from "../news/editor/budget.js";
 import { prepare } from "../news/editor/engine.js";
@@ -20,8 +21,7 @@ export async function verifyPhoto(article, store, config) {
         const feed = candidate.imageKind === "rss" && ["official-rss","editorial-rss"].includes(candidate.providerId);
         if (!feed && !config.imageHosts.has(host)) return null;
         const photo = await downloadApprovedImage(url, new Set([host]));
-        const size = photo && rasterInfo(photo.body);
-        return size && size.width >= 600 && size.height >= 315 ? { ...candidate, imageUrl: url } : null;
+        return await photographicOriginal(photo) ? { ...candidate, imageUrl: url } : null;
     }
     const original = await verify(article);
     if (original || !mayEnrich(article)) return original;

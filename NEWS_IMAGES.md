@@ -25,3 +25,7 @@ Browser originals use HTTPS without embedded authorization, temporary signatures
 The compiled UI was checked in Chromium at 360, 375, 390, 430, 768, 1024, 1366, 1920 and 2560 px. Checks covered horizontal overflow, breakpoint placement, the minimum button target, title and excerpt length, original landscape images, portrait images, wide images, diagrams, an undersized image, damaged files, 403 and 404 responses, and transitions between articles. The site currently provides one dark theme. A mock feed supplies controlled visual fixtures and makes it possible to assert that resize and pagination make no new feed requests. Run `npm run build && node tests/news-image-browser.mjs` to reproduce.
 
 [Mobile screenshot](docs/news-visuals/news-390.png) · [Desktop screenshot](docs/news-visuals/news-1366.png)
+
+## Automatic Telegram posts in AI and Auto
+
+The preparation stage checks the publisher original before paid editing. It verifies HTTPS, public DNS, MIME, raster dimensions (at least 600 × 315), actual decoding and basic photographic characteristics on a small local sample. The pixel filter rejects flat graphics, some screenshots and strongly tinted overlays. It cannot establish camera provenance. RSS images outside the upload allowlist remain URL-only for delivery. If an original fails, the automatic post is withheld. Scheduled digest covers and explicitly selected Classic retain their separate policies.
