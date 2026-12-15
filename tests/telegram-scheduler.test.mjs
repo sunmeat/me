@@ -276,3 +276,29 @@ test("a failed third send records two successful messages and does not retry the
     assert.equal((await worker()).reason, "slot_already_published");
     assert.equal(attempts, 3);
 });
+
+test("AI/Auto never delivers a Classic draft when editor is stopped; explicit Classic can", async()=>{
+    let at=ms("2026-12-12T07:30Z"), sends=0;
+    const store=storeOf();
+    await update(store,"editor:control",()=>({mode:"ai",stop:true}));
+    const worker=()=>fixture(store,()=>at,{
+        config:config({newsEditor:true}),
+        collect:async()=>[article(0,at)],
+        send:async()=>({status:"published",messageId:++sends}),
+    })();
+    const first=await worker();
+    assert.equal(first.status,"queued",JSON.stringify(first));
+    assert.equal(first.reason,"editor_disabled");
+    assert.equal(sends,0);
+    assert.ok((await publicationRepository(store).state()).entries.some(e=>e.status==="pending"));
+    await update(store,"editor:control",s=>({...s,mode:"classic"}));
+    at+=30*60000;
+    assert.equal((await worker()).status,"published");
+    assert.equal(sends,1);
+});
+test("editor-pending editions survive a slot without bypassing history",()=>{
+    const at=ms("2026-12-07T07:00Z"), edition=publicationSchedule(at);
+    const state={editorPendingEdition:{edition,prepared:{editorReady:true}}};
+    assert.equal(publicationSchedule(at+30*60000,state).id,edition.id);
+    assert.equal(publicationSchedule(at+30*60000,{...state,editionHistory:[{id:edition.id}]}).kind,"breaking");
+});
