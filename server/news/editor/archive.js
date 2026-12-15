@@ -7,7 +7,7 @@ const headings = {
   evening: "Evening Brief",
   weekly: "Weekly Review",
 };
-export function brief(prepared, kind) {
+export function brief(prepared, kind, perspective = "") {
   const weekly = kind === "weekly";
   const sections = new Map();
   for (const [i, a] of prepared.articles.entries()) {
@@ -33,7 +33,7 @@ export function brief(prepared, kind) {
     sections.get(section).push('• <a href="' + html(url) + '">' + html(title) + "</a>");
   }
   const lead = [...sections.entries()].slice(1).sort((a, b) => b[1].length - a[1].length)[0]?.[0];
-  const take = {
+  const take = perspective ? html(perspective) : {
     "Developer Update":
       "Check migration costs before switching. A faster demo says little about the work of moving an existing codebase.",
     "Models & Research":
@@ -43,10 +43,11 @@ export function brief(prepared, kind) {
     "Tools Worth Trying":
       "Try a real task twice. Setup time and the cost of fixing mistakes belong in the comparison.",
   }[lead];
+  const conclusion = take && "<b>" + (weekly ? "Editorial Perspective" : "The Big Picture") + "</b>\n" + take;
   let text = [
     "<b>" + headings[kind] + "</b>",
     ...[...sections].map(([name, items]) => "<b>" + name + "</b>\n" + items.join("\n")),
-    take && "<b>" + (weekly ? "Editorial Perspective" : "The Big Picture") + "</b>\n" + take,
+    conclusion,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -56,10 +57,11 @@ export function brief(prepared, kind) {
         (a) =>
           '• <a href="' + html(publicUrl(a.canonicalUrl || a.originalUrl)) + '">' + html(clip(a.title, n)) + "</a>",
       );
-      text = ["<b>" + headings[kind] + "</b>", ...lines].join("\n\n");
+      text = ["<b>" + headings[kind] + "</b>", ...lines, perspective && conclusion].filter(Boolean).join("\n\n");
       if (captionFits(text) && text.length <= 4096) break;
     }
   }
+  if (perspective && (!sections.size || !captionFits(text) || text.length > 4096)) return null;
   return {
     ...prepared,
     message: {

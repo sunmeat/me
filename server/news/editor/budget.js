@@ -153,6 +153,8 @@ export async function generate(store, type, messages, output, env = process.env,
         if (typeof content === "string") {
           parsed = JSON.parse(content.trim().replace(/^```(?:json)?\s*\n?/i, "").replace(/\n?```\s*$/, ""));
           usable = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed);
+          if (usable && type === "articles") usable = Array.isArray(parsed.articles) && parsed.articles.length > 0;
+          if (usable && type === "digest") usable = typeof parsed.perspective === "string" && !!parsed.perspective.trim();
         }
       } catch { /* Invalid model content is not publishable. */ }
     }

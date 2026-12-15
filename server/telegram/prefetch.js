@@ -95,7 +95,12 @@ export async function replenish({ store, repository, state, collect, config, slo
     }
     // Keep existing ready items. Overflow remains in the shared topic cache.
     additions.sort(orderQueue(now()));
-    if (config.newsEditor) additions.sort((a,b) => Number(Boolean(b.article.imageUrl)) - Number(Boolean(a.article.imageUrl)));
+    if (config.newsEditor) {
+        // Prefer originals the Telegram raster validator can actually process.
+        const priority = ({ article: a }) => !a.imageUrl ? 0 :
+            /\.(?:webp|avif|gif)(?:[?#]|$)/i.test(a.imageUrl) ? 1 : 2;
+        additions.sort((a,b) => priority(b) - priority(a));
+    }
     const urgent = additions.filter(a => bucket(a, now()) === 0 && a.article.score > (queue.at(-1)?.article.score || 0)).length;
     const room = Math.max(0, 20 - queue.length, queue.length >= 20 ? Math.min(urgent, 23 - queue.length) : 0);
     queue.push(...additions.slice(0, room));

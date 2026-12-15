@@ -155,9 +155,17 @@ export function createPublisher({
                         if (!state) throw Error("edition_lease");
                     }
                 }
-                state = await prepareBatch({ state, repository, store, config, now, deadline, log });
+                try {
+                    state = await prepareBatch({ state, repository, store, config, now, deadline, log });
+                } catch (error) {
+                    log("preparation_failed", { level: "error", reason: error.name });
+                    // Completed deliveries already have durable receipts. Leave the
+                    // unfinished batch recoverable without changing their outcome.
+                    stats.preparationFailed = true;
+                    state = await repository.state();
+                }
             }
-            if (state.collectedSlot === edition.slot && (strictEditor || !String(result.reason || "").startsWith("editor_"))) {
+            if (!stats.preparationFailed && state.collectedSlot === edition.slot && (strictEditor || !String(result.reason || "").startsWith("editor_"))) {
                 state = await repository.change(owner, now(), latest => ({ ...latest, completedSlot: edition.slot }));
                 if (!state) return finish("storage_unavailable", { stage: "complete_slot" });
             }

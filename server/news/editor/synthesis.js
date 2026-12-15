@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { settings, generate, control } from "./budget.js";
 import { messages } from "./engine.js";
-import { captionFits, html } from "../../telegram/digest-formatter.js";
+import { looksEnglish } from "../../telegram/ranking.js";
 import { brief } from "./archive.js";
 export async function synthesis(store, edition, source, now, { required = false, deadline = Date.now() + 42000 } = {}) {
   const free = brief(source, edition.kind);
@@ -27,7 +27,7 @@ export async function synthesis(store, edition, source, now, { required = false,
     store,
     "digest",
     messages(
-      "Write one grounded 20–35 word editorial conclusion linking developments in these headlines. No numbers, links, claims of testing, names of people or predictions. JSON with one string field perspective.",
+      "Write one grounded English editorial conclusion of 20–28 words (maximum 210 characters) linking developments in these headlines. No numbers, links, claims of testing, names of people or predictions. JSON with one string field perspective.",
       context,
       state.profile,
     ),
@@ -46,11 +46,8 @@ export async function synthesis(store, edition, source, now, { required = false,
     })
     .safeParse(data);
   if (!parsed.success || /Alex|https?:|join discussion|source:/i.test(parsed.data.perspective)) return fallback;
-  const text =
-    free.message.text.split(/\n\n<b>(?:The Big Picture|Editorial Perspective)<\/b>/)[0] +
-    "\n\n<b>" +
-    (weekly ? "Editorial Perspective" : "The Big Picture") +
-    "</b>\n" +
-    html(parsed.data.perspective);
-  return captionFits(text) && text.length <= 4096 ? { ...free, message: { ...free.message, text }, editorReady: true } : fallback;
+  if (!looksEnglish(parsed.data.perspective, 1)) return fallback;
+  // Reserve space for the actual conclusion before choosing headline lengths.
+  const result = brief(source, edition.kind, parsed.data.perspective);
+  return result ? { ...result, editorReady: true } : fallback;
 }

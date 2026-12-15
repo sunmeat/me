@@ -335,3 +335,16 @@ test("editorial caption contains significance and commentary only once", () => {
   for (const part of ["<b>"+p.headline+"</b>",p.summary,p.whyItMatters,p.editorialTake])
     assert.equal(text.split(part).length,2);
 });
+
+test("weekly layout reserves room for a single AI perspective and preserves all sources", () => {
+  const articles = Array.from({length:15}, (_,i) => ({
+    canonicalUrl:"https://example.org/news/" + i,
+    title:"Research teams publish a new model for testing offline speech recognition on mobile devices " + i,
+  }));
+  const take = "The biggest constraint here is the cost of testing on real devices. Buyers should ask how teams verified performance across hardware generations.";
+  const result = brief({articles,message:{}}, "weekly", take);
+  const text = result.message.text;
+  assert.equal(text.split(take).length,2);
+  assert.equal(text.match(/<a href=/g).length,15);
+  assert.ok(text.replace(/<[^>]*>/g,"").length <= 1024);
+});

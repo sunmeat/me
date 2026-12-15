@@ -40,6 +40,7 @@ export async function prepareReserve({ state, repository, store, config, now, de
     };
     const queue = readyQueue(state, config, now(), {}).filter(e => !e.manual && !e.held && !e.review);
     const ready = queue.filter(isPrepared);
+    const failures = {};
     const candidates = queue.filter(e => !isPrepared(e) && e.nextAttemptAt <= now())
         .sort((a,b) => (a.editAttempts || 0) - (b.editAttempts || 0));
     const limit = Math.min(5, Math.max(1, Number(process.env.AI_NEWS_BATCH_SIZE) || 5));
@@ -77,6 +78,7 @@ export async function prepareReserve({ state, repository, store, config, now, de
                 .some(x => x.hash !== e.hash && (x.eventKey === row.eventKey || similar(x,row)));
             const error = !valid.some(x => x.hash === e.hash) ? "source_or_photo" :
                 !row || duplicate ? "editorial_rejection" : !row.editorReady || !row.edited ? "editor_pending" : null;
+            if (error) failures[error] = (failures[error] || 0) + 1;
             if (!error) {
                 const item = { ...row, status: "ready", photoUrl: row.article.imageUrl, updatedAt: now(), error: null };
                 changes.set(e.hash, item);
@@ -90,6 +92,6 @@ export async function prepareReserve({ state, repository, store, config, now, de
         }
         await save(changes);
     }
-    log("reserve", { ready: ready.length, target: 10 });
+    log("reserve", { ready: ready.length, target: 10, failures, editionReady: state.preparedEdition?.editorReady === true });
     return state;
 }
