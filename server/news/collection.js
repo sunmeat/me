@@ -36,7 +36,7 @@ function current(entry, now) {
     if (!entry?.items?.length) return [];
     return entry.items.filter(item => {
         const date = Date.parse(item.publishedAt);
-        return date > now - 30 * day && date <= now + 3600000 && siteArticle(item);
+        return (item.firstSavedAt || Date.parse(item.fetchedAt) || entry.savedAt || date) > now - 14 * day && date > now - 30 * day && date <= now + 3600000 && siteArticle(item);
     });
 }
 
@@ -50,7 +50,7 @@ export function cachedNewsLoader(store, now = Date.now) {
             if (reads.size >= 256) reads.delete(reads.keys().next().value);
             const next = { until: now() + 30000, value: cached?.value };
             next.promise = store.read(key).then(({ value }) => {
-                if (value?.items?.length || !next.value) next.value = value;
+                if (value?.items?.length || value?.cleanedAt || !next.value) next.value = value;
                 return next.value;
             }).catch(error => {
                 if (!next.value) throw error;
@@ -68,7 +68,7 @@ export function cachedNewsLoader(store, now = Date.now) {
         }
     }
 
-    const load = async topic => {
+    const load = async (topic, _options = {}) => {
         const at = now();
         let entry = await read(topic);
         let items = current(entry, at);
@@ -86,7 +86,7 @@ export function cachedNewsLoader(store, now = Date.now) {
     return load;
 }
 
-export async function collectNews(store, { at = Date.now(), fetcher = fetch, log = () => {},
+export async function collectNews(store, { at = Date.now(), fetcher = fetch, log = (..._args) => {},
     slot: cycle = at, mode = "empty", continuation = false, budgetMs = 21000, allowCredits = false, env = process.env } = {}) {
     const started = Date.now();
     const healthKey = "news:v3:source-health";
@@ -100,7 +100,7 @@ export async function collectNews(store, { at = Date.now(), fetcher = fetch, log
     const englishCache = new Map(await Promise.all(topics.map(async topic => {
         const key = newsCacheKey(topic);
         const record = await store.read(key).catch(() => null);
-        return [key, { record, items: current(record?.value, at) }];
+        return /** @type {const} */ ([key, { record, items: current(record?.value, at) }]);
     })));
 
     const batches = new Map();
@@ -173,7 +173,7 @@ export async function collectNews(store, { at = Date.now(), fetcher = fetch, log
                 }, at);
                 if (!item) continue;
                 matched = true;
-                if (row.publisherUrl) item.publisherUrl = row.publisherUrl;
+                if (row.publisherUrl) Object.assign(item, {publisherUrl:row.publisherUrl});
                 if (!siteArticle(item)) continue;
                 usable = true;
                 const key = newsCacheKey(topic);
@@ -271,7 +271,9 @@ export async function collectNews(store, { at = Date.now(), fetcher = fetch, log
         const { value, version } = cachedEnglish?.record || await store.read(key);
         const previous = cachedEnglish?.record ? cachedEnglish.items : current(value, at);
         const earlier = new Map(previous.map(item => [item.canonicalUrl, item.publishedAt]));
+        const dates = new Map(previous.map(a=>[a.canonicalUrl,a.firstSavedAt||Date.parse(a.fetchedAt)||value?.savedAt||at]))
         const updated = articles.map(item => {
+            item={...item,firstSavedAt:dates.get(item.canonicalUrl)||at}
             const publishedAt = earlier.get(item.canonicalUrl);
             return publishedAt && Date.parse(publishedAt) < Date.parse(item.publishedAt) ? { ...item, publishedAt } : item;
         });
@@ -303,11 +305,11 @@ export async function collectNews(store, { at = Date.now(), fetcher = fetch, log
         }
     }
     log({
-        ...apiReport, timedOut: !active(), continuation, mode, unchanged, extractions, alternatives, checkedSources: planned + alternatives - feedQueue.length + searches + (apiReport.apiCalls || 0),
+        ...apiReport, timedOut: !active(), continuation, mode, unchanged, extractions, alternatives, checkedSources: planned + alternatives - feedQueue.length + searches + ("apiCalls" in apiReport ? apiReport.apiCalls : 0),
         workingSources: working, emptySources: empty.length, empty, rssSources: feedCatalog.length, searches, searchLimited,
         skippedRss: feedQueue.length, skippedSearches: searchTopics.length, failed, received, accepted,
         rejected, duplicates, topicsReady: topics.filter(topic => cached.get(newsCacheKey(topic))?.length).length,
-        storageErrors: Number(!healthSaved) + (apiReport.storageErrors || 0) + writes.filter(result => result.status === "rejected").length,
+        storageErrors: Number(!healthSaved) + ("storageErrors" in apiReport ? apiReport.storageErrors : 0) + writes.filter(result => result.status === "rejected").length,
         durationMs: Date.now() - started,
     });
     return [...byUrl.values()];

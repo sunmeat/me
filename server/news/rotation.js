@@ -22,6 +22,7 @@ export function rotate(feeds, stats, at, mode) {
 }
 
 export function recordSource(old = {}, result, at) {
+    /** @type {Record<string, number|string> & {failures?:number,successes?:number}} */
     const next = { ...old, checked: at };
     if (result.error) {
         next.errors = (old.errors || 0) + 1;

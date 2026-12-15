@@ -31,7 +31,7 @@ export function canUploadImage(bytes, expectedMime) {
 }
 
 export async function downloadApprovedImage(url, hosts, fetchResource = readPublicResource, {
-    timeoutMs = 2600, log = () => {},
+    timeoutMs = 2600, log = (..._args) => {},
 } = {}) {
     if (!editorialImage(url) || !hosts.has(new URL(url).hostname)) return null;
     const host = new URL(url).hostname;

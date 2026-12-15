@@ -65,6 +65,7 @@ function lowValueUrl(value) {
             || /^(?:groups|sites)\.google\.com$/i.test(url.hostname) || url.hostname === "sunmeat.dev" || url.hostname.endsWith(".sunmeat.dev");
     } catch { return false; }
 }
+/** @type {[string,RegExp][]} */
 const lowValueHeadline = [
     ["market_wrap", /\b(?:wall st(?:reet)?|stock markets?|stocks? (?:rise|fall|drop|rally|jump|crash|sell|slip|close|rebound)|shares? (?:drop|jump|slide|fall)|dow jones|nasdaq|s&p 500|market wrap|person of the year)\b/i],
     ["roundup", /\b(?:week[’']s \d+|funding rounds|daily briefing|news roundup|weekly review|week in ai|what .+ need to know|predictions? for|predicts:|top stories|year in review|today in tech|this week in)\b/i],

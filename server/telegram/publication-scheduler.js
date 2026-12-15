@@ -13,7 +13,7 @@ function scheduled(at) {
     const p = kyivClock(at);
     if (p.minute !== 0) return null;
     const kind = p.weekday === "Sun" && p.hour === 12 ? "weekly" :
-        ({ 9: "morning", 15: "afternoon", 21: "evening" })[p.hour];
+        ["Sat","Sun"].includes(p.weekday) ? null : ({ 9: "morning", 15: "afternoon", 21: "evening" })[p.hour];
     return kind ? { id: p.day + ":" + kind, kind, format: kind === "weekly" ? "weekly" : "digest", at,
         day: p.day, windowHours: kind === "weekly" ? 168 : kind === "morning" ? (p.weekday === "Mon" ? 60 : 12) : 6 } : null;
 }

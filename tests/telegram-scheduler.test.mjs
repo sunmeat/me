@@ -28,7 +28,7 @@ const fixture = (store, now, options={}) => createPublisher({ store, now, config
 test("Kyiv weekday/weekend schedule and DST", () => {
     for (const [time,kind] of [
         ["2026-12-07T07:00Z","morning"], ["2026-12-09T13:00Z","afternoon"], ["2026-12-11T19:00Z","evening"],
-        ["2026-12-12T07:00Z","morning"], ["2026-12-13T10:00Z","weekly"], ["2026-12-13T10:30Z","breaking"],
+        ["2026-12-12T07:00Z","breaking"], ["2026-12-13T10:00Z","weekly"], ["2026-12-13T10:30Z","breaking"],
         ["2026-03-29T09:00Z","weekly"], ["2026-10-25T10:00Z","weekly"], ["2026-07-06T06:00Z","morning"],
     ]) assert.equal(publicationSchedule(ms(time)).kind,kind,time);
     assert.equal(kyivClock(ms("2026-03-29T01:00Z")).hour,4);

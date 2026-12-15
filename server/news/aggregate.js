@@ -166,7 +166,7 @@ export function createAggregator({
         return fill(activeStore, key, topic, value, signal, deadline, allowCredits, prefetch);
     }
 
-    function getNews(topic, { refresh = false, signal, allowCredits = true, prefetch = false } = {}) {
+    function getNews(topic, { refresh = false, signal=undefined, allowCredits = true, prefetch = false } = {}) {
         const key = newsCacheKey(topic);
         metrics.requests++;
         const flightKey = `${key}:${refresh}:${allowCredits}`;

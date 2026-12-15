@@ -11,6 +11,7 @@ const tagNames = {
     "AI Research": "Research", "AI Benchmarks": "Benchmarks", "AI Hardware": "AIInfrastructure",
     "Large Language Models": "LLM", "Reasoning Models": "LLM", "Local AI & LLMs": "LLM",
 };
+/** @type {[RegExp,string][]} */
 const signals = [
     [/\b(?:agents?|agentic)\b/i, "AIAgents"], [/\b(?:codex|coding|claude code)\b/i, "AICoding"],
     [/\b(?:robotics|robots?)\b/i, "Robotics"], [/\b(?:agi|artificial general intelligence)\b/i, "AGI"],

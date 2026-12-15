@@ -22,6 +22,7 @@ export function readyQueue(state, config, now, rejected) {
     const ready = [];
     for (const item of state.entries) {
         if (item.status !== "pending") continue;
+        if(item.manual){ready.push(item);continue}
         const reason = !(age(item, now) >= -300000 && age(item, now) < config.maxAge) ? "expired" :
             !item.article || editorialIssue(item.article) ? "invalid" :
             previous.some(other => equivalent(item, other)) || ready.some(other => equivalent(item, other)) ? "duplicate" : "";
@@ -107,7 +108,7 @@ export async function replenish({ store, repository, state, collect, config, slo
             httpStatus: error.status, timeout: error.name === "TimeoutError" });
     }
     try {
-        preparedEdition = await buildEdition(next, state, repository, [...items, ...queue.map(e => e.article)], config, now());
+        preparedEdition = await buildEdition(next, state, repository, [...items, ...queue.filter(e=>!e.manual).map(e => e.article)], config, now());
     } catch {
         report.storageErrors = (report.storageErrors || 0) + 1;
         log("edition_preparation_error", { level: "error" });

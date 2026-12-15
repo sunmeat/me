@@ -14,11 +14,17 @@ import { kyivClock, publicationSchedule, publicationGate, utcSlot } from "./publ
 import { prepareDigest, readTopicCache } from "./digest-publisher.js";
 import { prepareWeekly } from "./weekly-publisher.js";
 import { equivalent, publicationTopic, rankArticles, rotatingTopics } from "./ranking.js";
+import {prepare as prepareAI} from "../news/editor/engine.js"
+import {control} from "../news/editor/budget.js"
+import {synthesis} from "../news/editor/synthesis.js"
+import {recordPublic} from "../news/editor/history.js"
+import {brief,archive} from "../news/editor/archive.js"
+import {formatPost} from "../news/editor/policy.js"
 import { checkTelegramAccess, sendPublication, sendEdition } from "./telegram-client.js";
 
 const topicAt = index => getTopic(rotatingTopics[index % rotatingTopics.length], "en-US");
 const replace = (entries, record) => entries.map(item => item.hash === record.hash ? record : item);
-const compact = ({ article, message: _message, illustration: _illustration, ...record }) => ({ ...record, topic: record.topic || publicationTopic(article || record) });
+const compact = ({ copy:_copy,edited:_edited, review:_review, article, message: _message, illustration: _illustration, ...record }) => ({ ...record, topic: record.topic || publicationTopic(article || record) });
 const logEvent = event => console[event.level === "error" ? "error" : "info"](JSON.stringify(event));
 const hour = 3600000;
 const ageBucket = (item, now) => [6, 12, 24, 48].findIndex(hours => now - Date.parse(item.publishedAt) <= hours * hour);
@@ -79,6 +85,9 @@ export function createPublisher({
                 return finish("busy");
             }
             owner = config.dryRun ? null : state.owner;
+            const desk=live && config.newsEditor
+            const policy=desk?(await store.read(control)).value||{}:{}
+            if(policy.paused)return finish("disabled")
             let edition = publicationSchedule(started, state);
             log("schedule", { format: edition.format, kind: edition.kind, slot: edition.slot,
                 kyiv: kyivClock(started), previousSuccessAt: state.lastSuccessAt || state.entries.filter(e => e.sentAt).reduce((m,e) => Math.max(m,e.sentAt), 0) || null });
@@ -178,7 +187,7 @@ export function createPublisher({
                 if (scheduledEdition) {
                     stage = "edition_selection";
                     const context = { edition, state, repository, store, aggregator, config, now, log, precollected: Boolean(collect) };
-                    const result = live ? { prepared: state.preparedEdition?.id === edition.id && captionFits(state.preparedEdition.message.text) ? state.preparedEdition :
+                    const result = live ? { failures:0,advance:0,prepared: state.preparedEdition?.id === edition.id && captionFits(state.preparedEdition.message.text) ? state.preparedEdition :
                         await buildEdition(edition, state, repository, ready.map(e => e.article), config, now()).catch(() => null) } :
                         await (edition.format === "weekly" ? prepareWeekly(context) : prepareDigest(context));
                     const prepared = result.prepared;
@@ -201,7 +210,7 @@ export function createPublisher({
                     } else if (live) {
                         deferredEdition = prepared;
                         ordinaryLimit = Math.min(ordinaryLimit, batchSize - 1, dailyLimit - state.dailyCount - 1);
-                        if (state.preparedEdition?.id === edition.id) {
+                        if (desk || state.preparedEdition?.id === edition.id) {
                             // The prepared edition owns this slot's first delivery. A small queue
                             // must not prevent it or cause a second copy of a featured story.
                             return await deliverEdition(prepared);
@@ -240,6 +249,10 @@ export function createPublisher({
                     const before = await repository.state();
                     if (before.owner !== owner || before.leaseUntil - now() < 30000)
                         return resultOf("storage_unavailable", { stage: "edition_verify_lease" });
+                    if(desk){
+                        prepared=now()-started<8000?await synthesis(store,edition,prepared,at).catch(()=>brief(prepared,edition.kind)):brief(prepared,edition.kind)
+                        await archive(store,edition,prepared,"reserved",null,at)
+                    }
                     stage = "edition_send";
                     attempted = true;
                     const delivery = await sendText(prepared.message, transportConfig, { log })
@@ -249,6 +262,7 @@ export function createPublisher({
                     const accepted = ["published", "uncertain"].includes(delivery.status);
                     const ended = now();
                     stage = "edition_receipt";
+                    if(desk)await archive(store,edition,prepared,delivery.status,messageId,ended)
                     const saved = await repository.change(owner, ended, latest => ({
                         ...latest, lastAttemptAt: ended, lastSuccessAt: messageId ? ended : latest.lastSuccessAt || 0,
                         lastSlot: accepted ? edition.slot : latest.lastSlot ?? null,
@@ -267,7 +281,7 @@ export function createPublisher({
 
                 let eligible;
                 if (live) {
-                    eligible = ready.filter(e => e.nextAttemptAt <= now() &&
+                    eligible = ready.filter(e => !e.held && e.nextAttemptAt <= now() &&
                         !deferredEdition?.articles.some(other => equivalent(e, other)));
                 } else {
                     stage = "selection";
@@ -395,13 +409,27 @@ export function createPublisher({
                         .sort(collect ? byWindow : byPriority);
                     log("candidate_selection", { eligible: eligible.length, batchSize });
                 }
+                if(desk){
+                    const personal=eligible.filter(e=>(e.manual||e.reviewed)&&process.env.AI_NEWS_MANUAL_EDITOR_ENABLED!=="false").sort((a,b)=>b.priority-a.priority)
+                    const automatic=eligible.filter(e=>!e.manual&&!e.reviewed).map(({edited:_edited,copy:_copy,...e})=>e)
+                    const edited=now()-started<8000 && personal.length<ordinaryLimit ?
+                        await prepareAI(store,automatic.slice(0,5)).catch(()=>automatic.slice(0,5)):automatic.slice(0,5)
+                    const removed=automatic.slice(0,5).filter(item=>!edited.some(e=>e.id===item.id))
+                    if(removed.length){
+                        const saved=await repository.change(owner,now(),latest=>({...latest,
+                            entries:latest.entries.map(e=>removed.some(item=>item.id===e.id)?compact({...e,status:"rejected",updatedAt:now()}):e)}))
+                        if(!saved)return resultOf("storage_unavailable",{stage:"save_rejections"})
+                    }
+                    eligible=[...personal,...edited]
+                }
                 const duplicates = new Set();
                 let queued = eligible.length;
 
                 for (const candidate of eligible) {
                     if (publishedIds.length >= ordinaryLimit || live && now() - started > (deferredEdition ? 11000 : 20000)) break;
                     stage = "candidate_history";
-                    const known = await repository.known(candidate);
+                    if(candidate.eventKey&&state.entries.some(e=>e.eventKey===candidate.eventKey&&["published","uncertain"].includes(e.status))){duplicates.add(candidate.hash);continue}
+                    const known = await repository.known(candidate,now());
                     if (known && !(known.hash === candidate.hash && known.status === "pending" && known.nextAttemptAt <= now())) {
                         duplicates.add(candidate.hash);
                         queued--;
@@ -426,7 +454,9 @@ export function createPublisher({
                         return resultOf(publishedIds.length ? "published" : "queued", { reason: "slot_boundary", queued });
                     }
                     const channel = access.username || config.chatId;
-                    const message = formatPublication(candidate.article, at, channel);
+                    const message = candidate.manual?candidate.message:candidate.review?formatPost(candidate.review,candidate.review.url):candidate.edited||formatPublication(candidate.article, at, channel);
+                    if(candidate.review?.imageUrl)candidate.article={...candidate.article,imageUrl:candidate.review.imageUrl}
+                    if(!message)continue
                     const reserved = { ...candidate, attempts: candidate.attempts + 1, status: "reserved", updatedAt: at };
                     const day = publicationDay(edition.slot);
                     const first = publishedIds.length === 0;
@@ -450,6 +480,7 @@ export function createPublisher({
                     }
                     stage = "send";
                     attempted = true;
+                    /** @type {{status:string,blocked?:boolean,retryMs?:number,messageId?:number,error?:string}} */
                     const result = await send(reserved.article, message, transportConfig, { log, store })
                         .catch(() => ({ status: "uncertain", error: "telegram_transport" }));
                     if (live && result.blocked && result.status === "failed") result.status = "pending";
@@ -473,6 +504,7 @@ export function createPublisher({
                         blocked: Boolean(result.blocked),
                     }));
                     if (!persisted) return resultOf("uncertain", { stage, message_id: messageId, queued });
+                    if(desk&&messageId)await recordPublic(store,outcome,now()).catch(()=>log("public_cache_failed"))
                     queued -= Number(outcome.status !== "pending");
                     log("outcome_saved", { status: outcome.status, dailyCount: persisted.dailyCount, message_id: messageId });
                     attempted = false;

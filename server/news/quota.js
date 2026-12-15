@@ -52,7 +52,7 @@ function retryHeader(headers, now) {
     return Math.max(0, retryAt || 0, resetAt || 0);
 }
 
-export function afterRequest(previous, { error, duration, now, exhausted }) {
+export function afterRequest(previous, { error, duration=undefined, now, exhausted=undefined }) {
     const value = previous || {};
     if (!error) return {
         ...value, lastSuccess: now, failures: 0,

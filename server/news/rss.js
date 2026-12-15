@@ -50,7 +50,7 @@ function googlePublisherUrl(item, link) {
     }
 }
 
-export function parseFeed(xml, { source, base, google = false } = {}) {
+export function parseFeed(xml, { source=undefined, base=undefined, google = false } = {}) {
     if (!/<(?:rss|feed|rdf:RDF)\b/i.test(xml)) throw new Error("Invalid news feed");
     return Array.from(xml.matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi)).slice(0, 65).map(([, , item]) => {
         const publisher = plainText(tag(item, "source")) || source;

@@ -1,0 +1,160 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #eff2f6;
+  color: #132240;
+  font: 16px/1.55 system-ui;
+}
+header {
+  background: #101e38;
+  color: white;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 4vw;
+}
+strong {
+  letter-spacing: 0.09em;
+}
+header button {
+  margin-left: auto;
+}
+#layout {
+  max-width: 1270px;
+  margin: auto;
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 32px;
+  padding: 24px;
+}
+nav button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  color: #304063;
+  background: none;
+}
+button,
+input,
+textarea,
+select {
+  padding: 11px;
+  border-radius: 8px;
+  border: 1px solid #c5cede;
+  font: inherit;
+  max-width: 100%;
+}
+button {
+  cursor: pointer;
+  background: #18469c;
+  border: none;
+  color: white;
+  margin: 3px;
+}
+button:hover,
+button.active {
+  background: #132240;
+  color: white;
+}
+button.danger {
+  background: #ae2938;
+}
+section {
+  background: white;
+  padding: 22px;
+  border-radius: 14px;
+  border: 1px solid #d8e0eb;
+  margin-bottom: 16px;
+  overflow-wrap: anywhere;
+}
+h1,
+h2 {
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  margin-top: 4px;
+}
+label {
+  display: block;
+  font-weight: 550;
+  margin: 12px 0;
+}
+input,
+textarea,
+select {
+  display: block;
+  width: 100%;
+  font-weight: 400;
+  background: #f7f9fc;
+}
+textarea {
+  min-height: 110px;
+}
+input[type="checkbox"] {
+  display: inline;
+  width: auto;
+  margin: 8px;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.phone {
+  max-width: 385px;
+  border: 6px solid #192947;
+  white-space: pre-wrap;
+}
+.phone img {
+  width: 100%;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  gap: 10px;
+}
+.grid b {
+  display: block;
+  font-size: 23px;
+}
+#status {
+  background: #e0ebff;
+  text-align: center;
+  position: sticky;
+  top: 0;
+}
+meter {
+  width: 100%;
+}
+a {
+  color: #164791;
+}
+@media (max-width: 760px) {
+  #layout {
+    display: block;
+    padding: 14px;
+  }
+  nav {
+    display: flex;
+    overflow: auto;
+    margin-bottom: 16px;
+  }
+  nav button {
+    width: auto;
+    white-space: nowrap;
+  }
+  section {
+    padding: 14px;
+  }
+  header {
+    gap: 10px;
+  }
+  h1 {
+    font-size: 26px;
+  }
+}
+main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

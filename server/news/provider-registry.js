@@ -17,7 +17,7 @@ export const creditedProviders = [
 ].map((provider, index) => ({
     daily: null, monthly: null, lifetime: null, rpm: null, cost: null, unit: "credit",
     priority: 60 + index, averageMs: 1400, lastSuccess: null,
-    availability: "disabled", production: false, ...provider,
+    availability: "disabled", production: false, confirmedFree: false, ...provider,
 }));
 
 export function selectProviders(topic) {
@@ -28,6 +28,6 @@ export function selectProviders(topic) {
             load: (spec, context) => googleNews({ ...spec, googleQuery: spec.expandedGoogleQuery }, context) },
         ...creditedProviders.filter(provider => provider.production && provider.load),
     ].filter(Boolean).map(provider => ({
-        availability: "available", cost: 0, averageMs: 850, production: true, lastSuccess: null, ...provider,
+        env: undefined, daily: undefined, monthly: undefined, availability: "available", cost: 0, averageMs: 850, production: true, lastSuccess: null, ...provider,
     })).sort((left, right) => left.priority - right.priority);
 }

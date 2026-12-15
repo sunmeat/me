@@ -1,3 +1,4 @@
+import {publicKey} from "../server/news/editor/history.js"
 import { editorialImage } from "../src/shared/news-images.js";
 import { DEFAULT_TOPIC, NEWS_LOCALES, TOPICS } from "../src/shared/news-topics.js";
 import { cachedNewsLoader } from "../server/news/collection.js";
@@ -8,6 +9,15 @@ import { getTopic } from "../server/news/topics.js";
 
 const store = firestoreStore();
 const getNews = cachedNewsLoader(store);
+let nextCopyRead=0, published
+function publishedCopies(){
+    if(!store||!process.env.AI_NEWS_VERIFIED_MODEL)return null
+    if(Date.now()>=nextCopyRead){
+        nextCopyRead=Date.now()+30000
+        published=store.read(publicKey).then(r=>r.value).catch(()=>null)
+    }
+    return published
+}
 const allowed = new Set(TOPICS);
 const ipWindows = new Map();
 const accepted = new Set(["locale", "topic", "refresh", "article", "prefetch", "v"]);
@@ -75,9 +85,13 @@ export function createNewsHandler({ load = getNews, loadMetadata = enrich } = {}
                 res.setHeader("Vercel-CDN-Cache-Control", entry.stale ? "public, s-maxage=15"
                     : `public, s-maxage=${maxAge}, stale-while-revalidate=30, stale-if-error=86400`);
             }
+            const copies=load===getNews&&locale==="en-US"?await publishedCopies():null
             return res.status(200).json({
                 status: "ok", contentState: entry.stale ? "saved" : entry.items.length ? "ready" : "empty", expiresAt: entry.expiresAt, stale: Boolean(entry.stale), savedAt: entry.savedAt,
-                items: entry.items.map(item => ({ ...item, imageUrl: editorialImage(item.imageUrl) })),
+                items: entry.items.map(item => {
+                    const copy=copies?.[item.id]
+                    return { ...item,...(copy?.expires>Date.now()?{title:copy.title,excerpt:copy.excerpt,description:copy.excerpt,editorialInsight:copy.insight,editorialCategory:copy.category}:{}),imageUrl: editorialImage(item.imageUrl) }
+                }),
                 enrichId: entry.items[0] && mayEnrich(entry.items[0]) ? entry.items[0].id : null,
             });
         } catch {

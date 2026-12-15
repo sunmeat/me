@@ -11,6 +11,7 @@ export const rotatingTopics = [
     "AI Video Generation", "AI Music Generation", "AI Voice & Speech", "AI 3D Generation", "World Models", "AI Hardware",
 ];
 const companies = rotatingTopics.slice(0, 11);
+/** @type {[RegExp,string][]} */
 const companySignals = [
     [/\b(?:OpenAI|ChatGPT|Codex)\b/i, "OpenAI"],
     [/\b(?:Anthropic|Claude)\b/i, "Anthropic"],

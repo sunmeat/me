@@ -1,0 +1,40 @@
+{
+  "profileVersion": "1.0",
+  "editorInChief": "Alex",
+  "language": "en",
+  "archetype": "independent-critical-techno-optimist",
+  "audience": [
+    "general-ai-users",
+    "developers",
+    "entrepreneurs",
+    "technology-enthusiasts",
+    "executives"
+  ],
+  "editorialWeights": {
+    "practicalValue": 100,
+    "independence": 100,
+    "accuracy": 100,
+    "humanEmpowerment": 100,
+    "authorialVoice": 95,
+    "technologicalOptimism": 90,
+    "humor": 85,
+    "publicationSpeed": 80,
+    "technicalDepth": 60,
+    "rumorTolerance": 20,
+    "hypeTolerance": 5
+  },
+  "rules": {
+    "preferIndependentBenchmarks": true,
+    "brandFavoritism": false,
+    "preferCompetitiveOpenSource": true,
+    "publishOnlyMajorFailures": true,
+    "allowCorroboratedLeaks": true,
+    "minimumIndependentLeakSources": 2,
+    "allowEditorialOpinion": true,
+    "allowHumor": true,
+    "allowInsults": false,
+    "allowClickbait": false,
+    "preferQualityOverQuantity": true,
+    "manualContentRequiresApproval": true
+  }
+}
