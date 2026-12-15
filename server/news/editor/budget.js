@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { publicationDay } from "../../telegram/config.js";
 import { update } from "../store.js";
-import { model, chat } from "../../deploy.js";
+import { editorModel as model, chat } from "../../deploy.js";
 export const control = "editor:control";
 export const rates = { input: 100, output: 350, cached: 3 }; // nano-USD per token
 const money = (n) => Math.floor(Number(n) * 1e6);

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memoryStore, update } from "../server/news/store.js";
-import { model } from "../server/deploy.js";
+import { editorModel as model } from "../server/deploy.js";
 import { settings, cost, control, reserve, generate, settle, estimate } from "../server/news/editor/budget.js";
 import { validate, formatPost, importance, allowed } from "../server/news/editor/policy.js";
 import { edit } from "../server/news/editor/engine.js";
@@ -99,6 +99,7 @@ test("strict five item batch keeps four valid items and avoids repeated requests
   const invoke = (_url, opt) => {
     calls++;
     assert.equal(JSON.parse(opt.body).reasoning_effort, "none");
+    assert.equal(JSON.parse(opt.body).model, "deepseek-ai/deepseek-v4.1-flash-1214");
     return api({ articles: rows });
   };
   for (let i = 0; i < 2; i++) assert.equal(Object.keys(await edit(s, articles, env, invoke)).length, 4);
@@ -229,4 +230,9 @@ test("only approved revision can be scheduled and sent once across mode switches
   await publish();
   assert.equal(sends, 1);
   assert.equal((await s.read(queueKey)).value.entries[0].messageId, 42);
+});
+
+test("old tariff pin does not authorize the new editor model",()=>{
+ assert.equal(settings({...env,AI_NEWS_VERIFIED_MODEL:"deepseek-ai/deepseek-v4.1-flash-1017"}).reason,"unverified_tariff");
+ assert.equal(settings(env).reason,"");
 });

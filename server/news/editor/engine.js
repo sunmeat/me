@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { update } from "../store.js";
 import { control, generate, settings } from "./budget.js";
 import { fingerprints, similar } from "./history.js";
-import { model } from "../../deploy.js";
+import { editorModel as model } from "../../deploy.js";
 import { hash, categories, validate, allowed, formatPost } from "./policy.js";
 import profile from "../../../editorial-profile.json" with { type: "json" };
 export { profile };

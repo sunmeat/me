@@ -314,6 +314,7 @@ function render() {
     };
     const status = box();
     node(status,"p","Обраний режим: "+s.mode.toUpperCase());
+    node(status,"p","Модель: "+(s.model || "—"));
     node(status,"p","Поточний режим: "+(s.effectiveMode || s.mode).toUpperCase());
     if(s.reason) node(status,"p",explanations[s.reason] || s.reason);
     if(s.lastFallback && s.lastFallback!==s.reason) node(status,"p","Остання причина резервного режиму: "+(explanations[s.lastFallback] || s.lastFallback));
