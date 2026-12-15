@@ -81,10 +81,14 @@ async function overview(store) {
     reasons,
     authors,
     storage,
-    queue: entries.filter((e) => e.status === "pending"),
+    queue: entries.filter((e) => ["pending","processing","ready"].includes(e.status)),
     health: {
       lastRun: q.lastRunAt,
       lastDelivery: q.lastSuccessAt,
+      lastModelError: state.lastModelError || null,
+      counts: Object.fromEntries(["pending","processing","ready","published","failed"].map(key =>
+        [key, entries.filter(e => e.status === key).length])),
+      editionReady: q.preparedEdition?.editorReady ? q.preparedEdition.id : null,
       nextSlot: utcSlot(now) + HALF_HOUR,
       blocked: q.blocked,
       retryAt: q.retryAt,
@@ -164,7 +168,7 @@ export async function command(store, b) {
   }
   if (action === "preview" && b.confirm === true) {
     const q = await read(store, queueKey);
-    const a = q.entries?.find((e) => e.id === id && !e.manual && e.status === "pending")?.article;
+    const a = q.entries?.find((e) => e.id === id && !e.manual && ["pending","processing","ready"].includes(e.status))?.article;
     if (!a) throw Error();
     const result = (await edit(store, [a]))[id];
     return result ? { result, message: formatPost(result, a.originalUrl) } : { unavailable: true };

@@ -1,4 +1,4 @@
-import {deskText, DESK_LANGUAGES} from "/desk-locales.js";
+import {deskText, DESK_LANGUAGES} from "./desk-locales.js";
 const $ = (s) => document.querySelector(s),
   main = $("#desk-main"),
   nav = $("#desk-nav");
@@ -291,6 +291,12 @@ function render() {
     for (const [name, v] of [
       ["Режим", (s.effectiveMode || (s.reason ? "classic" : s.mode)).toUpperCase()],
       ["Черга", state.queue.length],
+      ["Черга · готові", state.health.counts.ready],
+      ["Черга · обробка", state.health.counts.processing],
+      ["Черга · помилки", state.health.counts.failed],
+      ["Черга · наступний слот", new Date(state.health.nextSlot).toLocaleString(localeForFormatting())],
+      ["Черга · остання помилка моделі", state.health.lastModelError ?
+        state.health.lastModelError.model + " " + state.health.lastModelError.reason + " · " + new Date(state.health.lastModelError.at).toLocaleString(localeForFormatting()) : "—"],
       ["Сьогодні", b.today],
       ["7 днів", b.week],
       ["Місяць", b.month],
@@ -374,12 +380,12 @@ function render() {
       node(
         c,
         "small",
-        a.source +
+        item.status + " · " + (item.error || "") + " · " + a.source +
           " · " +
           (item.held ? "HOLD" : item.nextAttemptAt ? new Date(item.nextAttemptAt).toLocaleString(localeForFormatting()) : "Next"),
       );
-      rawNode(c, "h2", item.title);
-      rawNode(c, "p", a.excerpt);
+      rawNode(c, "h2", item.copy?.title || item.title);
+      rawNode(c, "p", item.edited?.text || a.excerpt);
       if (item.manual || page === 2) continue;
       const when = field(c, "Час", "", "datetime-local");
       button(c, "Затвердити", async () => {
@@ -488,11 +494,11 @@ function render() {
 initAuth();
 
 window.addEventListener("alex-news-language",event=>{
- if(!DESK_LANGUAGES.includes(event.detail))return;
+ if(!(event instanceof CustomEvent) || !DESK_LANGUAGES.includes(event.detail))return;
  language=event.detail;
  if(auth) auth.languageCode=language==="ko-KP"?"ko":["hv","qya","sa"].includes(language)?"en":language;
  document.querySelectorAll("[data-desk-label]").forEach(el=>{
-   const value=t(el.dataset.deskLabel);
+   const value=t(el.getAttribute("data-desk-label"));
    const textNode=[...el.childNodes].find(n=>n.nodeType===Node.TEXT_NODE);
    if(textNode)textNode.nodeValue=value;else el.append(document.createTextNode(value));
  });

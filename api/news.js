@@ -1,6 +1,7 @@
 import {publicKey} from "../server/news/editor/history.js"
 import { editorialImage } from "../src/shared/news-images.js";
 import { DEFAULT_TOPIC, NEWS_LOCALES, TOPICS } from "../src/shared/news-topics.js";
+import { createAggregator } from "../server/news/aggregate.js";
 import { cachedNewsLoader } from "../server/news/collection.js";
 import { enrich, mayEnrich } from "../server/news/metadata.js";
 import { creditedProviders } from "../server/news/provider-registry.js";
@@ -8,7 +9,20 @@ import { firestoreStore } from "../server/news/store.js";
 import { getTopic } from "../server/news/topics.js";
 
 const store = firestoreStore();
-const getNews = cachedNewsLoader(store);
+export function siteLoader(saved, refresh) {
+    const load = async (topic, options) => {
+        const cache = await saved(topic, options).catch(() => null);
+        if (cache?.items?.length && !cache.stale && !options.refresh) return cache;
+        const fresh = await refresh(topic, { ...options, refresh: true, allowCredits: false })
+            .catch(() => null);
+        if (fresh?.items?.length) return fresh;
+        return cache?.items?.length ? cache : fresh || cache || { unavailable: true };
+    };
+    load.lookup = async (topic, id) => await saved.lookup(topic, id).catch(() => null)
+        || refresh.lookup(topic, id);
+    return load;
+}
+const getNews = siteLoader(cachedNewsLoader(store), createAggregator({ store }));
 let nextCopyRead=0, published
 function publishedCopies(){
     if(!store||!process.env.AI_NEWS_VERIFIED_MODEL)return null

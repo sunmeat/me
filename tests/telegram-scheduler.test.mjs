@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { publicationSchedule, publicationGate, kyivClock } from "../server/telegram/publication-scheduler.js";
+import { HALF_HOUR, publicationSchedule, publicationGate, kyivClock } from "../server/telegram/publication-scheduler.js";
 import { telegramConfig, publicationDay } from "../server/telegram/config.js";
 import { publicationRepository } from "../server/telegram/publication-repository.js";
 import { memoryStore, update } from "../server/news/store.js";
@@ -301,4 +301,86 @@ test("editor-pending editions survive a slot without bypassing history",()=>{
     const state={editorPendingEdition:{edition,prepared:{editorReady:true}}};
     assert.equal(publicationSchedule(at+30*60000,state).id,edition.id);
     assert.equal(publicationSchedule(at+30*60000,{...state,editionHistory:[{id:edition.id}]}).kind,"breaking");
+});
+
+import { prepareReserve } from "../server/telegram/preparation.js";
+import { editorModel } from "../server/deploy.js";
+import { sendPublication } from "../server/telegram/telegram-client.js";
+
+test("AI publishes only previous drafts then restores ten, even after cold start", async t => {
+    t.mock.method(globalThis, "fetch", async () => { throw Error("unexpected network"); });
+    const previous = process.env;
+    process.env = { ...previous, AI_NEWS_VERIFIED_MODEL:editorModel, DEPLOY_API_KEY:"fake" };
+    t.after(() => { process.env = previous; });
+    const store = storeOf(), events = [];
+    let at = ms("2026-12-12T07:00Z");
+    const items = Array.from({length:19}, (_,i) => article(i,at));
+    const worker = fixture(store, () => at, {
+        config:config({newsEditor:true,limitPerDay:240}),
+        collect:async () => { events.push("collect"); return items; },
+        prepareBatch:ctx => prepareReserve({...ctx,
+            photo:async a => ({...a,imageUrl:"https://example.org/photo.jpg"}),
+            edit:async (_,batch) => {
+                const state = await ctx.repository.state();
+                assert.ok(batch.every(a => state.entries.some(e => e.id === a.id && e.status === "processing")));
+                events.push("edit");
+                return batch.map(e => ({...e, editorReady:true, edited:{text:"edited " + e.id}, eventKey:e.id}));
+            },
+        }),
+        send:async (a,m,c) => {
+            assert.equal(m.text,"edited " + a.id);
+            assert.equal(c.requireOriginal,true);
+            events.push("send");
+            return {status:"published",messageId:events.length};
+        },
+    });
+    const ready = async () => (await publicationRepository(store).state()).entries.filter(e => e.status === "ready");
+    const first = await worker();
+    assert.equal(first.posts,0,JSON.stringify(first));
+    assert.equal((await ready()).length,10);
+    events.length = 0;
+    at += HALF_HOUR;
+    const second = await worker();
+    assert.equal(second.posts,5,JSON.stringify(second));
+    assert.deepEqual(events, ["send","send","send","send","send","collect","edit"]);
+    assert.equal((await ready()).length,10);
+    at += 120000;
+    await worker();
+    assert.equal(events.length,7);
+});
+
+test("daily and weekly synthesis runs in the preceding slot", async t => {
+    const previous = process.env;
+    process.env = { ...previous, AI_NEWS_VERIFIED_MODEL:editorModel, DEPLOY_API_KEY:"fake" };
+    t.after(() => { process.env = previous; });
+    for (const time of ["2026-12-11T06:30Z","2026-12-13T09:30Z"]) {
+        let at = ms(time);
+        const events = [], store = storeOf();
+        const worker = fixture(store, () => at, {
+            config:config({newsEditor:true,limitPerDay:240}),
+            collect:async () => Array.from({length:19},(_,i) => article(i,at)),
+            prepareBatch:async ctx => ctx.state,
+            prepareDigestCopy:async (_,edition,source) => {
+                events.push("prepare");
+                return {...source,editorReady:true,message:{text:"edited digest"}};
+            },
+            sendText:async message => {
+                events.push(message.text);
+                return {status:"published",messageId:42};
+            },
+        });
+        await worker();
+        assert.deepEqual(events,["prepare"],time);
+        at += HALF_HOUR;
+        await worker();
+        assert.deepEqual(events,["prepare","edited digest"]);
+    }
+});
+
+test("strict original photo policy never falls back to branding or text",async () => {
+    let calls = 0;
+    const r = await sendPublication(article(0, Date.now()), {text:"caption"},config({requireOriginal:true}),
+        {fetcher:async () => { calls++; }});
+    assert.equal(r.status,"failed");
+    assert.equal(calls,0);
 });

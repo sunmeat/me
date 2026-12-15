@@ -17,7 +17,7 @@ const cycle = createPublisher({ config, store: storage, collect: collectNews });
 async function publish(id) {
   const start = Date.now();
   const result = await cycle(id);
-  if (storage && !config.dryRun && config.enabled && Date.now() - start < 100000 && result.status !== "busy") {
+  if (storage && !config.dryRun && config.enabled && Date.now() - start < 270000 && result.status !== "busy") {
     await logCycle(storage, result, Date.now()).catch(() => {});
     await sweep(storage, Date.now()).catch(() => console.warn("News cleanup incomplete"));
   }

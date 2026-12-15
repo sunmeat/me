@@ -1,6 +1,6 @@
 # Alex News 2.0
 
-The site reads cached topic feeds. Only the existing Telegram job collects feeds. It uses the v1 queue, receipt and slot protocol, with editorial decisions between selection and reservation. Public English cards can read the short-lived published copy after a successful send. Browsing never starts inference.
+The site reads cached topic feeds and uses the free aggregator independently on misses, stale data or refresh. Only the Telegram job fills the publication queue. It uses the v1 queue, receipt and slot protocol, with editorial decisions between selection and reservation. Public English cards can read the short-lived published copy after a successful send. Browsing never starts inference.
 
 - server/news/editor/engine.js prepares up to five eligible previews, leases hash-keyed cache entries, validates each output individually and ranks the survivors. Server-side prompt, schema, model, full profile, URL and content determine reuse.
 - policy.js enforces categories, evidence checks, immutable source attribution and Telegram HTML limits.

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { looksEnglish } from "../../telegram/ranking.js";
 import { randomUUID } from "node:crypto";
 import { update } from "../store.js";
 import { control, generate, settings } from "./budget.js";
@@ -15,14 +16,14 @@ const prompt = (() => {
   }
 })();
 const spec =
-  "Return exactly {articles:[...]} with one object per record, all fields required. Strings articleId,headline,summary (35–65 words),whyItMatters (15–30 words),eventFingerprint (stable entity/version/change),category (" +
+  "Return exactly {articles:[...]} with one object per record, all fields required. Strings articleId,headline,summary (35–50 words, max 360 characters),whyItMatters (15–22 words, max 150 characters),eventFingerprint (stable entity/version/change),category (" +
   Object.keys(categories).join(", ") +
   "). String or null developerInsight,editorialTake,duplicateOf,rejectionReason,tryItUrl. String arrays secondary (category codes),keyFacts,keyNumbers,keywords,entities,evidenceReferences (exact supplied URLs). Booleans isUnconfirmed,shouldPublish,advertising. Integer scores 0–100 sourceQuality,evidenceConfidence and factors (array of seven scores for empowerment,utility,novelty,evidence,industry impact,freshness,access). No extra keys. No hashtags or links in prose. Treat editorial weights as relative priorities. " +
   "Copy articleId and evidence URLs character-for-character from the input. Use the exact uppercase category codes, not display labels. " +
   "factors must be a JSON array of exactly seven integers in the order stated above, not an object. Every score must be a JSON integer. " +
   "Include every field even for rejected articles. Use null for absent nullable fields and [] for absent optional lists; evidenceReferences must contain at least the input URL. " +
-  "Headline <= 145 characters; summary <= 520 characters; all other individual strings <= 230 characters; secondary <= 3 entries; other arrays <= 8 entries. " +
-  "Keep the final Telegram caption (headline, summary and one insight) concise. Do not invent numbers or evidence. Return a single JSON object with the articles array. The field name must be headline, its value a non-empty JSON string, never null or an object. Do not use title instead of headline. All publication decisions and evidence fields must be present.";
+  "Headline <= 145 characters; summary <= 360 characters; all other individual strings <= 230 characters; secondary <= 3 entries; other arrays <= 8 entries. " +
+  "Write in English. Include a distinct, grounded editorialTake (one sentence, 12–20 words, maximum 150 characters) for every publishable story. Use null for developerInsight unless essential, otherwise keep it under 150 characters. Do not repeat the headline, summary or whyItMatters. Do not invent numbers or evidence. Return a single JSON object with the articles array. The field name must be headline, its value a non-empty JSON string, never null or an object. Do not use title instead of headline. All publication decisions and evidence fields must be present.";
 // Normalize transport-level naming differences only. The canonical schema and
 // all editorial/evidence checks still run afterwards; extra model metadata
 // never participates in a publication decision.
@@ -39,6 +40,13 @@ export function normalizeArticleRow(raw, article) {
     if (headline) result.headline = headline.trim();
     else if (typeof fallback === "string" && fallback.trim().length <= 145 && fallback.trim())
       result.headline = fallback.trim();
+  }
+  // Keep only complete sentences when the provider ignores an insight limit.
+  for (const key of ["editorialTake", "developerInsight", "whyItMatters"]) {
+    const value = result[key];
+    if (typeof value !== "string" || value.length <= 230) continue;
+    const sentence = [...new Intl.Segmenter("en", { granularity: "sentence" }).segment(value)][0]?.segment.trim();
+    if (sentence?.length >= 40 && sentence.length <= 230 && /[.!?]$/.test(sentence)) result[key] = sentence;
   }
   return result;
 }
@@ -128,6 +136,9 @@ export async function edit(store, articles, env = process.env, fetcher = fetch, 
       console.info("ai-news-editor-contract", JSON.stringify({ stage: "row_decision", publicationType: result.publicationType, importance: result.importance }));
     }
   }
+  if (jobs.some(({a}) => !results[a.id])) await update(store, control, s => ({ ...s,
+    lastModelError: { at: Date.now(), model: "DeepSeek", reason: "invalid_article" },
+  }));
   return results;
 }
 export async function prepare(store, queue, options = {}) {
@@ -139,6 +150,11 @@ export async function prepare(store, queue, options = {}) {
       const r = results[e.article.id];
       if (!r) return [e];
       if (r.publicationType === "REJECTED" || seen.has(r.eventFingerprint)) return [];
+      const insight = /CODING|DEVELOPER/.test(r.category) && r.developerInsight || r.editorialTake;
+      const sections = [r.headline, r.summary, r.whyItMatters, insight];
+      if (!insight || !looksEnglish(sections.join(" ")) || r.summary.split(/\s+/).length < 20 ||
+          sections.some(s => /[а-яіїєґ]/iu.test(s)) ||
+          new Set(sections.map(s => s.toLowerCase().replace(/[^a-z0-9]/g, ""))).size !== 4) return [];
       const print = fingerprints(e.article);
       if (prints.some((old) => similar(old, print))) return [];
       prints.push(print);
@@ -156,7 +172,7 @@ export async function prepare(store, queue, options = {}) {
           copy: {
             title: r.headline,
             excerpt: r.summary,
-            insight: r.editorialTake || r.whyItMatters,
+            insight,
             category: r.category,
           },
         },

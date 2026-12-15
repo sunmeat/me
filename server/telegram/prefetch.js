@@ -12,8 +12,9 @@ const hour = 3600000;
 const age = (a, now) => now - Math.min(Date.parse(a.publishedAt), Date.parse(a.article?.eventAt || a.eventAt) || Infinity);
 const bucket = (a, now) => [3, 6, 12, 24, 48].findIndex(n => age(a, now) <= n * hour);
 export const orderQueue = now => (a, b) => bucket(a, now) - bucket(b, now) || b.article.score - a.article.score;
+export const active = e => ["pending","processing","ready"].includes(e.status);
 const history = state => [
-    ...state.entries.filter(e => e.status !== "pending"),
+    ...state.entries.filter(e => !active(e)),
     ...(state.editionHistory || []).filter(e => ["published", "uncertain"].includes(e.status)).flatMap(e => e.events || []),
 ];
 
@@ -21,7 +22,7 @@ export function readyQueue(state, config, now, rejected) {
     const previous = history(state);
     const ready = [];
     for (const item of state.entries) {
-        if (item.status !== "pending") continue;
+        if (!active(item)) continue;
         if(item.manual){ready.push(item);continue}
         const reason = !(age(item, now) >= -300000 && age(item, now) < config.maxAge) ? "expired" :
             !item.article || editorialIssue(item.article) ? "invalid" :
@@ -93,11 +94,12 @@ export async function replenish({ store, repository, state, collect, config, slo
         if (entry.message) additions.push({ ...entry, status: "pending", attempts: 0, updatedAt: now(), nextAttemptAt: 0, error: null });
     }
     // Keep existing ready items. Overflow remains in the shared topic cache.
-    additions.sort(orderQueue(now));
+    additions.sort(orderQueue(now()));
+    if (config.newsEditor) additions.sort((a,b) => Number(Boolean(b.article.imageUrl)) - Number(Boolean(a.article.imageUrl)));
     const urgent = additions.filter(a => bucket(a, now()) === 0 && a.article.score > (queue.at(-1)?.article.score || 0)).length;
     const room = Math.max(0, 20 - queue.length, queue.length >= 20 ? Math.min(urgent, 23 - queue.length) : 0);
     queue.push(...additions.slice(0, room));
-    queue.sort(orderQueue(now));
+    queue.sort(orderQueue(now()));
     const next = publicationSchedule(slot + HALF_HOUR, state);
     let preparedEdition;
     try {
@@ -134,8 +136,8 @@ export async function replenish({ store, repository, state, collect, config, slo
         lastCollectionAt: state.lastCollectionAt, previousReason: state.lastCollection?.collectionReason,
     });
     const saved = await repository.change(state.owner, now(), latest => ({
-        ...latest, entries: [...latest.entries.filter(e => e.status !== "pending"), ...queue],
-        preparedEdition: preparedEdition || null, lastCollectionAt: success ? now() : latest.lastCollectionAt || 0,
+        ...latest, entries: [...latest.entries.filter(e => !active(e)), ...queue],
+        preparedEdition: latest.preparedEdition?.id === next.id && latest.preparedEdition.editorReady ? latest.preparedEdition : preparedEdition || null, lastCollectionAt: success ? now() : latest.lastCollectionAt || 0,
         collectedSlot: success && !report.storageErrors ? slot : latest.collectedSlot ?? null,
         lastCollection: { ...stats, idleMs: idle, sourceRejections: report.rejected || {} },
     }));

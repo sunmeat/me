@@ -1,4 +1,4 @@
-import { readyQueue, replenish, buildEdition } from "./prefetch.js";
+import { active, readyQueue, replenish, buildEdition } from "./prefetch.js";
 import { randomUUID } from "node:crypto";
 import { articleQuality } from "../news/quality.js";
 import { createAggregator } from "../news/aggregate.js";
@@ -14,7 +14,7 @@ import { kyivClock, publicationSchedule, publicationGate, utcSlot } from "./publ
 import { prepareDigest, readTopicCache } from "./digest-publisher.js";
 import { prepareWeekly } from "./weekly-publisher.js";
 import { equivalent, publicationTopic, rankArticles, rotatingTopics } from "./ranking.js";
-import {prepare as prepareAI} from "../news/editor/engine.js"
+import { isPrepared, prepareReserve } from "./preparation.js";
 import {control,settings} from "../news/editor/budget.js"
 import {synthesis} from "../news/editor/synthesis.js"
 import {recordPublic} from "../news/editor/history.js"
@@ -40,7 +40,7 @@ function queueEntry(article, now) {
 }
 
 export function createPublisher({
-    config, store, collect, aggregator = createAggregator({ store }), send = sendPublication,
+    config, store, collect, prepareBatch = prepareReserve, prepareDigestCopy = synthesis, aggregator = createAggregator({ store }), send = sendPublication,
     checkAccess = checkTelegramAccess, sendText = sendEdition, now = Date.now, logger = logEvent,
 }) {
     const batchSize = collect ? (config.postsPerSlot || 5) : 1;
@@ -51,7 +51,7 @@ export function createPublisher({
         const started = now();
         const longEditor = live && config.newsEditor;
         const sendDeadline = longEditor ? 100000 : 45000;
-        const editorialDeadline = longEditor ? 75000 : 46000;
+        const deadline = started + (longEditor ? 260000 : 46000);
         const deliveryCutoff = longEditor ? 85000 : 30000;
         const transportConfig = live ? { ...config, deadline: Date.now() + sendDeadline } : config;
         const log = (stage, fields = {}) => logger({ service: "telegram_publish", runId, stage,
@@ -82,7 +82,7 @@ export function createPublisher({
         let access;
         let stage = "acquire";
         try {
-            let state = config.dryRun ? await repository.state() : await repository.acquire(started, publicationDay(utcSlot(started)), longEditor ? 150000 : 90000);
+            let state = config.dryRun ? await repository.state() : await repository.acquire(started, publicationDay(utcSlot(started)), longEditor ? 315000 : 90000);
             if (!state) {
                 const latest = await repository.state();
                 log("lease_skipped", { activeLease: latest.leaseUntil > started, cooldown: latest.lastRunAt + 60000 > started });
@@ -110,10 +110,10 @@ export function createPublisher({
                 collected = true;
                 stage = "prefetch";
                 state = await replenish({ store, repository, state, collect, config, slot: edition.slot,
-                    now, deadline: started + 28000, log, stats });
+                    now, deadline: strictEditor ? deadline : started + 28000, log, stats });
                 ready = readyQueue(state, config, now(), {});
             }
-            if (live && !gate && !collected && !ready.length && edition.format === "breaking") await refill();
+            if (!strictEditor && live && !gate && !collected && !ready.length && edition.format === "breaking") await refill();
             const deliveryStart = now();
             const collectedBeforeDelivery = collected;
             let result;
@@ -131,26 +131,48 @@ export function createPublisher({
             }
             stats.publicationMs = now() - deliveryStart - (collectedBeforeDelivery ? 0 : stats.collectionMs || 0);
             state = await repository.state();
-            stats.remaining = state.entries.filter(e => e.status === "pending").length;
-            if (!collected && now() - started < 28000) await refill();
-            else if (now() - started < 28000 && result.status === "published" && ["digest", "weekly"].includes(result.format)) {
+            stats.remaining = state.entries.filter(active).length;
+            if (!collected && now() < (strictEditor ? deadline - 25000 : started + 28000)) await refill();
+            else if (!strictEditor && now() - started < 28000 && result.status === "published" && ["digest", "weekly"].includes(result.format)) {
                 // Cold bootstrap only. The digest was assembled during this request.
                 // Finish the sweep with a separate RSS slice, never a second credit call.
                 state = await replenish({ store, repository, state, collect, config: { ...config, allowCredits: false },
-                    slot: edition.slot, now, deadline: started + 28000, log, stats, continuation: true });
+                    slot: edition.slot, now, deadline: strictEditor ? deadline : started + 28000, log, stats, continuation: true });
             }
-            if (state.collectedSlot === edition.slot && !String(result.reason || "").startsWith("editor_")) {
+            if (strictEditor && !editorConfig.reason && now() < deadline) {
+                stage = "prepare_next";
+                const next = publicationSchedule(edition.slot + 1800000, state);
+                const pending = state.editorPendingEdition;
+                const source = pending?.edition?.id === next.id ? pending.prepared : state.preparedEdition;
+                if (source && source.id === next.id && !source.editorReady && deadline - now() > 15000) {
+                    const prepared = await prepareDigestCopy(store, next, source, now(), {
+                        required: true, deadline: Date.now() + Math.min(60000, deadline - now()),
+                    }).catch(() => null);
+                    if (prepared) {
+                        state = await repository.change(owner, now(), latest => ({
+                            ...latest, preparedEdition: prepared, editorPendingEdition: { edition: next, prepared },
+                        }));
+                        if (!state) throw Error("edition_lease");
+                    }
+                }
+                state = await prepareBatch({ state, repository, store, config, now, deadline, log });
+            }
+            if (state.collectedSlot === edition.slot && (strictEditor || !String(result.reason || "").startsWith("editor_"))) {
                 state = await repository.change(owner, now(), latest => ({ ...latest, completedSlot: edition.slot }));
                 if (!state) return finish("storage_unavailable", { stage: "complete_slot" });
             }
-            const queued = state.entries.filter(e => e.status === "pending").length;
+            const queued = state.entries.filter(active).length;
+            if (strictEditor && result.status === "no_news" && queued) {
+                result.status = "queued";
+                result.reason = "editor_pending";
+            }
             if (result.status === "no_news" && stats.collectionReason) {
                 result.reason = stats.collectionReason;
                 if (["all_duplicates", "editorial_rejection"].includes(result.reason)) result.status = "filtered";
                 if (["storage_error", "collection_timeout", "sources_unavailable", "quota_exhausted"].includes(result.reason))
                     result.status = result.reason === "storage_error" ? "storage_unavailable" : "news_unavailable";
             }
-            return finish(result.status, { ...result, ...stats, queued, queueAfter: queued, nextReady: queued > 0,
+            return finish(result.status, { ...result, ...stats, queued, queueAfter: queued, nextReady: strictEditor ? state.entries.some(isPrepared) : queued > 0,
                 lastPublicationAt: state.lastSuccessAt || null, lastCollectionAt: state.lastCollectionAt || null,
                 endedAt: now(), durationMs: now() - started });
 
@@ -178,7 +200,7 @@ export function createPublisher({
                 let fallback = null;
                 let deferredEdition;
                 const scheduledEdition = edition.format !== "breaking";
-                if (scheduledEdition && live && !collected && !ready.length && state.preparedEdition?.id !== edition.id) {
+                if (!strictEditor && scheduledEdition && live && !collected && !ready.length && state.preparedEdition?.id !== edition.id) {
                     const archived = await buildEdition(edition, state, repository, [], config, now()).catch(() => null);
                     if (archived) state.preparedEdition = archived;
                     else await refill();
@@ -189,7 +211,7 @@ export function createPublisher({
                     const remainingSlots = 47 - hour * 2 - Number(minute >= 30);
                     const spare = dailyLimit - state.dailyCount - remainingSlots;
                     ordinaryLimit = Math.min(batchSize, dailyLimit - state.dailyCount, Math.max(1, spare),
-                        ready.length > 14 ? 5 : ready.length >= 8 ? 3 : 1);
+                        strictEditor ? 5 : ready.length > 14 ? 5 : ready.length >= 8 ? 3 : 1);
                 }
                 if (scheduledEdition) {
                     stage = "edition_selection";
@@ -233,15 +255,10 @@ export function createPublisher({
                 async function deliverEdition(prepared, queued) {
                     if (desk) {
                         if (strictEditor) {
-                            const raw=prepared;
-                            if (!prepared.editorReady && !editorConfig.reason && now()-started<Math.min(36000, editorialDeadline-10000)) {
-                                stage="editor_edition_prepare";
-                                prepared=await synthesis(store,edition,raw,now(),{required:true,deadline:Date.now()+Math.max(1000,editorialDeadline-(now()-started))}).catch(()=>null);
-                            } else if (!prepared.editorReady) prepared=null;
-                            if (!prepared || now()-started>=deliveryCutoff) {
-                                if(!await repository.change(owner,now(),latest=>({...latest,editorPendingEdition:{edition,prepared:prepared||raw}})))
-                                    return resultOf("storage_unavailable",{stage:"save_editor_edition"});
-                                return resultOf("queued",{format:edition.format,reason:editorConfig.reason?"editor_"+editorConfig.reason:"editor_pending"});
+                            if (!prepared.editorReady) {
+                                if (!await repository.change(owner, now(), latest => ({ ...latest, editorPendingEdition: { edition, prepared } })))
+                                    return resultOf("storage_unavailable", { stage: "save_editor_edition" });
+                                return resultOf("queued", { format: edition.format, reason: "editor_pending" });
                             }
                         } else prepared=brief(prepared,edition.kind);
                     }
@@ -432,38 +449,16 @@ export function createPublisher({
                 }
                 if(desk){
                     const personal=eligible.filter(e=>(e.manual||e.reviewed)&&process.env.AI_NEWS_MANUAL_EDITOR_ENABLED!=="false").sort((a,b)=>b.priority-a.priority)
-                    const automatic=eligible.filter(e=>!e.manual&&!e.reviewed);
+                    const automatic=eligible.filter(e=>!e.manual && !(e.reviewed && (!strictEditor || e.review)));
                     if (!strictEditor) {
-                        eligible=[...personal,...automatic.slice(0,5).map(({edited,copy,editorReady,...e})=>e)];
+                        eligible=[...personal,...automatic.slice(0,5).map(({edited:_edited,copy:_copy,editorReady:_ready,...e})=>e)];
                     } else {
-                        // Only validated editorial drafts may be delivered in Auto/AI. Keep slow or failed
-                        // requests pending, and reuse the successful drafts in the next cron cycle.
-                        const readyAI=automatic.filter(e=>e.editorReady && e.edited).slice(0,5);
-                        const batch=automatic.filter(e=>!e.editorReady || !e.edited).slice(0,5);
-                        let processed=[];
-                        if (!readyAI.length && personal.length<ordinaryLimit && batch.length &&
-                            !editorConfig.reason && now()-started<Math.min(36000, editorialDeadline-10000)) {
-                            stage="editor_prepare";
-                            processed=await prepareAI(store,batch,{deadline:Date.now()+Math.max(1000,editorialDeadline-(now()-started))})
-                                .catch(error=>{log("editor_error",{reason:error?.name||"editor_error",level:"error"});return batch;});
-                        }
-                        const removed=processed.length || (batch.length && stage==="editor_prepare") ?
-                            batch.filter(item=>!processed.some(e=>e.id===item.id)) : [];
-                        const fresh=processed.filter(e=>e.editorReady && e.edited);
-                        if (removed.length || fresh.length) {
-                            const saved=await repository.change(owner,now(),latest=>({...latest,
-                                entries:latest.entries.map(e=>removed.some(item=>item.id===e.id)
-                                    ?compact({...e,status:"rejected",updatedAt:now()})
-                                    :fresh.find(item=>item.id===e.id)||e)}));
-                            if(!saved)return resultOf("storage_unavailable",{stage:"save_editor_drafts"});
-                        }
-                        eligible=[...personal,...readyAI,...fresh];
-                        const waiting=Math.max(0,automatic.length-readyAI.length-fresh.length-removed.length);
-                        log("editor_batch",{candidates:automatic.length,ai:readyAI.length+fresh.length,classic:0,rejected:removed.length,waiting,reason:editorConfig.reason||null});
-                        if ((!eligible.length && waiting) || (eligible.length && now()-started>=deliveryCutoff))
-                            return resultOf("queued",{reason:editorConfig.reason?"editor_"+editorConfig.reason:"editor_pending",format:"breaking",queued:waiting+eligible.length});
+                        eligible = [...personal.filter(e => e.manual || e.review), ...automatic.filter(isPrepared)];
+                        if (!eligible.length && (automatic.length || editorConfig.reason))
+                            return resultOf("queued", { reason: editorConfig.reason ? "editor_" + editorConfig.reason : "editor_pending" });
                     }
                 }
+                let attemptedInSlot = false;
                 const duplicates = new Set();
                 let queued = eligible.length;
 
@@ -504,7 +499,7 @@ export function createPublisher({
                     const first = publishedIds.length === 0;
                     const locked = await repository.change(owner, at, latest => {
                         const count = latest.day === day ? latest.dailyCount : 0;
-                        if ((first && publicationGate(latest, at, gateConfig)) || count >= dailyLimit ||
+                        if ((first && !attemptedInSlot && publicationGate(latest, at, gateConfig)) || count >= dailyLimit ||
                             latest.leaseUntil - at < 30000 || !latest.entries.some(entry => entry.hash === candidate.hash)) return null;
                         return {
                             ...latest, day, dailyCount: count + 1, lastAttemptAt: at,
@@ -523,7 +518,7 @@ export function createPublisher({
                     stage = "send";
                     attempted = true;
                     /** @type {{status:string,blocked?:boolean,retryMs?:number,messageId?:number,error?:string}} */
-                    const result = await send(reserved.article, message, transportConfig, { log, store })
+                    const result = await send(reserved.article, message, strictEditor && !candidate.manual ? { ...transportConfig, requireOriginal: true } : transportConfig, { log, store })
                         .catch(() => ({ status: "uncertain", error: "telegram_transport" }));
                     if (live && result.blocked && result.status === "failed") result.status = "pending";
                     messageId = result.status === "published" ? result.messageId : undefined;
@@ -538,7 +533,7 @@ export function createPublisher({
                     if (!await repository.writeOutcome(outcome)) return resultOf("uncertain", { stage, message_id: messageId, queued });
                     stage = "persist_queue";
                     const persisted = await repository.change(owner, now(), latest => ({
-                        ...latest, channel, entries: replace(latest.entries, outcome.status === "pending" ? outcome : compact(outcome)),
+                        ...latest, channel, entries: replace(latest.entries, outcome.status === "pending" ? { ...outcome, status: isPrepared(candidate) ? "ready" : "pending" } : compact(outcome)),
                         retryAt: outcome.nextAttemptAt,
                         dailyCount: ["published", "uncertain"].includes(outcome.status) ? latest.dailyCount : latest.dailyCount - 1,
                         lastAttemptAt: now(), lastSuccessAt: messageId ? now() : latest.lastSuccessAt || 0,
@@ -550,6 +545,10 @@ export function createPublisher({
                     queued -= Number(outcome.status !== "pending");
                     log("outcome_saved", { status: outcome.status, dailyCount: persisted.dailyCount, message_id: messageId });
                     attempted = false;
+                    if (strictEditor && outcome.status === "failed" && outcome.error === "original_photo_unavailable") {
+                        attemptedInSlot = true;
+                        continue;
+                    }
                     if (batchSize === 1 || outcome.status !== "published") {
                         return resultOf(outcome.status, { format: "breaking", queued,
                             reason: outcome.error || undefined, message_id: messageId, retryMs: result.retryMs });

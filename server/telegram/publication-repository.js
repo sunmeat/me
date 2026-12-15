@@ -60,8 +60,18 @@ export function publicationRepository(store) {
             return update(store, stateKey, current => {
                 const value = current || initial();
                 if (value.leaseUntil > now || value.lastRunAt + 60000 > now) return null;
-                const entries = value.entries.filter(item => (item.manual && item.status==="pending") || item.updatedAt + week > now).map(item => item.status === "reserved"
+                const entries = value.entries.filter(item => (item.manual && item.status==="pending") || item.updatedAt + week > now).map(item => item.status === "processing" ? { ...item, status: "pending" } : item.status === "reserved"
                     ? { ...item, status: "uncertain", error: "expired_reservation", updatedAt: now } : item);
+                // The live queue is one Firestore string (1 MiB document).
+                // Preserve active work, ambiguous sends and the entire freshness
+                // window. Exact and headline receipts outlive the rolling history.
+                if (Buffer.byteLength(JSON.stringify(entries)) > 710000) {
+                    for (let i = entries.length - 1; i >= 0; i--) {
+                        const item = entries[i];
+                        if (["published","failed","rejected"].includes(item.status) &&
+                            item.updatedAt < now - 2 * dayMs) entries.splice(i, 1);
+                    }
+                }
                 const oldEditions = value.editionHistory || [];
                 const abandoned = value.entries.some(item => item.status === "reserved") || oldEditions.some(item => item.status === "reserved");
                 const editionHistory = oldEditions.filter(e => e.at + 9 * dayMs > now)

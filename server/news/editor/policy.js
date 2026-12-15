@@ -124,8 +124,13 @@ export function formatPost(p, url) {
     "<b>" + html(p.headline) + "</b>",
     html(p.summary),
   ];
-  if (block[1] && ![p.summary, p.headline].includes(block[1]))
-    parts.push("<b>" + block[0] + "</b>", html(block[1]));
+  const key = value => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const seen = new Set([key(p.summary), key(p.headline)]);
+  for (const [title, value] of [["💡 Why it matters", p.whyItMatters], block]) {
+    if (!value || seen.has(key(value))) continue;
+    parts.push("<b>" + title + "</b>", html(value));
+    seen.add(key(value));
+  }
   const text = parts.filter(Boolean).join("\n\n");
   if (
     !label ||

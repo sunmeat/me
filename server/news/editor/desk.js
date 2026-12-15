@@ -128,12 +128,12 @@ export async function decide(store, { id, action, reason, data, at }, now = Date
   const patch = action === "revise" ? draft.parse(data) : null;
   if (patch && !formatPost(patch, patch.url)) throw Error();
   const result = await update(store, queueKey, (s) => {
-    if (!s || s.leaseUntil > now || !s.entries.some((e) => e.id === id && e.status === "pending" && !e.manual))
+    if (!s || s.leaseUntil > now || !s.entries.some((e) => e.id === id && ["pending","ready"].includes(e.status) && !e.manual))
       return null;
     return {
       ...s,
       entries: s.entries.map((e) => {
-        if (e.id !== id || e.status !== "pending") return e;
+        if (e.id !== id || !["pending","ready"].includes(e.status)) return e;
         if (action === "reject") return { ...e, status: "rejected", updatedAt: now };
         if (patch) return { ...e, review: patch, held: true };
         if (

@@ -294,3 +294,44 @@ test("DeepSeek headline aliases and unused metadata are normalized without weake
   assert.equal(result[a.id].headline, canonical.headline);
   assert.equal(result[a.id].importance, 90);
 });
+
+import { siteLoader } from "../api/news.js";
+test("unavailable primary retries on 1017 with the same prompt and separate reservations", async () => {
+  for (const failure of [() => new Response("{}", {status:500}),
+      () => {throw new DOMException("deadline","TimeoutError");},
+      () => new Response("invalid")]) {
+    const s = store(), requests = [];
+    const result = await generate(s, "digest", [{role:"system",content:"editorial profile"}],400,env,(_,options) => {
+      requests.push(JSON.parse(options.body));
+      return requests.length === 1 ? failure() : api({perspective:"ready"});
+    });
+    assert.equal(result?.perspective,"ready");
+    assert.deepEqual(requests.map(r => r.model),[model,"deepseek-ai/deepseek-v4.1-flash-1017"]);
+    assert.deepEqual(requests[0].messages,requests[1].messages);
+    const ledger = (await s.read(control)).value;
+    assert.equal(Object.values(ledger.days)[0].requests,2);
+    assert.equal(Object.keys(ledger.holds).length,1);
+    assert.equal(ledger.lastModelError.model,model);
+  }
+});
+test("website fills a cold cache independently, keeps stale items on errors and never requests credits",async () => {
+  const stale = {items:[1],stale:true}, fresh = {items:[2]};
+  const load = siteLoader(async topic => {
+    if (topic === "missing") throw Error("offline");
+    return topic === "fresh" ? fresh : stale;
+  }, async (topic, options) => {
+    assert.equal(options.allowCredits,false);
+    if (topic === "missing") return fresh;
+    if (topic === "fresh") assert.fail("warm cache");
+    throw Error("providers");
+  });
+  assert.equal(await load("missing",{}),fresh);
+  assert.equal(await load("fresh",{}),fresh);
+  assert.equal(await load("expired",{}),stale);
+});
+test("editorial caption contains significance and commentary only once", () => {
+  const p = {...row(articles[0]),editorialTake:"Local processing changes the tradeoff for privacy."};
+  const text = formatPost(p,articles[0].originalUrl).text;
+  for (const part of ["<b>"+p.headline+"</b>",p.summary,p.whyItMatters,p.editorialTake])
+    assert.equal(text.split(part).length,2);
+});

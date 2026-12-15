@@ -80,7 +80,7 @@ export async function sendPublication(article, message, config, {
 } = {}) {
     const remaining = () => (config.deadline || Infinity) - Date.now();
     let candidate = article;
-    if (remaining() > 8500 && mayEnrich(article)) {
+    if (!config.requireOriginal && remaining() > 8500 && mayEnrich(article)) {
         const metadata = await loadMetadata(article, store).catch(() => ({}));
         if (metadata?.imageUrl) candidate = { ...article, imageUrl: metadata.imageUrl, imageKind: "metadata" };
     }
@@ -133,6 +133,7 @@ export async function sendPublication(article, message, config, {
             log("photo_fallback", { reason: "telegram_bad_photo_url", host });
         }
     } else log("image_skipped", { reason: original ? "deadline" : "missing_original" });
+    if (config.requireOriginal) return { status: "failed", error: "original_photo_unavailable" };
     // Use our own existing brand/topic/category PNGs. Only definitive photo
     // rejection may advance to another image; uncertainty must never duplicate a post.
     if (Number.isInteger(article.authorFormat) && article.authorFormat>=0 && article.authorFormat<=5) {

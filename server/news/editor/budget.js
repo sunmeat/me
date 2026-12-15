@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { publicationDay } from "../../telegram/config.js";
 import { update } from "../store.js";
-import { editorModel as model, chat } from "../../deploy.js";
+import { editorModel as model, model as backup, chat } from "../../deploy.js";
 export const control = "editor:control";
 export const rates = { input: 100, output: 350, cached: 3 }; // nano-USD per token
 const money = (n) => Math.floor(Number(n) * 1e6);
@@ -126,6 +126,7 @@ export async function generate(store, type, messages, output, env = process.env,
   const end = Math.min(deadline, Date.now() + 75000);
   for (let n = 0; n <= Math.min(2, Number(env.AI_NEWS_MAX_RETRIES ?? 2)); n++) {
     if (Date.now() + 1000 > end) return null;
+    body.model = n ? backup : model;
     const r = await reserve(store, env, body, type, Date.now(), Math.max(45000, end - Date.now()));
     if (!r) return null;
     if (type === "articles") {
@@ -140,7 +141,7 @@ export async function generate(store, type, messages, output, env = process.env,
     const started = Date.now();
     let transportError = null;
     try {
-      response = await chat(env.DEPLOY_API_KEY, body, AbortSignal.timeout(Math.max(1, end - Date.now())), fetcher);
+      response = await chat(env.DEPLOY_API_KEY, body, AbortSignal.timeout(Math.max(1, Math.min(35000, end - Date.now()))), fetcher);
       data = await response.json();
     } catch (error) {
       /* A lost response may still be billable. */
@@ -155,18 +156,21 @@ export async function generate(store, type, messages, output, env = process.env,
         }
       } catch { /* Invalid model content is not publishable. */ }
     }
-    const ledger = await settle(store, r, data?.usage, response?.status, usable);
-    console.info("ai-news-editor", JSON.stringify({ type, status: response?.status ?? null, elapsedMs: Date.now() - started, transportError, usable, usagePresent: data?.usage != null, chargeConfirmed: !!ledger && !ledger.holds?.[r.id] }));
-    if (!ledger || !response) return null;
+    const status = response?.ok && !usable ? 502 : response?.status;
+    const ledger = await settle(store, r, data?.usage, status, usable);
+    if (!usable) await update(store, control, s => ({ ...s, lastModelError: {
+      at: Date.now(), model: body.model, reason: transportError || (response?.ok ? "invalid_json" : "HTTP " + status),
+    }}));
+    console.info("ai-news-editor", JSON.stringify({ type, model: body.model, status: response?.status ?? null, elapsedMs: Date.now() - started, transportError, usable, usagePresent: data?.usage != null, chargeConfirmed: !!ledger && !ledger.holds?.[r.id] }));
+    if (!ledger || ledger.stop && !usable) return null;
     // A missing/invalid usage record must never discard valid content. The hold
     // remains charged against both limits; an out-of-bounds usage still trips stop.
-    if (response.ok && usable) return parsed;
-    // Retry invalid JSON only when usage is known; never retry unaccounted charges blindly.
-    if (response.ok && !ledger.holds?.[r.id]) continue;
-    if (response.ok) return null;
-    if (response.status !== 429 && response.status < 500) return null;
+    if (response?.ok && usable) return parsed;
+    // Every attempt has its own reservation, including lost responses.
+    if (status && ![404,408,429].includes(status) && status < 500) return null;
+    if (n >= Math.min(2, Number(env.AI_NEWS_MAX_RETRIES ?? 2))) return null;
     const wait = Math.max(
-      Number(response.headers.get("retry-after") || 0) * 1000,
+      Number(response?.headers.get("retry-after") || 0) * 1000,
       250 * 2 ** n + Math.random() * 200,
     );
     if (!Number.isFinite(wait) || Date.now() + wait >= end) return null;
