@@ -3,10 +3,11 @@ import { settings, generate, control } from "./budget.js";
 import { messages } from "./engine.js";
 import { captionFits, html } from "../../telegram/digest-formatter.js";
 import { brief } from "./archive.js";
-export async function synthesis(store, edition, source, now) {
+export async function synthesis(store, edition, source, now, { required = false, deadline = Date.now() + 42000 } = {}) {
   const free = brief(source, edition.kind);
   const state = (await store.read(control)).value || {};
-  if (settings(process.env, state).reason) return free;
+  const fallback = required ? null : free;
+  if (settings(process.env, state).reason) return fallback;
   const weekly = edition.kind === "weekly";
   const context = { stories: source.articles.map((a) => a.title) };
   if (weekly) {
@@ -30,7 +31,10 @@ export async function synthesis(store, edition, source, now) {
       context,
       state.profile,
     ),
-    150,
+    300,
+    process.env,
+    fetch,
+    deadline,
   );
   const parsed = z
     .strictObject({
@@ -41,12 +45,12 @@ export async function synthesis(store, edition, source, now) {
         .regex(/^[^#\d<>]*$/),
     })
     .safeParse(data);
-  if (!parsed.success || /Alex|https?:|join discussion|source:/i.test(parsed.data.perspective)) return free;
+  if (!parsed.success || /Alex|https?:|join discussion|source:/i.test(parsed.data.perspective)) return fallback;
   const text =
     free.message.text.split(/\n\n<b>(?:The Big Picture|Editorial Perspective)<\/b>/)[0] +
     "\n\n<b>" +
     (weekly ? "Editorial Perspective" : "The Big Picture") +
     "</b>\n" +
     html(parsed.data.perspective);
-  return captionFits(text) && text.length <= 4096 ? { ...free, message: { ...free.message, text } } : free;
+  return captionFits(text) && text.length <= 4096 ? { ...free, message: { ...free.message, text }, editorReady: true } : fallback;
 }
