@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import { prefetchNews } from "./news-cache.js";
+import { adjacentNewsTopic } from "../shared/news-topics.js";
 
 export function useNewsPrefetch(topic, locale, group, ready) {
     const hover = useRef();
@@ -13,7 +14,7 @@ export function useNewsPrefetch(topic, locale, group, ready) {
         let cancelled = false;
         let idle;
         let timer;
-        const neighbors = [...new Set([group.tags[0], group.tags[1], "Google AI & DeepMind", "AI Agents", "Agentic Coding"])]
+        const neighbors = [...new Set([adjacentNewsTopic(topic, 1), adjacentNewsTopic(topic, -1)])]
             .filter(tag => tag && tag !== topic).slice(0, 4);
         const load = async () => {
             for (const tag of neighbors) {

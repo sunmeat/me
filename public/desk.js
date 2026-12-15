@@ -34,6 +34,7 @@ function button(parent, name, fn, cls = "") {
 function field(parent, name, value = "", type = "text", options = []) {
   const l = node(parent, "label", name);
   const el = node(l, options.length ? "select" : type === "area" ? "textarea" : "input");
+  if (type === "number") el.step = "any";
   if (options.length) for (const opt of options) el.add(new Option(state?.categories?.[opt] || opt, opt));
   else if (type !== "area") el.type = type;
   if (type === "checkbox") el.checked = value;
@@ -285,7 +286,7 @@ function render() {
   if ([0, 9].includes(page)) {
     const g = node(main, "div", "", "grid");
     for (const [name, v] of [
-      ["Режим", s.reason ? "Classic" : s.mode],
+      ["Режим", (s.effectiveMode || (s.reason ? "classic" : s.mode)).toUpperCase()],
       ["Черга", state.queue.length],
       ["Сьогодні", b.today],
       ["7 днів", b.week],
@@ -298,9 +299,25 @@ function render() {
     ]) {
       const card = box(g);
       node(card, "small", name);
-      node(card, "b", name === "Режим" || name.startsWith("Черга") ? String(v) : "$" + (v / 1e6).toFixed(6));
+      node(card, "b", name === "Режим" || name.startsWith("Черга") ? String(v) : "$" + (v / 1e6).toLocaleString("en-US", {minimumFractionDigits:2,maximumFractionDigits:6}), "desk-metric");
     }
-    if (s.reason) node(main, "p", s.reason);
+    const explanations = {
+      classic:"Обрано класичний режим.",
+      unverified_tariff:"Тариф моделі не підтверджено в налаштуваннях сервера.",
+      missing_key:"Ключ Deploy API не налаштовано.",
+      disabled:"Платна обробка вимкнена.",
+      balance:"Недостатньо коштів або проблема з оплатою.",
+      rate_limit:"Досягнуто ліміту запитів провайдера.",
+      budget:"Вичерпано бюджет редакції.",
+      unknown_charge:"Не вдалося підтвердити вартість запиту.",
+      provider:"Помилка провайдера."
+    };
+    const status = box();
+    node(status,"p","Обраний режим: "+s.mode.toUpperCase());
+    node(status,"p","Поточний режим: "+(s.effectiveMode || s.mode).toUpperCase());
+    if(s.reason) node(status,"p",explanations[s.reason] || s.reason);
+    if(s.lastFallback && s.lastFallback!==s.reason) node(status,"p","Остання причина резервного режиму: "+(explanations[s.lastFallback] || s.lastFallback));
+    node(status,"p","AI-публікації: "+(state.analytics.aiPublished || 0)+" · API-запити сьогодні: "+(b.todayUsage?.requests || 0));
     if (page === 9) {
       inspect(box(), {
         usage: b.todayUsage,

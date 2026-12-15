@@ -15,7 +15,7 @@ import { prepareDigest, readTopicCache } from "./digest-publisher.js";
 import { prepareWeekly } from "./weekly-publisher.js";
 import { equivalent, publicationTopic, rankArticles, rotatingTopics } from "./ranking.js";
 import {prepare as prepareAI} from "../news/editor/engine.js"
-import {control} from "../news/editor/budget.js"
+import {control,settings} from "../news/editor/budget.js"
 import {synthesis} from "../news/editor/synthesis.js"
 import {recordPublic} from "../news/editor/history.js"
 import {brief,archive} from "../news/editor/archive.js"
@@ -87,6 +87,7 @@ export function createPublisher({
             owner = config.dryRun ? null : state.owner;
             const desk=live && config.newsEditor
             const policy=desk?(await store.read(control)).value||{}:{}
+            if(desk){const cfg=settings(process.env,policy);log("editor_mode",{selected:cfg.mode,effective:cfg.reason?"classic":cfg.mode,reason:cfg.reason||null})}
             if(policy.paused)return finish("disabled")
             let edition = publicationSchedule(started, state);
             log("schedule", { format: edition.format, kind: edition.kind, slot: edition.slot,
@@ -420,6 +421,7 @@ export function createPublisher({
                             entries:latest.entries.map(e=>removed.some(item=>item.id===e.id)?compact({...e,status:"rejected",updatedAt:now()}):e)}))
                         if(!saved)return resultOf("storage_unavailable",{stage:"save_rejections"})
                     }
+                    log("editor_batch",{candidates:Math.min(5,automatic.length),ai:edited.filter(e=>e.edited).length,classic:edited.filter(e=>!e.edited).length,rejected:removed.length})
                     eligible=[...personal,...edited]
                 }
                 const duplicates = new Set();

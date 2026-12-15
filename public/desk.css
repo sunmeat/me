@@ -40,3 +40,7 @@
 #desk-layout meter{width:100%;accent-color:#3ddc84}
 #desk-layout a{color:var(--accent,#3ddc84);text-decoration:underline}
 @media(max-width:760px){#desk-layout{display:block;padding:18px 14px}#desk-layout.is-login{display:grid;padding:24px 16px;min-height:65vh}#desk-nav{flex-direction:row;overflow:auto;margin-bottom:16px}#desk-nav button{white-space:nowrap}#desk-layout section{padding:16px}#desk-layout .desk-login{padding:28px 22px}#desk-layout h1{font-size:24px}#status{margin:10px 14px 0}}
+
+#desk-layout .grid{grid-template-columns:repeat(auto-fit,minmax(178px,1fr))}
+#desk-layout .grid section{padding:18px;min-width:0}
+#desk-layout .grid .desk-metric{font-size:clamp(17px,1.6vw,23px);white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.04em;overflow-wrap:normal}
