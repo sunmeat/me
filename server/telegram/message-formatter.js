@@ -56,10 +56,8 @@ export function formatPublication(article, now, username) {
     if (editorialIssue(article) || !url || !Number.isFinite(date.getTime())) return null;
     const title = clip(article.title, 180);
     const source = clip(article.source || new URL(url).hostname, 75);
-    const tagLine = hashtags(article, now, username).join(" ");
-    const footer = `📰 Source: ${escape(source)}` + (tagLine ? `\n\n${tagLine}` : "");
     const heading = `<b>${escape(title)}</b>`;
-    let budget = Math.max(0, 897 - heading.length - footer.length);
+    let budget = Math.max(0, 897 - heading.length);
     const paragraphs = [];
     if (/\b(?:reportedly|according to (?:sources|people familiar)|sources say|is said to|people familiar with)\b/i.test(`${title} ${article.excerpt}`)) {
         const attribution = `Reported by ${escape(source)}. Official confirmation is pending.`;
@@ -74,13 +72,12 @@ export function formatPublication(article, now, username) {
         budget -= escape(piece).length + 2;
         if (budget < 45) break;
     }
-    const text = [heading, ...paragraphs, footer].join("\n\n");
+    const text = [heading, ...paragraphs].join("\n\n");
     if (!paragraphs.length || text.length > 900) return null;
     return {
         text, parse_mode: "HTML", allow_paid_broadcast: false,
         reply_markup: { inline_keyboard: [
             [{ text: "📖 Read full article", url }],
-            [{ text: "💬 Join the discussion", url: "https://t.me/+ootir0BYiSs4ZGJi" }],
         ] },
     };
 }
