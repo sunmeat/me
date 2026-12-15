@@ -21,6 +21,9 @@ export function publicationSchedule(now, state = {}) {
     const slot = utcSlot(now);
     const due = scheduled(slot);
     if (due && !(state.editionHistory || []).some(e => e.id === due.id)) return { ...due, slot };
+    const pending = state.editorPendingEdition?.edition;
+    if (pending && slot >= pending.at && slot - pending.at < (pending.kind === "weekly" ? 24 : 6) * 3600000 &&
+        !(state.editionHistory || []).some(e => e.id === pending.id)) return { ...pending, slot };
     return { format: "breaking", kind: "breaking", id: "breaking:" + slot, at: slot, slot, day: publicationDay(slot) };
 }
 export function publicationGate(state, now, config) {
