@@ -1,20 +1,26 @@
+import {deskText} from "/desk-locales.js";
 const $ = (s) => document.querySelector(s),
   main = $("#desk-main"),
   nav = $("#desk-nav");
 let auth, authSdk,
   state,
   page = 0;
-const t = (s) => s.split("|")[0];
+let language = new URLSearchParams(location.search).get("lang") || "uk";
+const t = (s) => deskText(s.split("|")[0],language);
 function node(parent, tag, label = "", cls = "") {
   const e = document.createElement(tag);
   e.textContent = label;
+  if (["button","label","h1","h2","p","small","b","span"].includes(tag) && /[А-Яа-яІіЇїЄєҐґ]/u.test(label) && deskText(label,"en") !== label) {
+    e.dataset.deskLabel = label;
+    e.textContent = t(label);
+  }
   e.className = cls;
   parent.append(e);
   return e;
 }
 const box = (parent = main) => node(parent, "section");
 function button(parent, name, fn, cls = "") {
-  const b = node(parent, "button", t(name), cls);
+  const b = node(parent, "button", name, cls);
   b.onclick = async () => {
     b.disabled = true;
     try {
@@ -26,7 +32,7 @@ function button(parent, name, fn, cls = "") {
   return b;
 }
 function field(parent, name, value = "", type = "text", options = []) {
-  const l = node(parent, "label", t(name));
+  const l = node(parent, "label", name);
   const el = node(l, options.length ? "select" : type === "area" ? "textarea" : "input");
   if (options.length) for (const opt of options) el.add(new Option(state?.categories?.[opt] || opt, opt));
   else if (type !== "area") el.type = type;
@@ -34,7 +40,7 @@ function field(parent, name, value = "", type = "text", options = []) {
   else el.value = value ?? "";
   return el;
 }
-const msg = (s) => ($("#status").textContent = t(s));
+const msg = (s) => { $("#status").dataset.deskLabel = s; $("#status").textContent = t(s); };
 async function api(action, data = {}) {
   msg("Зачекайте…");
   try {
@@ -80,7 +86,6 @@ function login() {
   nav.replaceChildren();
   $("#desk-layout").classList.add("is-login");
   const b = node(main, "section", "", "desk-login");
-  node(b,"span","$ alex-news --auth","desk-eyebrow");
   node(b,"div","ALEX NEWS","desk-wordmark");
   node(b,"h1","Редакція нового покоління");
   node(b,"p","Керуйте новинами, дайджестами та редакційною політикою в одному просторі. Вхід доступний лише авторизованому редактору.");
@@ -104,7 +109,6 @@ function login() {
   img.src="/google-signin.svg";img.alt="";img.width=22;img.height=22;
   signIn.prepend(img);
   signIn.disabled = !auth;
-  node(b,"small","Захищений вхід · Firebase Authentication","desk-security");
 }
 async function initAuth() {
   login();
@@ -117,7 +121,7 @@ async function initAuth() {
     const appSdk = await import(sdk + "firebase-app.js");
     authSdk = await import(sdk + "firebase-auth.js");
     auth = authSdk.getAuth(appSdk.initializeApp(config));
-    auth.languageCode = "uk";
+    auth.languageCode = language === "ko-KP" ? "ko" : ["hv","qya","sa"].includes(language) ? "en" : language;
     await authSdk.setPersistence(auth, authSdk.browserSessionPersistence);
     authSdk.onAuthStateChanged(auth, async user => {
       if (!user) { state = null; login(); return; }
@@ -245,7 +249,7 @@ function editor(doc = {}, item) {
         }
       });
   } else {
-    node(b, "b", t("Затверджено"));
+    node(b, "b", "Затверджено");
     button(b, "Відновити запис у черзі", async () => {
       if (agree()) {
         await api("approve", { id: doc.id, revision: doc.revision, at: doc.at, confirm: true });
@@ -275,7 +279,7 @@ function render() {
     await authSdk.signOut(auth);
     login();
   });
-  node(main, "h1", t(names[page]));
+  node(main, "h1", names[page]);
   const s = state.settings,
     b = state.budget;
   if ([0, 9].includes(page)) {
@@ -293,7 +297,7 @@ function render() {
       ["До кінця місяця", b.remainingMonth],
     ]) {
       const card = box(g);
-      node(card, "small", t(name));
+      node(card, "small", name);
       node(card, "b", name === "Режим" || name.startsWith("Черга") ? String(v) : "$" + (v / 1e6).toFixed(6));
     }
     if (s.reason) node(main, "p", s.reason);
@@ -461,3 +465,13 @@ function render() {
   }
 }
 initAuth();
+
+window.addEventListener("alex-news-language",event=>{
+ language=event.detail;
+ if(auth) auth.languageCode=language==="ko-KP"?"ko":["hv","qya","sa"].includes(language)?"en":language;
+ document.querySelectorAll("[data-desk-label]").forEach(el=>{
+   const value=t(el.dataset.deskLabel);
+   const textNode=[...el.childNodes].find(n=>n.nodeType===Node.TEXT_NODE);
+   if(textNode)textNode.nodeValue=value;else el.append(document.createTextNode(value));
+ });
+});

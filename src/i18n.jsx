@@ -7,8 +7,8 @@ import {arabizeVisibleText} from "./arabic-localization.js";
 
 const LanguageContext = createContext({language: DEFAULT_LANGUAGE, setLanguage: () => {}});
 
-export function FixedLanguageProvider({language, children}) {
-    return <LanguageContext.Provider value={{language,setLanguage:()=>{}}}>{children}</LanguageContext.Provider>;
+export function FixedLanguageProvider({language, setLanguage = ()=>{}, children}) {
+    return <LanguageContext.Provider value={{language,setLanguage}}>{children}</LanguageContext.Provider>;
 }
 
 export function LanguageProvider({children}) {
