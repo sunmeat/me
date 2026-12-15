@@ -10,12 +10,12 @@ export function weeklyCategory(article) {
 }
 export function formatWeekly(articles, edition) {
     const valid = articles.filter(a => linkedEvent(a, "▪️", 0)).slice(0, 15);
-    return fitEdition(valid, 10, (items, detail) => {
+    return fitEdition(valid, 10, (items, detail, titleLimit) => {
         const groups = new Map();
         for (const a of items) {
             const category = weeklyCategory(a);
             if (!groups.has(category)) groups.set(category, []);
-            groups.get(category).push(linkedEvent(a, "▪️", detail));
+            groups.get(category).push(linkedEvent(a, "▪️", detail, titleLimit));
         }
         const start = editionDate(edition.at - 7 * 86400000);
         const end = editionDate(edition.at);
