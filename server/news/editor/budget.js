@@ -113,7 +113,7 @@ export async function settle(store, r, usage, status, usable = false) {
     };
   });
 }
-export async function generate(store, type, messages, output, env = process.env, fetcher = fetch) {
+export async function generate(store, type, messages, output, env = process.env, fetcher = fetch, deadline = Date.now() + 42000) {
   const body = {
     model,
     messages,
@@ -122,8 +122,8 @@ export async function generate(store, type, messages, output, env = process.env,
     reasoning_effort: "none",
     stream: false,
   };
-  // Leave time for Telegram delivery and durable storage within the 60s function.
-  const end = Date.now() + 20000;
+  // Generation is allowed to use the editorial phase; delivery can happen in a later cycle.
+  const end = Math.min(deadline, Date.now() + 42000);
   for (let n = 0; n <= Math.min(2, Number(env.AI_NEWS_MAX_RETRIES ?? 2)); n++) {
     if (Date.now() + 1000 > end) return null;
     const r = await reserve(store, env, body, type);
@@ -160,7 +160,10 @@ export async function generate(store, type, messages, output, env = process.env,
     if (!ledger || !response) return null;
     // A missing/invalid usage record must never discard valid content. The hold
     // remains charged against both limits; an out-of-bounds usage still trips stop.
-    if (response.ok) return usable ? parsed : null;
+    if (response.ok && usable) return parsed;
+    // Retry invalid JSON only when usage is known; never retry unaccounted charges blindly.
+    if (response.ok && !ledger.holds?.[r.id]) continue;
+    if (response.ok) return null;
     if (response.status !== 429 && response.status < 500) return null;
     const wait = Math.max(
       Number(response.headers.get("retry-after") || 0) * 1000,
