@@ -43,7 +43,7 @@ export async function reserve(store, env, body, type, now = Date.now()) {
     !output ||
     !count(amount) ||
     !amount ||
-    publicationDay(now + 30000) !== day
+    publicationDay(now + 45000) !== day
   )
     return null;
   const saved = await update(store, control, (old) => {
@@ -65,7 +65,7 @@ export async function reserve(store, env, body, type, now = Date.now()) {
   });
   return saved?.holds?.[id] ? { id, day, input, output, amount, type, items: 0 } : null;
 }
-export async function settle(store, r, usage, status) {
+export async function settle(store, r, usage, status, usable = false) {
   return update(store, control, (s) => {
     if (!s?.holds?.[r.id] || !s.days[r.day]) return null;
     const d = s.days[r.day],
@@ -75,7 +75,8 @@ export async function settle(store, r, usage, status) {
       c = usage?.prompt_tokens_details?.cached_tokens ?? 0;
     const valid = [i, o, c].every(count) && c <= i && i <= r.input && o <= r.output && i > 0;
     const amount = valid ? cost(i, o, c) : 0;
-    const failed = !valid || status !== 200,
+    // Missing usage keeps the full reservation; a usable response is not a generation failure.
+    const failed = status !== 200 || (!valid && !usable),
       failures = failed ? (s.failures || 0) + 1 : 0;
     if (valid) delete holds[r.id];
     else holds[r.id] = { ...holds[r.id], unknown: true };
@@ -83,10 +84,10 @@ export async function settle(store, r, usage, status) {
       status === 402 ? "balance" : status === 429 ? "rate_limit" : !valid ? "unknown_charge" : "provider";
     const delay = [401, 402, 403].includes(status)
       ? 3600000
-      : failures >= 3 || (status === 200 && !valid)
+      : failures >= 3 || (status === 200 && !valid && !usable)
         ? 900000
         : 0;
-    const articles = r.type === "articles" && valid && status === 200 ? r.items || 0 : 0;
+    const articles = r.type === "articles" && status === 200 && (valid || usable) ? r.items || 0 : 0;
     const days = {
       ...s.days,
       [r.day]: {
@@ -121,7 +122,8 @@ export async function generate(store, type, messages, output, env = process.env,
     reasoning_effort: "none",
     stream: false,
   };
-  const end = Date.now() + 10000;
+  // Leave time for Telegram delivery and durable storage within the 60s function.
+  const end = Date.now() + 20000;
   for (let n = 0; n <= Math.min(2, Number(env.AI_NEWS_MAX_RETRIES ?? 2)); n++) {
     if (Date.now() + 1000 > end) return null;
     const r = await reserve(store, env, body, type);
@@ -134,22 +136,31 @@ export async function generate(store, type, messages, output, env = process.env,
         /* no article count */
       }
     }
-    let response, data;
+    let response, data, parsed, usable = false;
+    const started = Date.now();
+    let transportError = null;
     try {
       response = await chat(env.DEPLOY_API_KEY, body, AbortSignal.timeout(Math.max(1, end - Date.now())), fetcher);
       data = await response.json();
-    } catch {
+    } catch (error) {
       /* A lost response may still be billable. */
+      transportError = error?.name === "TimeoutError" || error?.name === "AbortError" ? "timeout" : "transport_or_json";
     }
-    const ledger = await settle(store, r, data?.usage, response?.status);
-    if (!ledger || !response) return null;
-    if (response.ok && !ledger.holds[r.id]) {
+    if (response?.ok) {
       try {
-        return JSON.parse(data.choices[0].message.content);
-      } catch {
-        return null;
-      }
+        const content = data?.choices?.[0]?.message?.content;
+        if (typeof content === "string") {
+          parsed = JSON.parse(content.trim().replace(/^```(?:json)?\s*\n?/i, "").replace(/\n?```\s*$/, ""));
+          usable = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed);
+        }
+      } catch { /* Invalid model content is not publishable. */ }
     }
+    const ledger = await settle(store, r, data?.usage, response?.status, usable);
+    console.info("ai-news-editor", JSON.stringify({ type, status: response?.status ?? null, elapsedMs: Date.now() - started, transportError, usable, usagePresent: data?.usage != null, chargeConfirmed: !!ledger && !ledger.holds?.[r.id] }));
+    if (!ledger || !response) return null;
+    // A missing/invalid usage record must never discard valid content. The hold
+    // remains charged against both limits; an out-of-bounds usage still trips stop.
+    if (response.ok) return usable ? parsed : null;
     if (response.status !== 429 && response.status < 500) return null;
     const wait = Math.max(
       Number(response.headers.get("retry-after") || 0) * 1000,
