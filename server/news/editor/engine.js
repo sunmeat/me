@@ -22,7 +22,26 @@ const spec =
   "factors must be a JSON array of exactly seven integers in the order stated above, not an object. Every score must be a JSON integer. " +
   "Include every field even for rejected articles. Use null for absent nullable fields and [] for absent optional lists; evidenceReferences must contain at least the input URL. " +
   "Headline <= 145 characters; summary <= 520 characters; all other individual strings <= 230 characters; secondary <= 3 entries; other arrays <= 8 entries. " +
-  "Keep the final Telegram caption (headline, summary and one insight) concise. Do not invent numbers or evidence. Return a single JSON object with the articles array.";
+  "Keep the final Telegram caption (headline, summary and one insight) concise. Do not invent numbers or evidence. Return a single JSON object with the articles array. The field name must be headline, its value a non-empty JSON string, never null or an object. Do not use title instead of headline. All publication decisions and evidence fields must be present.";
+// Normalize transport-level naming differences only. The canonical schema and
+// all editorial/evidence checks still run afterwards; extra model metadata
+// never participates in a publication decision.
+export function normalizeArticleRow(raw, article) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  const result = Object.fromEntries(Object.keys(schema.shape)
+    .filter(key => Object.hasOwn(raw, key)).map(key => [key, raw[key]]));
+  if (typeof result.headline !== "string" || !result.headline.trim()) {
+    const candidates = [raw.title, raw.newsHeadline, raw.headline?.text, raw.headline?.title];
+    const headline = candidates.find(value => typeof value === "string" && value.trim());
+    // Preserve the original verified source headline if the model omitted a
+    // headline entirely; the summary and editorial insight must still be AI-generated.
+    const fallback = article.title;
+    if (headline) result.headline = headline.trim();
+    else if (typeof fallback === "string" && fallback.trim().length <= 145 && fallback.trim())
+      result.headline = fallback.trim();
+  }
+  return result;
+}
 export const buckets = Array.from("0123456789abcdef", (c) => "editor:cache:" + c);
 export const messages = (instruction, data, policy = profile) => {
   if (!prompt) throw Error("editor_not_configured");
@@ -94,13 +113,20 @@ export async function edit(store, articles, env = process.env, fetcher = fetch, 
   console.info("ai-news-editor-contract", JSON.stringify({ stage: "batch_received", expected: jobs.length, received: data.articles.length }));
   for (const { a, key, id, expires } of jobs) {
     const rows = data.articles.filter((p) => p?.articleId === a.id);
-    const parsed = rows.length === 1 ? schema.safeParse(rows[0]) : null;
+    const normalized = rows.length === 1 ? normalizeArticleRow(rows[0], a) : null;
+    const parsed = normalized ? schema.safeParse(normalized) : null;
+    if (rows.length === 1 && (typeof rows[0].headline !== "string" || Object.keys(rows[0]).some(k => !Object.hasOwn(schema.shape, k)))) {
+      console.info("ai-news-editor-contract", JSON.stringify({ stage: "row_normalized", headlineType: typeof rows[0].headline, extraKeys: Object.keys(rows[0]).filter(k => !Object.hasOwn(schema.shape, k)).map(k => k.slice(0, 60)).slice(0, 12), valid: !!parsed?.success }));
+    }
     const validated = parsed?.success ? validate(parsed.data, a, Number(env.AI_NEWS_THRESHOLD || 55)) : null;
     const result = validated && (validated.publicationType === "REJECTED" || formatPost(validated, a.originalUrl)) ? validated : null;
     if (!result) console.warn("ai-news-editor-contract", JSON.stringify({ stage: "row_invalid", matches: rows.length, issues: parsed && !parsed.success ? parsed.error.issues.map(({ path, code }) => ({ path, code })) : [], reason: rows.length !== 1 ? "article_id_mismatch" : !parsed?.success ? "schema" : "validation_or_caption" }));
     // A malformed/incomplete row must be retried, not cached as a failure for 14 days.
     await update(store, key, (s) => (s?.[id]?.owner === owner ? { ...s, [id]: { expires: result ? expires : Math.min(expires, Date.now() + 60000), result } } : null));
-    if (result) results[a.id] = result;
+    if (result) {
+      results[a.id] = result;
+      console.info("ai-news-editor-contract", JSON.stringify({ stage: "row_decision", publicationType: result.publicationType, importance: result.importance }));
+    }
   }
   return results;
 }
