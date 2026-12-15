@@ -6,8 +6,9 @@ import { createPublisher } from "../../server/telegram/publisher.js";
 
 import { logCycle } from "../../server/news/editor/history.js";
 import { sweep } from "../../server/news/editor/retention.js";
+import { verifySchedulerToken } from "../../server/telegram/scheduler-auth.js";
 const digest = (value) => createHash("sha256").update(value).digest();
-const config = { ...telegramConfig(), newsEditor: true, editorialFallback: true, reserveTarget: 12 };
+const config = { ...telegramConfig(), newsEditor: true, editorialFallback: true, reserveTarget: 12, strictBatchInterval: true };
 config.limitPerDay = Math.min(
   config.limitPerDay,
   Math.max(1, Number.parseInt(process.env.AI_NEWS_MAX_DAILY_ARTICLES, 10) || 240),
@@ -37,7 +38,7 @@ const errors = {
 
 const noErrors = new Set(["published", "dry_run", "disabled", "busy", "limited", "queued", "filtered", "no_news"]);
 
-export function createTelegramHandler({ secret = config.secret, run = publish, now = Date.now } = {}) {
+export function createTelegramHandler({ secret = config.secret, run = publish, now = Date.now, schedulerAuth = async () => false } = {}) {
   let limitUntil = 0;
   let calls = 0;
   return async function handler(req, res, defer) {
@@ -47,15 +48,11 @@ export function createTelegramHandler({ secret = config.secret, run = publish, n
       return res.status(405).json({ status: "method_not_allowed" });
     }
     const header = req.headers?.authorization;
-    if (
-      secret.length < 32 ||
-      typeof header !== "string" ||
-      header.length > 1024 ||
-      !header.startsWith("Bearer ") ||
-      !timingSafeEqual(digest(header.slice(7)), digest(secret))
-    ) {
-      return res.status(401).json({ status: "unauthorized" });
-    }
+    if (typeof header !== "string" || header.length > 8192 || !header.startsWith("Bearer ")) return res.status(401).json({ status: "unauthorized" });
+    const credential = header.slice(7);
+    const secretAccepted = secret.length >= 32 && header.length <= 1024 && timingSafeEqual(digest(credential), digest(secret));
+    const scheduler = !secretAccepted && await schedulerAuth(credential).catch(() => false);
+    if (!secretAccepted && !scheduler) return res.status(401).json({ status: "unauthorized" });
     if (
       (req.body && (typeof req.body !== "object" || Object.keys(req.body).length)) ||
       Object.keys(req.query || {}).length
@@ -71,15 +68,16 @@ export function createTelegramHandler({ secret = config.secret, run = publish, n
       return res.status(429).json({ status: "limited" });
     }
     const runId = randomUUID();
+    const invoke = () => scheduler ? run(runId, { scheduler: true }) : run(runId);
     try {
       if (typeof defer === "function") {
-        const task = Promise.resolve().then(() => run(runId)).then(result => {
+        const task = Promise.resolve().then(invoke).then(result => {
           console.info(JSON.stringify({ service: "telegram_publish", runId, stage: "async_result", status: result.status, posts: result.posts ?? 0, reason: result.reason ?? null }));
         }).catch(() => console.error(JSON.stringify({ service: "telegram_publish", runId, stage: "handler_error" })));
         defer(task);
         return res.status(202).json({ status: "accepted", runId });
       }
-      const result = await run(runId);
+      const result = await invoke();
       if (result.retryMs > 0) res.setHeader("Retry-After", String(Math.ceil(result.retryMs / 1000)));
       return res.status(noErrors.has(result.status) ? 200 : (errors[result.status] ?? 500)).json(result);
     } catch {
@@ -89,8 +87,9 @@ export function createTelegramHandler({ secret = config.secret, run = publish, n
   };
 }
 
-export const handler = createTelegramHandler({ run: id => publish(id, { publishOnly: process.env.TELEGRAM_INDEPENDENT_WORKERS === "true" }) });
-export const prepareHandler = createTelegramHandler({ run: id => publish(id, { prepareOnly: true }) });
+const schedulerAuth = route => token => process.env.VERCEL_ENV === "production" ? verifySchedulerToken(token, route) : Promise.resolve(false);
+export const handler = createTelegramHandler({ schedulerAuth: schedulerAuth("publish"), run: (id, ctx = {}) => publish(id, { publishOnly: ctx.scheduler || process.env.TELEGRAM_INDEPENDENT_WORKERS === "true" }) });
+export const prepareHandler = createTelegramHandler({ schedulerAuth: schedulerAuth("prepare"), run: id => publish(id, { prepareOnly: true }) });
 // Vercel Web Handler context registers the promise with the invocation lifecycle.
 // Without a supported context, await completion rather than detach an unsafe task.
 export async function handleWebRequest(request, context, selectedHandler = handler) {

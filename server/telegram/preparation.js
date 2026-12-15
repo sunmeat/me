@@ -44,7 +44,7 @@ export async function prepareReserve({ state, repository, store, config, now, de
     };
     const queue = readyQueue(state, config, now(), {}).filter(e => !e.manual && !e.held && !e.review);
     const ready = queue.filter(isPrepared);
-    const failures = {};
+    const failures = {}, screening = {};
     const candidates = queue.filter(e => !isPrepared(e) && e.nextAttemptAt <= now())
         .sort((a,b) => (a.editAttempts || 0) - (b.editAttempts || 0));
     // A missing photograph must not disqualify a verified story.
@@ -64,12 +64,12 @@ export async function prepareReserve({ state, repository, store, config, now, de
             const slice = candidates.splice(0, target - valid.length);
             const checked = await Promise.all(slice.map(async e => {
                 if (!allowed(e.article)) {
-                    failures.source = (failures.source || 0) + 1;
+                    screening.source = (screening.source || 0) + 1;
                     return null;
                 }
                 const known = await repository.known(e, now());
                 if (known && !(known.hash === e.hash && known.status === "pending")) {
-                    failures.duplicate = (failures.duplicate || 0) + 1;
+                    screening.duplicate = (screening.duplicate || 0) + 1;
                     return null;
                 }
                 let article = await photo(e.article, store, config).catch(() => null);
@@ -77,11 +77,11 @@ export async function prepareReserve({ state, repository, store, config, now, de
                     const fallback = resolveNewsImages(e.article, { format: "png" }).find(x => !x.original);
                     if (fallback) {
                         article = { ...e.article, imageUrl: new URL(fallback.src, "https://sunmeat.dev").href, imageKind: "editorial-fallback" };
-                        failures.photo_fallback = (failures.photo_fallback || 0) + 1;
+                        screening.photo_fallback = (screening.photo_fallback || 0) + 1;
                     }
                 }
                 if (!article) {
-                    failures.photo_unavailable = (failures.photo_unavailable || 0) + 1;
+                    screening.photo_unavailable = (screening.photo_unavailable || 0) + 1;
                     return null;
                 }
                 return { ...e, article };
@@ -131,6 +131,6 @@ export async function prepareReserve({ state, repository, store, config, now, de
         }
         await save(changes);
     }
-    log("reserve", { ready: ready.length, target: reserveTarget, failures, editionReady: state.preparedEdition?.editorReady === true });
+    log("reserve", { ready: ready.length, target: reserveTarget, failures, screening, editionReady: state.preparedEdition?.editorReady === true });
     return state;
 }

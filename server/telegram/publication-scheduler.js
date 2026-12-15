@@ -4,7 +4,7 @@ export const HALF_HOUR = 30 * 60000;
 const clock = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Europe/Kyiv", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
-export const utcSlot = now => Math.floor((now + 300000) / HALF_HOUR) * HALF_HOUR;
+export const utcSlot = now => Math.floor(now / HALF_HOUR) * HALF_HOUR;
 export function kyivClock(now) {
     const p = Object.fromEntries(clock.formatToParts(now).map(({ type, value }) => [type, value]));
     return { day: publicationDay(now), weekday: p.weekday, hour: Number(p.hour), minute: Number(p.minute) };
@@ -34,8 +34,8 @@ export function publicationGate(state, now, config) {
         return { reason: "slot_already_published" };
     const configured = Math.max(HALF_HOUR, config.minInterval || 0);
     const recovery = state.recoveryHoldAt || 0;
-    const intervalFrom = config.slotBased && configured === HALF_HOUR ? 0 : config.postsPerSlot > 1 && state.lastBatchAt
-        ? (configured === HALF_HOUR ? utcSlot(state.lastBatchAt) : state.lastBatchAt)
+    const intervalFrom = config.slotBased && configured === HALF_HOUR && !config.strictBatchInterval ? 0 : config.postsPerSlot > 1 && state.lastBatchAt
+        ? (configured === HALF_HOUR && !config.strictBatchInterval ? utcSlot(state.lastBatchAt) : state.lastBatchAt)
         : last;
     const retryMs = Math.max(0, intervalFrom ? intervalFrom + configured - now : 0,
         recovery && !config.slotBased ? recovery + configured - now : 0);

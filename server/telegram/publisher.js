@@ -51,7 +51,7 @@ export function createPublisher({
         const started = now();
         const longEditor = live && config.newsEditor;
         const sendDeadline = longEditor ? 100000 : 45000;
-        const deadline = started + (longEditor ? 260000 : 46000);
+        const deadline = started + (prepareOnly ? 145000 : longEditor ? 260000 : 46000);
         const deliveryCutoff = longEditor ? 85000 : 30000;
         const transportConfig = live ? { ...config, deadline: Date.now() + sendDeadline } : config;
         const log = (stage, fields = {}) => logger({ service: "telegram_publish", runId, stage,
@@ -70,7 +70,7 @@ export function createPublisher({
             log("complete", result);
             return result;
         };
-        log("start", { startedAt: started, dryRun: config.dryRun, enabled: config.enabled, sharedStorage: Boolean(store?.shared) });
+        log("start", { startedAt: started, dryRun: config.dryRun, enabled: config.enabled, sharedStorage: Boolean(store?.shared), worker: prepareOnly ? "prepare" : publishOnly ? "publish" : "auto" });
         if (!config.enabled && !config.dryRun) return finish("disabled");
         if (!config.configured) return finish("unconfigured");
         if (!store?.shared) return finish("storage_unavailable");
@@ -82,7 +82,7 @@ export function createPublisher({
         let access;
         let stage = "acquire";
         try {
-            let state = config.dryRun ? await repository.state() : await repository.acquire(started, publicationDay(utcSlot(started)), longEditor ? 315000 : 90000);
+            let state = config.dryRun ? await repository.state() : await repository.acquire(started, publicationDay(utcSlot(started)), prepareOnly ? 180000 : longEditor ? 315000 : 90000);
             if (!state) {
                 const latest = await repository.state();
                 log("lease_skipped", { activeLease: latest.leaseUntil > started, cooldown: latest.lastRunAt + 60000 > started });
@@ -95,6 +95,12 @@ export function createPublisher({
             const strictEditor = Boolean(desk && editorConfig.mode !== "classic");
             if(desk) log("editor_mode",{selected:editorConfig.mode,effective:strictEditor && editorConfig.reason ? "waiting" : editorConfig.mode,reason:editorConfig.reason||null});
             if(policy.paused)return finish("disabled")
+            // Separate workers share the durable CAS lease; a failed scheduler falls back to the legacy combined cycle.
+            if (live && !prepareOnly && state.lastPrepareWorkerAt > started - 15 * 60000) publishOnly = true;
+            if (live && config.editorialFallback && state.entries.some(e => e.status === "failed" && e.error === "source_or_photo" && !e.attempts)) {
+                state = await repository.change(owner, now(), latest => ({ ...latest, entries: latest.entries.filter(e => !(e.status === "failed" && e.error === "source_or_photo" && !e.attempts)) }));
+                if (!state) return finish("storage_unavailable", { stage: "reopen_photo_rejections" });
+            }
             let edition = publicationSchedule(started, state);
             log("schedule", { format: edition.format, kind: edition.kind, slot: edition.slot,
                 kyiv: kyivClock(started), previousSuccessAt: state.lastSuccessAt || state.entries.filter(e => e.sentAt).reduce((m,e) => Math.max(m,e.sentAt), 0) || null });
@@ -104,7 +110,18 @@ export function createPublisher({
             const stats = { slot: edition.slot, queueBefore: ready.length, rejectedPending: rejected,
                 previousSuccessAt: state.lastSuccessAt || null };
             const completed = live && state.completedSlot === edition.slot && state.collectedSlot === edition.slot;
-            if (completed && !prepareOnly) return finish("queued", { ...stats, queued: ready.length, reason: gate?.reason || "slot_already_processed" });
+            if (completed && !prepareOnly && gate?.reason === "slot_already_published") return finish("queued", { ...stats, queued: ready.length, reason: gate?.reason || "slot_already_processed" });
+            if (live && prepareOnly) {
+                state = await repository.change(owner, now(), latest => ({ ...latest, lastPrepareWorkerAt: now() }));
+                if (!state) return finish("storage_unavailable", { stage: "reserve_heartbeat" });
+                const next = publicationSchedule(edition.slot + 1800000, state);
+                const pending = state.editorPendingEdition;
+                const needsEdition = next.format !== "breaking" && !(state.preparedEdition?.id === next.id && state.preparedEdition.editorReady) && !(pending?.edition?.id === next.id && pending.prepared?.editorReady);
+                if (ready.filter(isPrepared).length >= (config.reserveTarget || 10) && state.collectedSlot === edition.slot && !needsEdition) {
+                    log("reserve", { ready: ready.filter(isPrepared).length, target: config.reserveTarget || 10, failures: {}, editionReady: Boolean(state.preparedEdition?.editorReady) });
+                    return finish("queued", { reason: "reserve_full", queued: ready.length });
+                }
+            }
             const overflow = [];
             let collected = state.collectedSlot === edition.slot;
             async function refill() {
@@ -143,8 +160,8 @@ export function createPublisher({
             if (!publishOnly && strictEditor && !editorConfig.reason && now() < deadline) {
                 stage = "prepare_next";
                 const pending = state.editorPendingEdition;
-                const next = pending?.prepared && !pending.prepared.editorReady && pending.edition.at <= edition.slot ? pending.edition : publicationSchedule(edition.slot + 1800000, state);
-                const source = pending?.edition?.id === next.id ? pending.prepared : state.preparedEdition;
+                const next = pending?.edition && !pending.prepared?.editorReady && pending.edition.at <= edition.slot && edition.slot - pending.edition.at < (pending.edition.kind === "weekly" ? 24 : 6) * hour ? pending.edition : publicationSchedule(edition.slot + 1800000, state);
+                const source = pending?.edition?.id === next.id && pending.prepared ? pending.prepared : state.preparedEdition;
                 if (source && source.id === next.id && !source.editorReady && deadline - now() > 15000) {
                     const prepared = await prepareDigestCopy(store, next, source, now(), {
                         required: true, deadline: Date.now() + Math.min(60000, deadline - now()),
@@ -233,6 +250,10 @@ export function createPublisher({
                         candidates: prepared ? prepared.articles.map(a => ({ title: a.title, source: a.source })) : [],
                         text: prepared?.message.text || null, configured: true });
                     if (!prepared) {
+                        if (strictEditor && config.editorialFallback) {
+                            if (!await repository.change(owner, now(), latest => ({ ...latest, editorPendingEdition: { edition, prepared: null } }))) return resultOf("storage_unavailable", { stage: "save_pending_edition" });
+                            return resultOf("queued", { format: edition.format, reason: "editor_pending" });
+                        }
                         // Finish this edition even on source errors. Reuse collected material
                         // for one ordinary post in this slot, without another provider sweep.
                         if (!await repository.change(owner, now(), latest => ({
@@ -269,6 +290,7 @@ export function createPublisher({
                                     return resultOf("storage_unavailable", { stage: "save_editor_edition" });
                                 return resultOf("queued", { format: edition.format, reason: "editor_pending" });
                             }
+                            if (config.editorialFallback && !await repository.change(owner, now(), latest => ({ ...latest, editorPendingEdition: { edition, prepared } }))) return resultOf("storage_unavailable", { stage: "preserve_prepared_edition" });
                         } else prepared=brief(prepared,edition.kind);
                     }
                     stage = "edition_access";
@@ -289,7 +311,7 @@ export function createPublisher({
                             latest.lastSlot === edition.slot && publishedIds.length <= ordinaryLimit && latest.dailyCount < dailyLimit;
                         if (!slotAvailable || latest.leaseUntil - at < 30000 ||
                             latest.editionHistory.some(e => e.id === record.id)) return null;
-                        return { ...latest, lastAttemptAt: at, dailyCount: latest.dailyCount + 1,
+                        return { ...latest, lastAttemptAt: at, ...(config.strictBatchInterval && { lastBatchAt: at }), dailyCount: latest.dailyCount + 1,
                             editionHistory: [...latest.editionHistory, record] };
                     });
                     if (!locked) return resultOf("storage_unavailable", { stage });
@@ -310,7 +332,7 @@ export function createPublisher({
                     stage = "edition_receipt";
                     if(desk)await archive(store,edition,prepared,delivery.status,messageId,ended)
                     const saved = await repository.change(owner, ended, latest => ({
-                        ...latest, lastAttemptAt: ended, lastSuccessAt: messageId ? ended : latest.lastSuccessAt || 0,
+                        ...latest, lastAttemptAt: !accepted && config.strictBatchInterval ? state.lastAttemptAt || 0 : ended, ...(!accepted && config.strictBatchInterval && { lastBatchAt: state.lastBatchAt || 0 }), lastSuccessAt: messageId ? ended : latest.lastSuccessAt || 0,
                         lastSlot: accepted ? edition.slot : latest.lastSlot ?? null,
                         dailyCount: accepted ? latest.dailyCount : latest.dailyCount - 1,
                         pendingEdition: accepted ? null : latest.pendingEdition,
@@ -534,7 +556,7 @@ export function createPublisher({
                     if (messageId) publishedIds.push(messageId);
                     log("delivery", { status: result.status, reason: result.error, message_id: messageId, retryMs: result.retryMs });
                     const outcome = {
-                        ...reserved, status: result.status === "pending" && reserved.attempts >= 3 ? "failed" : result.status,
+                        ...reserved, status: result.status === "pending" && reserved.attempts >= 3 && !config.strictBatchInterval ? "failed" : result.status,
                         error: result.error || null, updatedAt: now(), sentAt: messageId ? now() : null,
                         messageId: messageId || null, nextAttemptAt: result.retryMs ? now() + result.retryMs : 0,
                     };
@@ -545,7 +567,9 @@ export function createPublisher({
                         ...latest, channel, entries: replace(latest.entries, outcome.status === "pending" ? { ...outcome, status: isPrepared(candidate) ? "ready" : "pending" } : compact(outcome)),
                         retryAt: outcome.nextAttemptAt,
                         dailyCount: ["published", "uncertain"].includes(outcome.status) ? latest.dailyCount : latest.dailyCount - 1,
-                        lastAttemptAt: now(), lastSuccessAt: messageId ? now() : latest.lastSuccessAt || 0,
+                        lastAttemptAt: config.strictBatchInterval && !["published", "uncertain"].includes(outcome.status) && !publishedIds.length && !attemptedInSlot ? state.lastAttemptAt || 0 : now(),
+                        ...(config.strictBatchInterval && !["published", "uncertain"].includes(outcome.status) && !publishedIds.length && !attemptedInSlot && { lastBatchAt: state.lastBatchAt || 0 }),
+                        lastSuccessAt: messageId ? now() : latest.lastSuccessAt || 0,
                         lastSlot: ["published", "uncertain"].includes(outcome.status) ? edition.slot : latest.lastSlot ?? null,
                         blocked: Boolean(result.blocked),
                     }));
@@ -554,7 +578,7 @@ export function createPublisher({
                     queued -= Number(outcome.status !== "pending");
                     log("outcome_saved", { status: outcome.status, dailyCount: persisted.dailyCount, message_id: messageId });
                     attempted = false;
-                    if (strictEditor && outcome.status === "failed" && outcome.error === "original_photo_unavailable") {
+                    if (strictEditor && outcome.status === "failed" && ["original_photo_unavailable", "all_photos_unavailable"].includes(outcome.error)) {
                         attemptedInSlot = true;
                         continue;
                     }

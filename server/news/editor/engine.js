@@ -23,6 +23,7 @@ const spec =
   "factors must be a JSON array of exactly seven integers in the order stated above, not an object. Every score must be a JSON integer. " +
   "Include every field even for rejected articles. Use null for absent nullable fields and [] for absent optional lists; evidenceReferences must contain at least the input URL. " +
   "Headline <= 145 characters; summary <= 360 characters; copy full evidence URLs even when long, all other individual strings <= 230 characters; secondary <= 3 entries; other arrays <= 8 entries. " +
+  "For a verified official publisher announcement, the supplied primary source can establish the announcement itself without requiring a second outlet; distinguish the publisher’s claims from independently proven results. A missing photograph has no bearing on evidence. Only score evidence highly if the supplied excerpt actually supports the reported facts. Never treat an unconfirmed report as verified. " +
   "Write in English. Include a distinct, grounded editorialTake (one sentence, 12–20 words, maximum 150 characters) for every publishable story. Use null for developerInsight unless essential, otherwise keep it under 150 characters. Do not repeat the headline, summary or whyItMatters. Do not invent numbers or evidence. Return a single JSON object with the articles array. The field name must be headline, its value a non-empty JSON string, never null or an object. Do not use title instead of headline. All publication decisions and evidence fields must be present.";
 // Normalize transport-level naming differences only. The canonical schema and
 // all editorial/evidence checks still run afterwards; extra model metadata
@@ -86,7 +87,7 @@ export async function edit(store, articles, env = process.env, fetcher = fetch, 
     // One unusually long URL must not prevent the other articles being edited.
     const input = {
       articleId: a.id, title: a.title, url: a.originalUrl, publisher: a.source,
-      excerpt: a.excerpt?.slice(0, 850),
+      excerpt: a.excerpt?.slice(0, 850), officialPrimarySource: a.official === true,
       verifiedOrigins: (a.verifiedOrigins || []).map(({ url, origin }) => ({ url, origin })),
       publishedAt: a.publishedAt, eventAt: a.eventAt,
     };

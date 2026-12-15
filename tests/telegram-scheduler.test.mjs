@@ -415,3 +415,43 @@ test("photo failures in a full queue do not starve eligible overflow or trigger 
     assert.equal(state.entries.filter(e => e.status === "ready").length,10);
     assert.equal(state.entries.filter(e => e.status === "processing").length,0);
 });
+
+test("independent preparation admits a trusted story with a thematic photo, and recovers a missed slot", async t => {
+    const previous = process.env;
+    process.env = { ...previous, AI_NEWS_VERIFIED_MODEL:editorModel, DEPLOY_API_KEY:"fake" };
+    t.after(() => { process.env = previous; });
+    let at = ms("2026-12-12T07:01Z"), collected = 0, access = 0, sends = 0;
+    const store = storeOf();
+    const worker = fixture(store, () => at, {
+        config:config({newsEditor:true, editorialFallback:true, reserveTarget:12, strictBatchInterval:true, limitPerDay:240}),
+        collect:async () => { collected++; return Array.from({length:19},(_,i) => article(i,at)); },
+        prepareBatch:ctx => prepareReserve({...ctx, photo:async () => null,
+            edit:async (_,batch) => batch.map(e => ({...e,editorReady:true,edited:{text:"edited " + e.id},eventKey:e.id})),
+        }),
+        checkAccess:async () => ++access === 1 ? {status:"uncertain",error:"telegram_transport"} : {status:"ok"},
+        send:async (a,m,c) => { assert.equal(a.imageKind,"editorial-fallback"); assert.equal(c.requireOriginal,false); assert.equal(c.preparedPhoto,true); return {status:"published",messageId:++sends}; },
+    });
+    const prepared = await worker("prepare", {prepareOnly:true});
+    assert.equal(prepared.posts,0);
+    assert.equal(access,0);
+    assert.equal((await publicationRepository(store).state()).entries.filter(e => e.status==="ready").length,12);
+    at += 5*60000;
+    assert.equal((await worker("first", {publishOnly:true})).status,"telegram_unavailable");
+    assert.equal(sends,0);
+    // Simulate the old production bug: a completed marker with no receipt must not suppress recovery.
+    await update(store,"telegram:v1:queue",s=>({...s,completedSlot:publicationSchedule(at).slot,collectedSlot:publicationSchedule(at).slot}));
+    at += 5*60000;
+    const retry = await worker("retry", {publishOnly:true});
+    assert.equal(retry.status,"published",JSON.stringify(retry));
+    assert.equal(retry.posts,5);
+    assert.equal(collected,1);
+    at += 5*60000;
+    assert.equal((await worker("duplicate", {publishOnly:true})).reason,"slot_already_published");
+    assert.equal(sends,5);
+});
+test("five-minute scheduler cannot publish early or bypass thirty-minute batch interval", () => {
+    const at=ms("2026-12-12T07:30Z");
+    assert.equal(publicationSchedule(at-60000).slot,at-HALF_HOUR);
+    assert.equal(publicationGate({lastBatchAt:at-20*60000},at,config({slotBased:true,postsPerSlot:5,strictBatchInterval:true})).reason,"minimum_interval");
+    assert.equal(publicationGate({lastBatchAt:at-30*60000},at,config({slotBased:true,postsPerSlot:5,strictBatchInterval:true})),null);
+});

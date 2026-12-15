@@ -9,6 +9,7 @@ const photoError = /(?:photo|image|webpage|wrong type of the web page content|wr
 
 async function request(config, fetcher, method, payload, photo, log) {
     try {
+        if ((config.deadline || Infinity) - Date.now() < 1000) return { status: "pending", error: "telegram_deadline", retryMs: 60000 };
         let body;
         let headers;
         if (photo?.body) {
@@ -22,7 +23,7 @@ async function request(config, fetcher, method, payload, photo, log) {
             headers = { "Content-Type": "application/json" };
         }
         const response = await fetcher(`https://api.telegram.org/bot${config.token}/${method}`, {
-            method: "POST", body, headers, signal: AbortSignal.timeout(Math.max(1, Math.min(4500, (config.deadline || Infinity) - Date.now()))), redirect: "error",
+            method: "POST", body, headers, signal: AbortSignal.timeout(Math.max(1, Math.min(method === "sendPhoto" ? 12000 : 4500, (config.deadline || Infinity) - Date.now()))), redirect: "error",
         });
         const data = await response.json().catch(() => null);
         const code = response.ok && data?.ok === false && Number.isInteger(data.error_code) ? data.error_code : response.status;
@@ -159,6 +160,7 @@ export async function sendPublication(article, message, config, {
     }
     // Last resort only: never attach a webpage preview, which repeats the article.
     log("image_fallback", { reason: "all_photos_unavailable" });
+    if (config.preparedPhoto) return { status: "failed", error: "all_photos_unavailable" };
     return send("sendMessage", { ...base, text, link_preview_options: { is_disabled: true } });
 }
 
