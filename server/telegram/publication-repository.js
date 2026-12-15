@@ -5,8 +5,11 @@ import { rankArticles } from "./ranking.js";
 const stateKey = "telegram:v1:queue";
 const receiptKey = hash => `telegram:v1:receipt:${hash}`;
 const titleKey = hash => `telegram:v1:title:${hash}`;
+const retention = Math.max(14, Number(process.env.AI_NEWS_DEDUP_RETENTION_DAYS)||180)*86400000
+const retained=(doc,now)=>doc&&(!doc.expires||doc.expires>now||["uncertain","reserved"].includes(doc.status))?doc:null
 const week = 7 * 86400000;
-const receipt = ({ article: _article, message: _message, illustration: _illustration, ...fields }) => fields;
+const receipt = ({content,sim,eventKey,hash,storyHash,status,attempts,updatedAt,nextAttemptAt,messageId,sentAt}) =>
+    ({content,sim,eventKey,hash,storyHash,status,attempts,updatedAt,nextAttemptAt,messageId,sentAt,expires:updatedAt+retention});
 const initial = () => ({ cursor: 0, entries: [], dailyCount: 0 });
 const dayMs = 86400000;
 const archiveKey = day => "telegram:v2:archive:" + (day % 9);
@@ -57,7 +60,7 @@ export function publicationRepository(store) {
             return update(store, stateKey, current => {
                 const value = current || initial();
                 if (value.leaseUntil > now || value.lastRunAt + 60000 > now) return null;
-                const entries = value.entries.filter(item => item.updatedAt + week > now).map(item => item.status === "reserved"
+                const entries = value.entries.filter(item => (item.manual && item.status==="pending") || item.updatedAt + week > now).map(item => item.status === "reserved"
                     ? { ...item, status: "uncertain", error: "expired_reservation", updatedAt: now } : item);
                 const oldEditions = value.editionHistory || [];
                 const abandoned = value.entries.some(item => item.status === "reserved") || oldEditions.some(item => item.status === "reserved");
@@ -73,17 +76,17 @@ export function publicationRepository(store) {
             return update(store, stateKey, value => value?.owner === owner
                 ? { ...value, owner: null, leaseUntil: 0 } : null);
         },
-        async known(article) {
-            return (await store.read(receiptKey(article.hash))).value || (await store.read(titleKey(article.storyHash))).value;
+        async known(article, now=Date.now()) {
+            return retained((await store.read(receiptKey(article.hash))).value,now) || retained((await store.read(titleKey(article.storyHash))).value,now);
         },
         async protect(record, now) {
             const exact = await update(store, receiptKey(record.hash), old => {
-                if (old && (old.status !== "pending" || old.nextAttemptAt > now)) return null;
+                if (retained(old,now) && (old.status !== "pending" || old.nextAttemptAt > now)) return null;
                 return receipt(record);
             });
             if (!exact) return false;
-            const headline = await update(store, titleKey(record.storyHash), old => old && old.hash !== record.hash
-                ? null : { hash: record.hash, firstReservedAt: old?.firstReservedAt || now });
+            const headline = await update(store, titleKey(record.storyHash), old => retained(old,now) && old.hash !== record.hash
+                ? null : { hash: record.hash, firstReservedAt: old?.firstReservedAt || now,expires:now+retention });
             return Boolean(headline);
         },
         writeOutcome(record) {

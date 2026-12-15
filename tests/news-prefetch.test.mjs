@@ -93,8 +93,8 @@ test("two warm cycles use serialized ready messages before collection, preserve 
     }
 });
 
-for (const [kind, time] of [["morning", "2026-12-12T07:00Z"], ["afternoon", "2026-12-12T13:00Z"],
-    ["evening", "2026-12-12T19:00Z"], ["weekly", "2026-12-13T10:00Z"]]) {
+for (const [kind, time] of [["morning", "2026-12-14T07:00Z"], ["afternoon", "2026-12-14T13:00Z"],
+    ["evening", "2026-12-14T19:00Z"], ["weekly", "2026-12-13T10:00Z"]]) {
     test(kind + " is prepared one cycle early, sent exactly once with jitter, then replenished", async () => {
         const target = Date.parse(time);
         const h = harness(target - interval + 300000);
@@ -116,7 +116,7 @@ for (const [kind, time] of [["morning", "2026-12-12T07:00Z"], ["afternoon", "202
 }
 
 test("a missing edition does not stop ordinary delivery", async () => {
-    const h = harness(Date.parse("2026-12-12T06:30Z"));
+    const h = harness(Date.parse("2026-12-14T06:30Z"));
     await h.run(stories(2, h.at));
     h.at += interval;
     h.events.length = 0;
@@ -328,12 +328,12 @@ test("internal model risk coverage is checked against history and the existing r
 });
 
 test("an unavailable archive cannot block next edition from current items", async () => {
-    const h = harness(Date.parse("2026-12-12T06:30Z"));
+    const h = harness(Date.parse("2026-12-14T06:30Z"));
     const store = { ...h.store, read: async key => {
         if (key.startsWith("telegram:v2:archive:")) throw Error("unavailable");
         return h.store.read(key);
     } };
     const out = await h.run(stories(10, h.at), { store });
     assert.equal(out.collectionReason, "storage_error");
-    assert.equal((await h.state()).preparedEdition.id, "2026-12-12:morning");
+    assert.equal((await h.state()).preparedEdition.id, "2026-12-14:morning");
 });

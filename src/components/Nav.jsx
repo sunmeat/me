@@ -68,7 +68,7 @@ function Nav() {
     }, []);
 
     const go = (id) => {
-        if (isDotnetPath(window.location.pathname)) { window.location.href = getLanguagePath(language) + (id === "top" ? "" : "#" + id); return; }
+        if (isDotnetPath(window.location.pathname) || /^\/(?:admin\/ai-news|news-desk\.html)\/?$/.test(window.location.pathname)) { window.location.href = getLanguagePath(language) + (id === "top" ? "" : "#" + id); return; }
         document.getElementById(id)?.scrollIntoView({behavior: "smooth"});
     };
 

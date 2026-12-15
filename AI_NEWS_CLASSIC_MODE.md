@@ -1,0 +1,5 @@
+# Classic operation
+
+Open /admin/ai-news, sign in and select classic in Settings. Save. Emergency stop also prevents subsequent paid attempts while retaining the current mode. Pause suspends publication. A request already in flight can still complete. Existing queue leases, immutable receipts and slot counters persist. Approved author work still runs in Classic. No redeploy is needed for authenticated mode changes.
+
+Auto and AI require a verified model, server key, active editor, available budget and working provider. Auto resumes when limits reset or cooldown expires unless stopped manually. Auto and AI never publish an unedited automatic draft. Invalid, slow or unavailable generations stay in the pending queue and are retried in a later cycle within the configured cost limits. Only explicitly selected Classic uses the local formatter; approved author work is unaffected. Manual author editing and the original feed collector remain available. Use AI_NEWS_EDITOR_ENABLED=false for a deployment-wide kill switch. See AI_NEWS_OPERATIONS.md for full rollback.

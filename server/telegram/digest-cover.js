@@ -8,7 +8,7 @@ const glyph = {
  M:[17,27,21,21,17,17,17], N:[17,25,21,19,17,17,17], O:[14,17,17,17,17,17,14],
  R:[30,17,17,30,20,18,17], S:[15,16,16,14,1,1,30], T:[31,4,4,4,4,4,4],
  V:[17,17,17,17,17,10,4], W:[17,17,17,21,21,27,17], Y:[17,17,10,4,4,4,4],
- F:[31,16,16,30,16,16,16], U:[17,17,17,17,17,17,14], H:[17,17,17,31,17,17,17]
+ X:[17,17,10,4,10,17,17], P:[30,17,17,30,16,16,16], F:[31,16,16,30,16,16,16], U:[17,17,17,17,17,17,14], H:[17,17,17,31,17,17,17]
 };
 const crcTable = Array.from({length:256}, (_, n) => {
  for(let i=0;i<8;i++) n=(n>>>1)^((n&1)?0xedb88320:0); return n>>>0;
@@ -24,7 +24,8 @@ function chunk(type, data) {
 }
 const cache = new Map();
 export function digestCover(text) {
- const kind = /AI WEEKLY REVIEW/.test(text) ? "WEEKLY REVIEW" : /MORNING AI DIGEST/.test(text) ? "MORNING DIGEST" : /AFTERNOON AI DIGEST/.test(text) ? "AFTERNOON DIGEST" : /EVENING AI DIGEST/.test(text) ? "EVENING DIGEST" : "DAILY DIGEST";
+ const author = /^(?:EDITOR.S PICK|TOOL OF THE DAY|AI COMPARISON|AI EXPLAINED|EDITOR.S OPINION|WORTH TRYING)$/i.test(text);
+ const kind = author ? text.toUpperCase().replace(/[’\x27]/g,"") : /(?:AI WEEKLY REVIEW|Weekly Review)/i.test(text) ? "WEEKLY REVIEW" : /(?:MORNING AI DIGEST|Morning Brief)/i.test(text) ? "MORNING DIGEST" : /(?:AFTERNOON AI DIGEST|Midday Brief)/i.test(text) ? "AFTERNOON DIGEST" : /(?:EVENING AI DIGEST|Evening Brief)/i.test(text) ? "EVENING DIGEST" : "DAILY DIGEST";
  if(cache.has(kind)) return cache.get(kind);
  const accent = kind.startsWith("MORNING") ? [253,178,91] : kind.startsWith("AFTERNOON") ? [77,220,219] : kind.startsWith("WEEKLY") ? [167,143,255] : [104,166,255];
  const pixels=Buffer.alloc((W*3+1)*H);
@@ -50,8 +51,8 @@ export function digestCover(text) {
  for(let i=0;i<nodes.length-1;i++){line(...nodes[i],...nodes[(i+1)%7],accent.map(v=>Math.floor(v*.46)));line(...nodes[i],...nodes[7],accent.map(v=>Math.floor(v*.58)));}
  for(const [x,y] of nodes){rect(x-6,y-6,13,13,accent);rect(x-2,y-2,5,5,[242,247,255]);}
  rect(52,53,74,5,accent); rect(52,478,856,2,[55,69,92]);
- label("AI NEWS",52,107,12,[242,247,255]);
- label(kind,52,246,5,accent);
+ label("ALEX NEWS",52,107,10,[242,247,255]);
+ label(kind,52,246,Math.min(5,Math.floor(570/(kind.length*6))),accent);
  label("LLM  AI CODING",52,420,3,[157,175,201]);
  const header=Buffer.alloc(13);header.writeUInt32BE(W);header.writeUInt32BE(H,4);header[8]=8;header[9]=2;
  const body=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk("IHDR",header),chunk("IDAT",deflateSync(pixels)),chunk("IEND",Buffer.alloc(0))]);

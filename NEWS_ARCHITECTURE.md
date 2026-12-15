@@ -1,5 +1,7 @@
 # Developer News Feed
 
+See [AI News](AI_NEWS_EDITOR.md) for editorial processing and [retention](AI_NEWS_RETENTION.md) for the 14-day limit.
+
 The feed starts on OpenAI. Its 64 topics across eight groups share one allowlist with the server. The UI sends one topic and one supported news locale (en-US, fr-FR, or ja-JP). Other site languages retain their interface localization and use the English feed. Foreground topic selection starts immediately and reuses an existing same-topic request. Leaving a topic releases its request subscription. Arrows, index buttons, keyboard navigation, swipe, and viewport changes work on the loaded list of up to 15 desktop and 7 mobile cards.
 
 ## Request flow

@@ -47,7 +47,7 @@ export const promoCopy = {
     "zeroWipeTitle": "ZeroWipe — take control of your data.",
     "zeroWipeDescription": "A free, portable utility for Windows 10/11. Six modes for wiping and verifying HDDs and SSDs. No installation or telemetry.",
     "zeroWipeCta": "Learn more",
-    "telegram": "Join AI News on Telegram",
+    "telegram": "Join Alex News on Telegram",
     "microsoft": "Get it on Microsoft Store",
     "nuget": "Explore on NuGet",
     "newProject": "New project",

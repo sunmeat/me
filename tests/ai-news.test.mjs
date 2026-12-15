@@ -1,0 +1,280 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { memoryStore, update } from "../server/news/store.js";
+import { editorModel as model } from "../server/deploy.js";
+import { settings, cost, control, reserve, generate, settle, estimate } from "../server/news/editor/budget.js";
+import { validate, formatPost, importance, allowed } from "../server/news/editor/policy.js";
+import { edit } from "../server/news/editor/engine.js";
+import { archive, brief } from "../server/news/editor/archive.js";
+import { cleanup, day } from "../server/news/editor/retention.js";
+import { saveDraft, approve, queueKey } from "../server/news/editor/desk.js";
+import { handler, command } from "../api/ai-news.js";
+import { createPublisher } from "../server/telegram/publisher.js";
+import { telegramConfig } from "../server/telegram/config.js";
+const store = () => ({ ...memoryStore(), shared: true });
+const env = { DEPLOY_API_KEY: "fake", AI_NEWS_VERIFIED_MODEL: model };
+const body = { messages: [], max_completion_tokens: 400 };
+const usage = { prompt_tokens: 100, completion_tokens: 50, prompt_tokens_details: { cached_tokens: 50 } };
+const articles = Array.from({ length: 5 }, (_, i) => ({
+  id: "id" + i,
+  title: "A lab releases an offline AI model",
+  originalUrl: "https://example.org/post/" + i,
+  excerpt: "The lab released weights for a speech model.",
+}));
+const row = (a) => ({
+  articleId: a.id,
+  headline: "Speech recognition moves offline",
+  summary: "The lab has published the weights for a speech model.",
+  category: "AI_MODELS",
+  secondary: [],
+  factors: Array(7).fill(90),
+  sourceQuality: 80,
+  evidenceConfidence: 80,
+  whyItMatters: "Audio can stay on the device.",
+  developerInsight: null,
+  editorialTake: null,
+  keyFacts: [],
+  keyNumbers: [],
+  keywords: [],
+  entities: [],
+  evidenceReferences: [a.originalUrl],
+  eventFingerprint: a.id,
+  duplicateOf: null,
+  isUnconfirmed: false,
+  shouldPublish: true,
+  advertising: false,
+  rejectionReason: null,
+  tryItUrl: null,
+});
+const api = (data) =>
+  new Response(JSON.stringify({ usage, choices: [{ message: { content: JSON.stringify(data) } }] }));
+test("atomic day and month ceilings, lost response stays reserved", async () => {
+  for (const limit of ["AI_NEWS_DAILY_BUDGET_USD", "AI_NEWS_MONTHLY_BUDGET_USD"]) {
+    const s = store(),
+      amount = cost(estimate(body), 400);
+    const jobs = await Promise.all(
+      Array.from({ length: 7 }, () => reserve(s, { ...env, [limit]: (amount + 1) / 1e6 }, body, "test")),
+    );
+    assert.equal(jobs.filter(Boolean).length, 1);
+    const r = jobs.find(Boolean);
+    const state = await settle(s, r, null, 500);
+    assert.equal(state.days[r.day].held, amount);
+    assert.equal(state.holds[r.id].unknown, true);
+    assert.equal((await settle(s, r, usage, 200)).days[r.day].spent, cost(100, 50, 50));
+    assert.equal(await settle(s, r, usage, 200), null);
+  }
+});
+test("classic, missing key, disabled AI and exhausted budget cannot call Deploy", async () => {
+  let calls = 0;
+  for (const cfg of [
+    { ...env, AI_NEWS_MODE: "classic" },
+    {},
+    { ...env, AI_NEWS_EDITOR_ENABLED: "false" },
+    { ...env, AI_NEWS_DAILY_BUDGET_USD: 0 },
+  ]) {
+    await generate(store(), "test", [], 400, cfg, () => calls++);
+  }
+  assert.equal(calls, 0);
+  assert.equal(settings(env, { until: Date.now() + 10000, reason: "balance" }).reason, "balance");
+  assert.equal(settings(env, { until: 1 }).reason, "");
+});
+test("retry is separately charged, preceding uncertainty retained", async () => {
+  const s = store();
+  let n = 0;
+  assert.deepEqual(
+    await generate(s, "test", [], 400, env, () =>
+      ++n === 1 ? new Response("{}", { status: 429 }) : api({ ok: true }),
+    ),
+    { ok: true },
+  );
+  const state = (await s.read(control)).value;
+  assert.equal(Object.values(state.days)[0].requests, 2);
+  assert.equal(Object.keys(state.holds).length, 1);
+});
+test("strict five item batch keeps four valid items and avoids repeated requests", async () => {
+  const s = store(),
+    rows = articles.map(row);
+  rows[2].rogue = true;
+  let calls = 0;
+  const invoke = (_url, opt) => {
+    calls++;
+    assert.equal(JSON.parse(opt.body).reasoning_effort, "none");
+    assert.ok(JSON.parse(opt.body).max_completion_tokens >= 4000);
+    assert.equal(JSON.parse(opt.body).model, "deepseek-ai/deepseek-v4.1-flash-1214");
+    return api({ articles: rows });
+  };
+  for (let i = 0; i < 2; i++) assert.equal(Object.keys(await edit(s, articles, env, invoke)).length, 4);
+  assert.equal(calls, 1);
+});
+test("evidence, ads, GitHub, numbers, attribution, independence", () => {
+  const a = articles[0],
+    p = row(a);
+  for (const kind of ["releases", "issues", "discussions"])
+    assert.equal(allowed({ ...a, originalUrl: "https://github.com/a/b/" + kind }), false);
+  assert.equal(importance(p.factors), 90);
+  for (const fields of [
+    { advertising: true },
+    { evidenceReferences: ["https://fake.org"] },
+    { summary: "Alex recommends it" },
+    { summary: "Costs $190" },
+    { isUnconfirmed: true },
+    { evidenceConfidence: 5 },
+  ])
+    assert.equal(validate({ ...p, ...fields }, a).publicationType, "REJECTED");
+  const verifiedOrigins = [
+    { origin: "one", url: a.originalUrl },
+    { origin: "two", url: "https://other.org/report" },
+  ];
+  const leak = { ...p, isUnconfirmed: true, evidenceReferences: verifiedOrigins.map((o) => o.url) };
+  assert.equal(validate(leak, { ...a, verifiedOrigins }).publicationType, "UNCONFIRMED REPORT");
+  verifiedOrigins[1].origin = "one";
+  assert.equal(validate(leak, { ...a, verifiedOrigins }).publicationType, "REJECTED");
+  assert.equal(validate({ ...p, rogue: true }, a), null);
+  const m = formatPost({ ...p, headline: "<A & B>" }, a.originalUrl);
+  assert.match(m.text, /&lt;A &amp; B&gt;/);
+  assert.doesNotMatch(m.text, /Source:|Join discussion|#\w/i);
+  assert.equal(formatPost({ ...p, summary: "x".repeat(1200) }, a.originalUrl), null);
+});
+test("cleanup preview and repeated CAS preserve four independent editions and author", async () => {
+  const s = store(),
+    now = Date.now();
+  const feed = "feed:en-US:OpenAI",
+    cache = "editor:cache:a";
+  await s.write(
+    feed,
+    {
+      items: [
+        { firstSavedAt: now - 14 * day, fetchedAt: new Date(now).toISOString() },
+        { firstSavedAt: now - day },
+      ],
+    },
+    null,
+  );
+  await s.write(cache, { a: { expires: now - 1, result: "expired" } }, null);
+  const kinds = ["morning", "afternoon", "evening", "weekly"];
+  for (const kind of kinds) {
+    const prepared = brief({ articles, message: { text: "test" } }, kind);
+    assert.equal(prepared.message.cover, kind);
+    assert.match(prepared.message.text, /• <a href=/);
+    assert.doesNotMatch(prepared.message.text, /\n<a href=/);
+    await archive(s, { id: "2026-12-10:" + kind, kind }, prepared, "published", 12, now);
+  }
+  await s.write("author:1", { title: "permanent" }, null);
+  const keys = [feed, cache, "edition:2026-12", "author:1"];
+  assert.equal((await cleanup(s, now, false, keys)).expired, 2);
+  assert.equal((await s.read(feed)).value.items.length, 2);
+  assert.equal((await cleanup(s, now, true, keys)).removed, 2);
+  assert.equal((await cleanup(s, now, true, keys)).removed, 0);
+  assert.equal((await s.read("author:1")).value.title, "permanent");
+  const docs = Object.values((await s.read("edition:2026-12")).value);
+  assert.equal(docs.length, 4);
+  assert.ok(docs.every((d) => d.stories[0].title && d.messageId === 12));
+});
+test("server authorization rejects invalid key, policy requires approval", async () => {
+  let code;
+  const s = store();
+  await handler(s, async () => false)(
+    { method: "POST", headers: { "content-type": "application/json" } },
+    {
+      setHeader() {},
+      status(n) {
+        code = n;
+        return this;
+      },
+      json() {},
+    },
+  );
+  assert.equal(code, 401);
+  await assert.rejects(command(s, { action: "profile", values: {} }));
+  const policy = (await command(s, { action: "overview" })).profile;
+  await command(s, { action: "profile", values: { ...policy.editorialWeights, humor: 50 }, confirm: true });
+  assert.equal((await s.read(control)).value.versions[0].editorialWeights.humor, 85);
+});
+test("only approved revision can be scheduled and sent once across mode switches", async () => {
+  const s = store(),
+    now = Date.parse("2026-12-10T06:00Z");
+  const draft = await saveDraft(s, {
+    headline: "My offline workflow",
+    summary: "Turn off Wi-Fi and test the transcript.",
+    editorialTake: "",
+    category: "AI_TOOLS",
+    url: "",
+    imageUrl: "",
+    notes: "private",
+    priority: 95,
+    kind: "Tool",
+    originalId: 0,
+    tool: { purpose: "transcription" },
+  });
+  const revised = await saveDraft(s, draft.data, draft.id, 1);
+  assert.equal((await s.read(queueKey)).value, null);
+  await assert.rejects(approve(s, draft.id, 1, now, now));
+  await approve(s, draft.id, revised.revision, now, now);
+  let sends = 0;
+  const publish = createPublisher({
+    config: { ...telegramConfig({}), newsEditor: true, enabled: true, dryRun: false, configured: true },
+    store: s,
+    now: () => now,
+    logger() {},
+    collect: async () => [],
+    checkAccess: async () => ({ status: "ok" }),
+    send: async (_, m) => {
+      assert.doesNotMatch(m.text, /private/);
+      sends++;
+      return { status: "published", messageId: 42 };
+    },
+  });
+  await update(s, control, () => ({ mode: "classic" }));
+  const r = await publish();
+  assert.equal(r.status, "published", JSON.stringify(r));
+  await update(s, control, () => ({ mode: "auto" }));
+  await publish();
+  assert.equal(sends, 1);
+  assert.equal((await s.read(queueKey)).value.entries[0].messageId, 42);
+});
+
+test("old tariff pin does not authorize the new editor model",()=>{
+ assert.equal(settings({...env,AI_NEWS_VERIFIED_MODEL:"deepseek-ai/deepseek-v4.1-flash-1017"}).reason,"unverified_tariff");
+ assert.equal(settings(env).reason,"");
+});
+
+
+test("valid editor JSON without usage remains usable while the full hold enforces budget", async () => {
+  const s = store();
+  const payload = { articles: [row(articles[0])] };
+  let calls = 0;
+  const result = await generate(s, "articles", [{ role: "user", content: JSON.stringify([articles[0]]) }], 400, env, () => {
+    calls++;
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(payload) } }] }));
+  });
+  assert.deepEqual(result, payload);
+  const state = (await s.read(control)).value;
+  const d = Object.values(state.days)[0];
+  assert.equal(d.spent, 0);
+  assert.equal(d.articles, 1);
+  assert.equal(d.requests, 1);
+  assert.ok(d.held > 0);
+  assert.equal(Object.values(state.holds)[0].unknown, true);
+  assert.equal(settings(env, state).reason, "");
+  assert.equal(await generate(s, "test", [], 400, { ...env, AI_NEWS_DAILY_BUDGET_USD: d.held / 1e6 }, () => { calls++; }), null);
+  assert.equal(calls, 1);
+});
+test("invalid provider usage retains hold and stops new requests without discarding valid JSON", async () => {
+  const s = store();
+  const result = await generate(s, "test", [], 400, env, () =>
+    new Response(JSON.stringify({
+      usage: { prompt_tokens: 100, completion_tokens: 401 },
+      choices: [{ message: { content: JSON.stringify({ ok: true }) } }],
+    })));
+  assert.deepEqual(result, { ok: true });
+  const state = (await s.read(control)).value;
+  assert.equal(state.stop, true);
+  assert.equal(settings(env, state).reason, "disabled");
+  assert.equal(Object.values(state.holds)[0].unknown, true);
+});
+test("editor accepts fenced JSON but rejects malformed content", async () => {
+  const s = store();
+  const response = content => new Response(JSON.stringify({ usage, choices: [{ message: { content } }] }));
+  assert.deepEqual(await generate(s, "test", [], 400, env, () => response("```json\n{\"ok\":true}\n```")), { ok: true });
+  assert.equal(await generate(s, "test", [], 400, env, () => response("{not json}")), null);
+});

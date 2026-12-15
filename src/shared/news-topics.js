@@ -116,3 +116,22 @@ export const newsLocale = language => ({ fr: "fr-FR", it: "it-IT", ja: "ja-JP" }
 export const newsKey = (topic, locale) => `${locale}:${topic}`;
 export const topicCategory = topic => TOPIC_GROUPS.find(group => group.tags.includes(topic))?.name;
 export const newsPageSize = mobile => mobile ? 7 : 15;
+
+// Pick categories uniformly, then choose a topic within that category.
+export function randomNewsTopic(group, random = Math.random) {
+    const choose = list => list[Math.min(list.length - 1, Math.max(0, Math.floor(random() * list.length)))];
+    return choose((group || choose(TOPIC_GROUPS)).tags);
+}
+// Flattening preserves category order and makes both ends cyclic.
+export function adjacentNewsTopic(topic, direction) {
+    const index = TOPICS.indexOf(topic);
+    if (index < 0) return direction < 0 ? TOPICS.at(-1) : TOPICS[0];
+    return TOPICS[(index + (direction < 0 ? -1 : 1) + TOPICS.length) % TOPICS.length];
+}
+export function newsStep(topic, index, length, direction) {
+    const last = Math.max(0, length - 1);
+    const current = Math.min(Math.max(0, index), last);
+    if (direction > 0 && current < last) return {topic,index:current+1};
+    if (direction < 0 && current > 0) return {topic,index:current-1};
+    return {topic:adjacentNewsTopic(topic,direction),index:direction < 0 ? Infinity : 0};
+}

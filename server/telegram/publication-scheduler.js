@@ -13,7 +13,7 @@ function scheduled(at) {
     const p = kyivClock(at);
     if (p.minute !== 0) return null;
     const kind = p.weekday === "Sun" && p.hour === 12 ? "weekly" :
-        ({ 9: "morning", 15: "afternoon", 21: "evening" })[p.hour];
+        ["Sat","Sun"].includes(p.weekday) ? null : ({ 9: "morning", 15: "afternoon", 21: "evening" })[p.hour];
     return kind ? { id: p.day + ":" + kind, kind, format: kind === "weekly" ? "weekly" : "digest", at,
         day: p.day, windowHours: kind === "weekly" ? 168 : kind === "morning" ? (p.weekday === "Mon" ? 60 : 12) : 6 } : null;
 }
@@ -21,6 +21,9 @@ export function publicationSchedule(now, state = {}) {
     const slot = utcSlot(now);
     const due = scheduled(slot);
     if (due && !(state.editionHistory || []).some(e => e.id === due.id)) return { ...due, slot };
+    const pending = state.editorPendingEdition?.edition;
+    if (pending && slot >= pending.at && slot - pending.at < (pending.kind === "weekly" ? 24 : 6) * 3600000 &&
+        !(state.editionHistory || []).some(e => e.id === pending.id)) return { ...pending, slot };
     return { format: "breaking", kind: "breaking", id: "breaking:" + slot, at: slot, slot, day: publicationDay(slot) };
 }
 export function publicationGate(state, now, config) {

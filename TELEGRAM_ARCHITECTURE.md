@@ -1,5 +1,7 @@
 # SanyaGPT publication cycle
 
+V2 production changes are documented in [AI News](AI_NEWS_EDITOR.md). The production desk gives a ready edition exclusive priority, archives snapshots separately and shares the original queue across all modes.
+
 The existing external job calls `POST /api/telegram/publish` every 30 minutes using its existing bearer secret. GitHub Actions supports manual dispatch only. Production rejects a nonempty request body, query parameters and caller-supplied messages. No web page or other timer starts a collection.
 
 ## Ordering and persistence
@@ -13,15 +15,15 @@ The existing external job calls `POST /api/telegram/publish` every 30 minutes us
 
 ## Limits and editions
 
-The slot maximum is TELEGRAM_MAX_POSTS_PER_RUN clamped to 1–5, default 5. TELEGRAM_MAX_POSTS_PER_DAY is a message count clamped to 1–60, default 48. It includes each edition once. Ordinary batches leave capacity for later slots when possible. There is no minimum volume. A default day has 48 nominal slots and clock changes can alter the number of actual calls.
+The slot maximum is TELEGRAM_MAX_POSTS_PER_RUN clamped to 1–5, default 5. TELEGRAM_MAX_POSTS_PER_DAY is a message count clamped to 1–240, default 48. It includes each edition once. Ordinary batches leave capacity for later slots when possible. There is no minimum volume. A default day has 48 nominal slots and clock changes can alter the number of actual calls.
 
 The previous cycle saves the formatted edition and article identities for these Europe/Kyiv slots.
 
 | Time | Edition | Minimum | Maximum |
 | --- | --- | ---: | ---: |
-| Daily 09:00 | Morning | 3 | 10 |
-| Daily 15:00 | Afternoon | 3 | 10 |
-| Daily 21:00 | Evening | 3 | 10 |
+| Monday–Friday 09:00 | Morning | 3 | 10 |
+| Monday–Friday 15:00 | Midday | 3 | 10 |
+| Monday–Friday 21:00 | Evening | 3 | 10 |
 | Sunday 12:00 | Weekly | 10 | 15 |
 
 The morning window is 12 hours, or 60 on Monday. The other daily windows are six hours. Daily editions prefer primary sources, then trusted media, widening to at least 24 hours if needed. The weekly window is 168 hours. Editions have separate history by format. A prepared edition takes priority. A slot without a prepared edition can combine ordinary news and an edition built on demand within the shared limit. A missing edition allows ordinary delivery. An edition reservation guards its Kyiv date and kind.

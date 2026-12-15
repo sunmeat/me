@@ -61,4 +61,4 @@ const entries = [
     ["The Verge AI", "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml", "OpenAI|Anthropic|Google AI & DeepMind|Microsoft AI|xAI|Meta AI|NVIDIA|Mistral AI|DeepSeek|Alibaba Qwen|Hugging Face|Large Language Models|Reasoning Models|Multimodal AI|Open-Weight Models|Local AI & LLMs|AI Inference|AI Training & Fine-Tuning|AI Benchmarks|AI Hardware|AI Research|AI Safety & Alignment|AI APIs & SDKs|AI Agents|Harness Engineering|Agentic Coding|Model Context Protocol (MCP)|Multi-Agent Systems & A2A|RAG & Vector Search|AI Workflows & Automation|Context Engineering|Computer Use|AI Observability & Evals|AI Image Generation|AI Video Generation|AI Music Generation|AI Voice & Speech|AI Avatars|AI 3D Generation|World Models|AI Creative Tools|On-Device AI", false],
 ];
 
-export const feedCatalog = entries.map(([label, url, tags, official = true]) => ({ label, url, topics: tags.split("|").filter(Boolean), official }));
+export const feedCatalog = /** @type {[string,string,string,boolean?][]} */ (entries).map(([label, url, tags, official = true]) => ({ label, url, topics: tags.split("|").filter(Boolean), official }));

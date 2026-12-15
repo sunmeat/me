@@ -1,6 +1,6 @@
 import { useLanguage, withTranslation } from "../i18n.jsx";
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
-import { DEFAULT_TOPIC, TOPIC_GROUPS, newsLocale, newsPageSize } from "../shared/news-topics.js";
+import { TOPIC_GROUPS, newsLocale, newsPageSize, randomNewsTopic, newsStep } from "../shared/news-topics.js";
 import { useNewsPrefetch } from "../hooks/useNewsPrefetch.js";
 import { useNews } from "../hooks/useNews.js";
 import { NewsCard } from "./news/NewsCard.jsx";
@@ -19,9 +19,11 @@ function NewsFeed({ mobile = window.matchMedia(mobileQuery).matches }) {
     const { language } = useLanguage();
     const locale = newsLocale(language);
     const readLabel = readLabels[language] || "Read full article";
-    const [activeTopic, setActiveTopic] = useState(DEFAULT_TOPIC);
+    const [activeTopic, setActiveTopic] = useState(() => randomNewsTopic());
     const [isMobile, setIsMobile] = useState(mobile);
     const [navigation, setNavigation] = useState({ index: 0, from: null, direction: "next" });
+    const categoryChoices = useRef(null);
+    if (!categoryChoices.current) categoryChoices.current = new Map(TOPIC_GROUPS.map(group => [group.name, randomNewsTopic(group)]));
     const { items: allItems, loading, error, saved } = useNews(activeTopic, locale);
     const items = allItems.slice(0, newsPageSize(isMobile));
     const currentIndex = Math.min(navigation.index, Math.max(0, items.length - 1));
@@ -62,12 +64,17 @@ function NewsFeed({ mobile = window.matchMedia(mobileQuery).matches }) {
         setNavigation({ index: 0, from: null, direction: "next" });
         setActiveTopic(topic);
     }
+    function selectCategory(group) {
+        if (activeGroup === group) return;
+        selectTopic(categoryChoices.current.get(group.name));
+        categoryChoices.current.set(group.name, randomNewsTopic(group));
+    }
 
     useEffect(() => {
         const media = window.matchMedia(mobileQuery);
         const sync = () => {
             setIsMobile(media.matches);
-            setNavigation(value => ({ ...value, index: media.matches ? Math.min(value.index, newsPageSize(true) - 1) : value.index, from: null }));
+            setNavigation(value => ({ ...value, index: value.index === Infinity ? Infinity : media.matches ? Math.min(value.index, newsPageSize(true) - 1) : value.index, from: null }));
         };
         sync();
         media.addEventListener("change", sync);
@@ -84,8 +91,16 @@ function NewsFeed({ mobile = window.matchMedia(mobileQuery).matches }) {
             return { index: next, from: reduced ? null : items[current], direction: next > current ? "next" : "prev" };
         });
     }, [items]);
-    const goNext = useCallback(() => navigate(value => value + 1), [navigate]);
-    const goPrev = useCallback(() => navigate(value => value - 1), [navigate]);
+    const step = useCallback(direction => {
+        // Do not skip a topic just because its first request is still in flight.
+        if (loading && !items.length) return;
+        const next = newsStep(activeTopic, currentIndex, items.length, direction);
+        if (next.topic === activeTopic) { navigate(next.index); return; }
+        setNavigation({ index: next.index, from: null, direction: direction > 0 ? "next" : "prev" });
+        setActiveTopic(next.topic);
+    }, [activeTopic, currentIndex, items.length, loading, navigate]);
+    const goNext = useCallback(() => step(1), [step]);
+    const goPrev = useCallback(() => step(-1), [step]);
 
     const onTouchStart = event => {
         swipe.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
@@ -127,8 +142,8 @@ function NewsFeed({ mobile = window.matchMedia(mobileQuery).matches }) {
                                 type="button"
                                 className={`news__topic${activeGroup === group ? " is-active" : ""}`}
                                 aria-pressed={activeGroup === group}
-                                onClick={() => { if (activeGroup !== group) selectTopic(group.tags[0]); }}
-                                onPointerEnter={event => { if (event.pointerType === "mouse") hoverTopic(group.tags[0]); }}
+                                onClick={() => selectCategory(group)}
+                                onPointerEnter={event => { if (event.pointerType === "mouse") hoverTopic(categoryChoices.current.get(group.name)); }}
                                 onPointerLeave={stopHover}
                             >
                                 {group.name}
@@ -154,7 +169,7 @@ function NewsFeed({ mobile = window.matchMedia(mobileQuery).matches }) {
                 </div>
 
                 <div className="news__gallery" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onTouchCancel={() => { swipe.current = null; }}>
-                    <button className="news__arrow news__arrow--prev" onClick={goPrev} aria-label="Previous article" disabled={currentIndex === 0}>←</button>
+                    <button className="news__arrow news__arrow--prev" onClick={goPrev} aria-label="Previous article" disabled={loading && !items.length}>←</button>
 
                     <div className="news__stage" ref={stage}>
                         {currentItem && [
@@ -183,7 +198,7 @@ function NewsFeed({ mobile = window.matchMedia(mobileQuery).matches }) {
                         )}
                     </div>
 
-                    <button className="news__arrow news__arrow--next" onClick={goNext} aria-label="Next article" disabled={currentIndex >= items.length - 1}>→</button>
+                    <button className="news__arrow news__arrow--next" onClick={goNext} aria-label="Next article" disabled={loading && !items.length}>→</button>
                 </div>
 
                 {saved && <p className="news__counter" role="status">Showing saved news</p>}

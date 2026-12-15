@@ -51,7 +51,7 @@ async function request(config, fetcher, method, payload, photo, log) {
     }
 }
 
-export async function checkTelegramAccess(config, { fetcher = fetch, log = () => {} } = {}) {
+export async function checkTelegramAccess(config, { fetcher = fetch, log = (..._args) => {} } = {}) {
     const bot = await request(config, fetcher, "getMe", {}, null, log);
     if (bot.status !== "ok") return bot;
     if (!Number.isInteger(bot.result?.id) || bot.result.is_bot !== true) {
@@ -76,7 +76,7 @@ export async function checkTelegramAccess(config, { fetcher = fetch, log = () =>
 }
 
 export async function sendPublication(article, message, config, {
-    fetcher = fetch, download = downloadApprovedImage, loadMetadata = enrich, store, log = () => {},
+    fetcher = fetch, download = downloadApprovedImage, loadMetadata = enrich, store=undefined, log = (..._args) => {},
 } = {}) {
     const remaining = () => (config.deadline || Infinity) - Date.now();
     let candidate = article;
@@ -96,6 +96,14 @@ export async function sendPublication(article, message, config, {
         }
         return { status: "published", messageId };
     };
+    if(Number.isSafeInteger(article.editId)&&article.editId>0){
+        const payload={...base,message_id:article.editId}
+        const edited=await send("editMessageCaption",{...payload,caption:text})
+        if(edited.status==="failed"&&edited.error==="telegram_bad_request"){
+            return send("editMessageText",{...payload,text,link_preview_options:{is_disabled:true}})
+        }
+        return edited
+    }
     const original = options.find(option => option.original);
     const directFeedImage = candidate.imageKind === "rss" && ["official-rss", "editorial-rss"].includes(candidate.providerId);
     if (original && remaining() > 5500) {
@@ -127,6 +135,10 @@ export async function sendPublication(article, message, config, {
     } else log("image_skipped", { reason: original ? "deadline" : "missing_original" });
     // Use our own existing brand/topic/category PNGs. Only definitive photo
     // rejection may advance to another image; uncertainty must never duplicate a post.
+    if (Number.isInteger(article.authorFormat) && article.authorFormat>=0 && article.authorFormat<=5) {
+        const result=await send("sendPhoto",{...base,caption:text},"https://sunmeat.dev/images/news/editions/author"+article.authorFormat+".png")
+        if(result.status!=="bad-photo")return result
+    }
     for (const option of options.filter(option => !option.original)) {
         if (remaining() <= 1200) break;
         const result = await send("sendPhoto", { ...base, caption: text }, new URL(option.src, "https://sunmeat.dev").href);
@@ -139,12 +151,12 @@ export async function sendPublication(article, message, config, {
 }
 
 // Editions have a dedicated cover, no keyboard and no link preview.
-export async function sendEdition(message, config, { fetcher = fetch, log = () => {} } = {}) {
+export async function sendEdition(message, config, { fetcher = fetch, log = (..._args) => {} } = {}) {
     const { text, parse_mode } = message;
     const base = { chat_id: config.chatId, parse_mode, allow_paid_broadcast: false };
     let outcome;
     if (captionFits(text)) {
-        outcome = await request(config, fetcher, "sendPhoto", { ...base, caption: text }, digestCover(text), log);
+        outcome = await request(config, fetcher, "sendPhoto", { ...base, caption: text }, digestCover(({morning:"Morning Brief",afternoon:"Midday Brief",evening:"Evening Brief",weekly:"Weekly Review"})[message.cover] || text), log);
         if (outcome.status === "bad-photo") outcome = undefined;
     }
     if (!outcome) outcome = await request(config, fetcher, "sendMessage", {

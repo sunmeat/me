@@ -26,7 +26,7 @@ export async function responseText(response, maxBytes = 2_000_000) {
     }
 }
 
-export async function request(context, url, { query, headers, body, xml = false, sameEndpointRedirects = 0 } = {}) {
+export async function request(context, url, { query=undefined, headers=undefined, body=undefined, xml = false, sameEndpointRedirects = 0 } = {}) {
     const endpoint = new URL(url);
     for (const [key, value] of Object.entries(query || {})) {
         if (value !== undefined) endpoint.searchParams.set(key, value);

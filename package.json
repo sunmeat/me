@@ -6,27 +6,31 @@
   "homepage": "https://sunmeat.dev",
   "scripts": {
     "dev": "vite",
-    "build": "npm run test && vite build",
+    "build": "npm run test && node scripts/refresh-alex-news-png.mjs && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
     "predeploy": "npm run build",
     "deploy": "gh-pages -d dist",
     "test": "node --test tests/*.test.mjs",
-    "resume:build": "node scripts/resume-pdf.mjs"
+    "resume:build": "node scripts/resume-pdf.mjs",
+    "typecheck": "tsc --allowJs --checkJs --noEmit --module nodenext --target es2023 --skipLibCheck --strict false --types node api/ai-news.js api/news.js api/telegram/publish.js public/desk.js server/news/editor/*.js"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
     "firebase": "^12.19.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/node": "^24.19.5",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.1.2",
     "gh-pages": "^6.3.0",
     "oxlint": "^1.88.0",
+    "typescript": "^7.0.2",
     "vite": "^8.3.4"
   }
 }

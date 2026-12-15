@@ -19,7 +19,7 @@ export function metadataImage(metadata, article, html, base, rss = "") {
         { url: rss },
         ...figures,
     ].map(candidate => ({
-        ...candidate, url: editorialImage(candidate.url, base),
+        width: undefined, height: undefined, ...candidate, url: editorialImage(candidate.url, base),
     })).find(candidate => candidate.url && (!(candidate.width && candidate.height) ||
         imageDimensionsOkay(candidate.width, candidate.height)))?.url || "";
 }
