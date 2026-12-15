@@ -88,7 +88,7 @@ test("dry run previews cached English news without writes, provider fetch, bot c
     });
     const out = await publisher();
     assert.equal(out.status, "dry_run");
-    assert.equal(out.candidates[0].image, "text_only");
+    assert.equal(out.candidates[0].image, "branded_fallback");
     assert.equal(out.candidates[0].buttons.length, 2);
     assert.doesNotMatch(JSON.stringify(out), /fake-token|local-test-secret/);
     assert.equal((await publicationRepository(store).state()).entries.length, 0);
