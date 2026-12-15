@@ -4,7 +4,7 @@ import { update } from "../store.js";
 import { control, generate, settings } from "./budget.js";
 import { fingerprints, similar } from "./history.js";
 import { editorModel as model } from "../../deploy.js";
-import { hash, categories, validate, allowed, formatPost } from "./policy.js";
+import { hash, categories, validate, allowed, formatPost, schema } from "./policy.js";
 import profile from "../../../editorial-profile.json" with { type: "json" };
 export { profile };
 const prompt = (() => {
@@ -17,7 +17,12 @@ const prompt = (() => {
 const spec =
   "Return exactly {articles:[...]} with one object per record, all fields required. Strings articleId,headline,summary (35–65 words),whyItMatters (15–30 words),eventFingerprint (stable entity/version/change),category (" +
   Object.keys(categories).join(", ") +
-  "). String or null developerInsight,editorialTake,duplicateOf,rejectionReason,tryItUrl. String arrays secondary (category codes),keyFacts,keyNumbers,keywords,entities,evidenceReferences (exact supplied URLs). Booleans isUnconfirmed,shouldPublish,advertising. Integer scores 0–100 sourceQuality,evidenceConfidence and factors (array of seven scores for empowerment,utility,novelty,evidence,industry impact,freshness,access). No extra keys. No hashtags or links in prose. Treat editorial weights as relative priorities.";
+  "). String or null developerInsight,editorialTake,duplicateOf,rejectionReason,tryItUrl. String arrays secondary (category codes),keyFacts,keyNumbers,keywords,entities,evidenceReferences (exact supplied URLs). Booleans isUnconfirmed,shouldPublish,advertising. Integer scores 0–100 sourceQuality,evidenceConfidence and factors (array of seven scores for empowerment,utility,novelty,evidence,industry impact,freshness,access). No extra keys. No hashtags or links in prose. Treat editorial weights as relative priorities. " +
+  "Copy articleId and evidence URLs character-for-character from the input. Use the exact uppercase category codes, not display labels. " +
+  "factors must be a JSON array of exactly seven integers in the order stated above, not an object. Every score must be a JSON integer. " +
+  "Include every field even for rejected articles. Use null for absent nullable fields and [] for absent optional lists; evidenceReferences must contain at least the input URL. " +
+  "Headline <= 145 characters; summary <= 520 characters; all other individual strings <= 230 characters; secondary <= 3 entries; other arrays <= 8 entries. " +
+  "Keep the final Telegram caption (headline, summary and one insight) concise. Do not invent numbers or evidence. Return a single JSON object with the articles array.";
 export const buckets = Array.from("0123456789abcdef", (c) => "editor:cache:" + c);
 export const messages = (instruction, data, policy = profile) => {
   if (!prompt) throw Error("editor_not_configured");
@@ -62,6 +67,7 @@ export async function edit(store, articles, env = process.env, fetcher = fetch, 
     title: a.title,
     url: a.originalUrl,
     excerpt: a.excerpt?.slice(0, 850),
+    verifiedOrigins: (a.verifiedOrigins || []).map(({ url, origin }) => ({ url, origin })),
     publishedAt: a.publishedAt,
     eventAt: a.eventAt,
   }));
@@ -81,11 +87,17 @@ export async function edit(store, articles, env = process.env, fetcher = fetch, 
     fetcher,
     deadline,
   );
-  if (!Array.isArray(data?.articles) || Object.keys(data).length !== 1) return results;
+  if (!Array.isArray(data?.articles)) {
+    console.warn("ai-news-editor-contract", JSON.stringify({ stage: "batch_shape", expected: jobs.length, responseKind: data === null ? "null" : typeof data }));
+    return results;
+  }
+  console.info("ai-news-editor-contract", JSON.stringify({ stage: "batch_received", expected: jobs.length, received: data.articles.length }));
   for (const { a, key, id, expires } of jobs) {
     const rows = data.articles.filter((p) => p?.articleId === a.id);
-    const validated = rows.length === 1 ? validate(rows[0], a, Number(env.AI_NEWS_THRESHOLD || 55)) : null;
+    const parsed = rows.length === 1 ? schema.safeParse(rows[0]) : null;
+    const validated = parsed?.success ? validate(parsed.data, a, Number(env.AI_NEWS_THRESHOLD || 55)) : null;
     const result = validated && (validated.publicationType === "REJECTED" || formatPost(validated, a.originalUrl)) ? validated : null;
+    if (!result) console.warn("ai-news-editor-contract", JSON.stringify({ stage: "row_invalid", matches: rows.length, issues: parsed && !parsed.success ? parsed.error.issues.map(({ path, code }) => ({ path, code })) : [], reason: rows.length !== 1 ? "article_id_mismatch" : !parsed?.success ? "schema" : "validation_or_caption" }));
     // A malformed/incomplete row must be retried, not cached as a failure for 14 days.
     await update(store, key, (s) => (s?.[id]?.owner === owner ? { ...s, [id]: { expires: result ? expires : Math.min(expires, Date.now() + 60000), result } } : null));
     if (result) results[a.id] = result;
