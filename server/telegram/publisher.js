@@ -101,6 +101,15 @@ export function createPublisher({
                 state = await repository.change(owner, now(), latest => ({ ...latest, entries: latest.entries.filter(e => !(e.status === "failed" && e.error === "source_or_photo" && !e.attempts)) }));
                 if (!state) return finish("storage_unavailable", { stage: "reopen_photo_rejections" });
             }
+            // Reconsider legacy editor-only failures once, never delivery receipts.
+            if (live && strictEditor && state.editorRepairMigration !== 1) {
+                state = await repository.change(owner, now(), latest => ({
+                    ...latest, editorRepairMigration: 1, collectedSlot: null,
+                    entries: latest.entries.filter(e => !(e.status === "failed" && e.error === "editorial_rejection" &&
+                        !e.attempts && !e.messageId && !e.sentAt && Date.parse(e.publishedAt) + config.maxAge > now())),
+                }));
+                if (!state) return finish("storage_unavailable", { stage: "reopen_editor_rejections" });
+            }
             let edition = publicationSchedule(started, state, config.strictBatchInterval);
             log("schedule", { format: edition.format, kind: edition.kind, slot: edition.slot,
                 kyiv: kyivClock(started), previousSuccessAt: state.lastSuccessAt || state.entries.filter(e => e.sentAt).reduce((m,e) => Math.max(m,e.sentAt), 0) || null });
@@ -174,13 +183,29 @@ export function createPublisher({
                     }
                 }
                 try {
-                    state = await prepareBatch({ state, repository, store, config, now, deadline, log, overflow });
+                    // Cold recovery leaves time to deliver the newly validated reserve.
+                    const recoverSlot = !prepareOnly && !gate && edition.format === "breaking" &&
+                        !publishedIds.length && result.reason === "editor_pending";
+                    state = await prepareBatch({ state, repository, store, config, now,
+                        deadline: recoverSlot ? deadline - 50000 : deadline, log, overflow });
                 } catch (error) {
                     log("preparation_failed", { level: "error", reason: error.name });
                     // Completed deliveries already have durable receipts. Leave the
                     // unfinished batch recoverable without changing their outcome.
                     stats.preparationFailed = true;
                     state = await repository.state();
+                }
+            }
+            // Do not wait another half hour if an empty ordinary slot has acquired
+            // ready items. Never retry an ambiguous send or a completed slot.
+            if (!prepareOnly && !publishOnly && strictEditor && !gate && !stats.preparationFailed &&
+                edition.format === "breaking" && !publishedIds.length && result.reason === "editor_pending" &&
+                utcSlot(now(), config.strictBatchInterval) === edition.slot && deadline - now() > 35000 &&
+                state.leaseUntil - now() > 45000 && !publicationGate(state, now(), gateConfig)) {
+                ready = readyQueue(state, config, now(), {});
+                if (ready.some(isPrepared)) {
+                    log("recover_ready_slot", { ready: ready.filter(isPrepared).length });
+                    result = await publishStage(true);
                 }
             }
             if (!prepareOnly && !stats.preparationFailed && state.collectedSlot === edition.slot && (result.status === "published" || result.status === "uncertain" || gate?.reason === "slot_already_published")) {
@@ -202,7 +227,8 @@ export function createPublisher({
                 lastPublicationAt: state.lastSuccessAt || null, lastCollectionAt: state.lastCollectionAt || null,
                 endedAt: now(), durationMs: now() - started });
 
-            async function publishStage() {
+            async function publishStage(recovery = false) {
+                const stageStarted = now();
                 if (gate) return resultOf(gate.reason === "daily_limit" ? "limited" : "queued", { format: edition.format, ...gate });
                 let refreshFailures = 0;
                 const counts = {};
@@ -494,7 +520,7 @@ export function createPublisher({
                 let queued = eligible.length;
 
                 for (const candidate of eligible) {
-                    if (publishedIds.length >= ordinaryLimit || live && now() - started > (deferredEdition ? 11000 : deliveryCutoff)) break;
+                    if (publishedIds.length >= ordinaryLimit || live && (recovery ? now() - stageStarted > 35000 || deadline - now() < 15000 : now() - started > (deferredEdition ? 11000 : deliveryCutoff))) break;
                     stage = "candidate_history";
                     if(candidate.eventKey&&state.entries.some(e=>e.eventKey===candidate.eventKey&&["published","uncertain"].includes(e.status))){duplicates.add(candidate.hash);continue}
                     const known = await repository.known(candidate,now());
