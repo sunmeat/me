@@ -2,8 +2,7 @@ import {useEffect, useRef, useState} from "react";
 import {useLanguage} from "../i18n.jsx";
 import {showHolidayMusic, SNOW_END} from "../seasonal-snow.js";
 
-const TRACK = "/5535432.mp3";
-const POSITION_KEY = "sunmeat-holiday-music-position";
+import {getHolidayTrack, getHolidayPositionKey} from "../music-tracks.js";
 const PAUSE_KEY = "sunmeat-holiday-music-paused";
 const allowed = import.meta.env.VITE_WINTER_DECOR !== "off";
 const labels = {
@@ -26,13 +25,14 @@ function read(key) {
 function write(key, value) {
     try { localStorage.setItem(key, value); } catch { /* Storage unavailable */ }
 }
-function savePosition(audio) {
+function savePosition(audio, positionKey) {
     if (audio && Number.isFinite(audio.currentTime) && audio.currentTime > 0) {
-        write(POSITION_KEY, String(audio.currentTime));
+        write(positionKey, String(audio.currentTime));
     }
 }
 
-function HolidayPlayer({language}) {
+function HolidayPlayer({language, track}) {
+    const positionKey = getHolidayPositionKey(track);
     const audioRef = useRef(null);
     const pausedByUser = useRef(read(PAUSE_KEY) === "1");
     const [playing, setPlaying] = useState(false);
@@ -45,7 +45,7 @@ function HolidayPlayer({language}) {
         const restore = () => {
             if (restored || audio.readyState < 1) return;
             restored = true;
-            const saved = Number(read(POSITION_KEY));
+            const saved = Number(read(positionKey));
             if (Number.isFinite(saved) && saved > 0 && saved < audio.duration) {
                 try { audio.currentTime = saved; } catch { /* Not seekable yet */ }
             }
@@ -65,7 +65,7 @@ function HolidayPlayer({language}) {
             restore();
             if (!attempted) play();
         };
-        const onPageHide = () => savePosition(audio);
+        const onPageHide = () => savePosition(audio, positionKey);
         audio.addEventListener("loadedmetadata", onMetadata);
         window.addEventListener("pointerdown", onGesture, {passive: true});
         window.addEventListener("keydown", onGesture);
@@ -74,14 +74,14 @@ function HolidayPlayer({language}) {
         play();
         return () => {
             live = false;
-            savePosition(audio);
+            savePosition(audio, positionKey);
             audio.pause();
             audio.removeEventListener("loadedmetadata", onMetadata);
             window.removeEventListener("pointerdown", onGesture);
             window.removeEventListener("keydown", onGesture);
             window.removeEventListener("pagehide", onPageHide);
         };
-    }, []);
+    }, [positionKey]);
 
     const toggle = async () => {
         const audio = audioRef.current;
@@ -89,7 +89,7 @@ function HolidayPlayer({language}) {
         if (!audio.paused || playing) {
             pausedByUser.current = true;
             write(PAUSE_KEY, "1");
-            savePosition(audio);
+            savePosition(audio, positionKey);
             audio.pause();
         } else {
             pausedByUser.current = false;
@@ -99,8 +99,8 @@ function HolidayPlayer({language}) {
     };
     const label = (labels[language] || labels.en)[playing ? 1 : 0];
     return <>
-        <audio ref={audioRef} src={TRACK} loop preload="metadata"
-            onTimeUpdate={() => savePosition(audioRef.current)}
+        <audio ref={audioRef} src={track} loop preload="metadata"
+            onTimeUpdate={() => savePosition(audioRef.current, positionKey)}
             onPause={() => setPlaying(false)} onPlay={() => setPlaying(true)}
             onError={() => setPlaying(false)}/>
         <button type="button" onClick={toggle} onPointerDown={event => event.stopPropagation()}
@@ -134,5 +134,6 @@ export default function HolidayMusic() {
         };
     }, []);
     if (!inSeason || !showHolidayMusic(language)) return null;
-    return <HolidayPlayer language={language}/>;
+    const track = getHolidayTrack(language);
+    return <HolidayPlayer key={track} language={language} track={track}/>;
 }

@@ -1,8 +1,10 @@
 import {useEffect, useRef, useState} from "react";
 import {useLanguage} from "../i18n.jsx";
 
-const TRACK = "/166209528.mp3";
-const POSITION_KEY = "sunmeat-quenya-music-position";
+import {QUENYA_TRACK} from "../music-tracks.js";
+
+const TRACK = QUENYA_TRACK;
+const POSITION_KEY = `sunmeat-quenya-music-position:${TRACK}`;
 
 export default function QuenyaMusic() {
     const {language} = useLanguage();
