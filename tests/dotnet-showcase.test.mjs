@@ -332,11 +332,32 @@ test("selection never changes a moon material and landing projection stays cente
  const renderer=readFileSync("src/dotnet-planet-renderer.js","utf8");
  assert.match(renderer,/uniforms\.energy\.value=moon\.impactHeat\?\?0/);
  assert.doesNotMatch(renderer,/moon\.highlight/);
- assert.match(renderer,/landingAim\.copy\(destination\)\.negate\(\)\.normalize\(\);/);
+ assert.match(renderer,/configureLandingView\(landingCenter,landingUp,moon\.mesh\.scale\.x,destination,landingAim\);/);
  assert.match(renderer,/\(anchorHeight-stageWidth\)\*\.5,framingShift/);
  assert.match(renderer,/createVolcano\(globe,own,mobile\)/);
  const {ATLAS}=await import("../src/dotnet-planet-texture.js");
  assert.ok(ATLAS.some(([name])=>name==="RyuJIT"));
  assert.ok(ATLAS.some(([name])=>name==="Roslyn Volcano"));
  assert.ok(!ATLAS.some(([name])=>name==="Orleans"));
+});
+
+test("landing camera keeps the spherical horizon in view at every supported zoom",async()=>{
+ const {Vector3}=await import("three");
+ const {configureLandingView}=await import("../src/dotnet-planet-renderer.js");
+ for(const radius of [.19,.24,.5]){
+  for(const center of [new Vector3(3.5,0,0),new Vector3(0,3.5,0),new Vector3(0,0,3.5)]){
+   const polar=center.clone().normalize();
+   const side=new Vector3(1,2,3).cross(polar).normalize();
+   const up=side.multiplyScalar(.754).addScaledVector(polar,-.657).normalize();
+   const destination=new Vector3(),aim=new Vector3();
+   configureLandingView(center,up,radius,destination,aim);
+   const height=destination.distanceTo(center);
+   assert.ok(height>radius);
+   assert.ok(Math.abs(aim.length()-1)<1e-9);
+   const horizonDepression=Math.acos(radius/height);
+   const aimDepression=Math.asin(-aim.dot(up));
+   assert.ok(Math.abs(horizonDepression-aimDepression)<15*Math.PI/180);
+   assert.ok(aim.dot(center.clone().negate())>0);
+  }
+ }
 });

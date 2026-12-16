@@ -19,6 +19,14 @@ export function createOrbitalRig(){
  return {world,orbiters};
 }
 
+// Place the camera above the spherical surface and aim near the local tangent.
+export function configureLandingView(center,up,radius,destination,aim){
+ destination.copy(center).addScaledVector(up,radius*1.045);
+ aim.copy(center).negate().normalize();
+ aim.addScaledVector(up,-aim.dot(up)).normalize();
+ aim.addScaledVector(up,-.12).normalize();
+}
+
 const stormCenters=[[.48,.29],[.16,.59],[.93,.32],[.58,.67],[.73,.63]];
 const beamVertex=`
 varying float fraction;
@@ -370,11 +378,7 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
    worldUp.copy(orbitalUp).applyQuaternion(orbiters.quaternion).applyQuaternion(world.quaternion);
    worldUp.addScaledVector(polar,-worldUp.dot(polar)).normalize();
    landingUp.copy(worldUp).multiplyScalar(.754).addScaledVector(polar,-.657).normalize();
-   destination.copy(landingCenter).addScaledVector(landingUp,moon.mesh.scale.x*1.045);
-   // Aim along the local tangent, rather than directly at the main globe above the horizon.
-   landingAim.copy(landingCenter).negate().normalize();
-   landingAim.addScaledVector(landingUp,-landingAim.dot(landingUp)).normalize();
-   landingAim.addScaledVector(landingUp,-.12).normalize();
+   configureLandingView(landingCenter,landingUp,moon.mesh.scale.x,destination,landingAim);
    cameraAim.lookAt(destination,labelPosition.copy(destination).add(landingAim),landingUp);
    arrival.setFromRotationMatrix(cameraAim);
    ground.position.copy(landingCenter);
