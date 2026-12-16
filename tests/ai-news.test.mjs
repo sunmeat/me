@@ -362,3 +362,29 @@ test("long exact source URLs remain verifiable and oversize input cannot poison 
   assert.deepEqual(sent.map(item=>item.url),[a.originalUrl]);
   assert.equal(result[a.id].publicationType,"BREAKING NEWS");
 });
+
+test("repairable unsupported numbers are rewritten under the same fact checking contract", async () => {
+  const a = articles[0], s = store();
+  let calls = 0;
+  const result = await edit(s, [a], env, (_url, options) => {
+    const input = JSON.parse(JSON.parse(options.body).messages.at(-1).content);
+    calls++;
+    if (calls === 1) return api({articles:[{...row(a), summary:"The lab spent $900 on the model."}]});
+    assert.equal(input[0].repairReason, "unsupported_number");
+    return api({articles:[row(a)]});
+  });
+  assert.equal(calls, 2);
+  assert.equal(result[a.id].publicationType, "BREAKING NEWS");
+  assert.equal(validate({...row(a), summary:"The lab spent $900 on the model."},a).rejectionCode,"unsupported_number");
+});
+
+test("repair cannot bypass missing evidence or invented references", async () => {
+  const a = articles[0];
+  let calls = 0;
+  const result = await edit(store(), [a], env, () => {
+    calls++;
+    return api({articles:[{...row(a), evidenceConfidence: 20, evidenceReferences:["https://fabricated.example"]}]});
+  });
+  assert.equal(calls,2);
+  assert.equal(result[a.id].publicationType,"REJECTED");
+});
