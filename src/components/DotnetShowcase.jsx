@@ -59,7 +59,7 @@ function ProductCard({product,t,downloads,language}){
 const existingMoonLogos=new Set(["Prism","Pulse","Guard","Morph","Diff"]);
 const moonArt=ecosystemPackages.map(product=>product.published?{
  ...product,
- logo:product.name==="Flux"?product.logo:(existingMoonLogos.has(product.name)?"/nuget-logos/":"/dotnet-universe/")+product.name.toLowerCase()+".webp",
+ logo:["Flux","Synapse"].includes(product.name)?product.logo:(existingMoonLogos.has(product.name)?"/nuget-logos/":"/dotnet-universe/")+product.name.toLowerCase()+".webp",
 }:product);
 
 function ScenePreloader({t}){

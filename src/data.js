@@ -332,11 +332,11 @@ export const SITES = [
     {
         id: "sunmeat-synapse",
         name: "Sunmeat.Synapse",
-        url: "https://github.com/sunmeat/synapse",
-        domain: "github.com/sunmeat/synapse",
+        url: "https://www.nuget.org/packages/Sunmeat.Synapse/",
+        domain: "nuget.org/packages/Sunmeat.Synapse",
         mono: "✳",
         tag: ".NET Library",
-        status: "wip",
+        status: "live",
         desc: "One API. Every intelligence. An open-source .NET library for cloud and local AI models, with streaming, structured output, tool calling, model routing and budget control.",
     },
     {

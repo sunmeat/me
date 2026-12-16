@@ -47,7 +47,7 @@ function SiteCard({site,downloads}) {
     const isMorph = site.id === "sunmeat-morph";
     const isForge = site.id === "sunmeat-forge";
     const catalogCardIndex = packages.findIndex(([name])=>name===catalogCardNames[site.id]);
-    const isLibrary = isPrism || isPulse || isGuard || isDiff || isMorph || isForge || catalogCardIndex!==-1;
+    const isLibrary = isSynapse || isPrism || isPulse || isGuard || isDiff || isMorph || isForge || catalogCardIndex!==-1;
     const libraryLabels = PRISM_COPY[language] || PRISM_COPY.en;
     const prismCopy = catalogCardIndex!==-1 ? [libraryLabels[0], dotnetCopy(language).items[catalogCardIndex][1], libraryLabels[2], libraryLabels[3]] : isForge ? [libraryLabels[0], forgeDescription(language), libraryLabels[2], libraryLabels[3]] : isMorph ? [libraryLabels[0], morphDescription(language), libraryLabels[2], libraryLabels[3]] : isDiff ? [libraryLabels[0], diffDescription(language), libraryLabels[2], libraryLabels[3]] : isGuard ? [libraryLabels[0], guardDescription(language), libraryLabels[2], libraryLabels[3]] : isPulse ? [libraryLabels[0], pulseDescription(language), libraryLabels[2], libraryLabels[3]] : isPrism ? libraryLabels : null;
     const status = isLibrary ? "live" : site.status;

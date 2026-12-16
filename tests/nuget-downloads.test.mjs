@@ -54,3 +54,7 @@ test("public Gallery totals correct stale search values and report their provena
  assert.deepEqual(result.sources,{"sunmeat.nexus":"gallery","sunmeat.prism":"search"});
  assert.ok(Number.isFinite(Date.parse(result.checkedAt)));
 });
+
+test("Synapse is included in the published package download totals",()=>{
+ assert.deepEqual(extractDownloads({data:[{id:"Sunmeat.Synapse",totalDownloads:23}]}),{"sunmeat.synapse":23});
+});

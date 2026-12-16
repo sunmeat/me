@@ -1,3 +1,4 @@
+import {synapseCopy} from "./synapse-copy.js";
 // Descriptions follow the public READMEs; package names and CLI commands are not translated.
 // High Valyrian and Quenya use experimental headings with English technical terminology.
 export const packages = [
@@ -14,7 +15,8 @@ export const packages = [
  ["Vault","vault","1.0.0","▣","#26a7a0"],
  ["Nexus","nexus","1.0.0","↔","#398fdb"],
  ["Portal","portal","1.0.0","▱","#38bdf8"],
- ["Flux","flux","1.0.0","⇋","#bc8cff"]
+ ["Flux","flux","1.0.0","⇋","#bc8cff"],
+ ["Synapse","synapse","1.0.0","✳","#76e3ba"]
 ];
 const copy = {
  it: [
@@ -373,7 +375,8 @@ export function dotnetCopy(language) {
   Vault: vaultCopy[language] || vaultCopy.en,
   Nexus: nexusCopy[language] || nexusCopy.en,
   Portal: (ecosystemExtra[language] || ecosystemExtra.en)[0],
-  Flux: fluxCopy[language] || fluxCopy.en
+  Flux: fluxCopy[language] || fluxCopy.en,
+  Synapse: (ecosystemExtra[language] || ecosystemExtra.en)[3].split("|")[0] + "|" + synapseCopy(language)[1]
  };
  if (language === "hv") extra.Lens = "Gīmigon|.NET vēzos gīmigon, public API ūndegon se UML dārys tegon.";
  if (language === "qya") extra.Lens = "Carmangolë|Á cenda .NET cantannar ar latya API. Á carë UML cantannar ar tengwar.";

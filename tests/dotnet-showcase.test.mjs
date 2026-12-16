@@ -10,21 +10,21 @@ test("all supported languages round-trip through the catalog",()=>{
   assert.equal(getLanguageFromPath(getLanguagePath(lang)),lang);
   const copy=dotnetCopy(lang);
   assert.ok(copy.title&&copy.intro&&copy.home&&copy.explore);
-  assert.equal(copy.items.length,14);
+  assert.equal(copy.items.length,15);
   for(const item of copy.items)assert.ok(item[0]&&item[1]);
  }
 });
 test("all catalog packages appear exactly once",()=>{
- assert.deepEqual(packages.map(p=>p[0]),["Diff","Forge","Guard","Lens","Lens.Raster","Lens.Roslyn","Morph","Prism","Pulse","Signal","Vault","Nexus","Portal","Flux"]);
+ assert.deepEqual(packages.map(p=>p[0]),["Diff","Forge","Guard","Lens","Lens.Raster","Lens.Roslyn","Morph","Prism","Pulse","Signal","Vault","Nexus","Portal","Flux","Synapse"]);
  assert.equal(packages.find(p=>p[0]==="Prism")[2],"1.0.2");
  assert.equal(isDotnetPath("/dotnet/en/extra"),false);
  assert.equal(isDotnetPath("/en"),false);
 });
 
-test("showcase ranks twelve published products without extension cards",async()=>{
+test("showcase ranks thirteen published products without extension cards",async()=>{
  const {featuredNames,featuredPackages,showcaseCopy}=await import("../src/dotnet-showcase-data.js");
- assert.deepEqual(featuredNames,["Prism","Pulse","Nexus","Lens","Guard","Vault","Morph","Forge","Diff","Signal","Portal","Flux"]);
- assert.equal(featuredPackages.length,12);
+ assert.deepEqual(featuredNames,["Prism","Pulse","Nexus","Lens","Guard","Vault","Morph","Forge","Diff","Signal","Portal","Flux","Synapse"]);
+ assert.equal(featuredPackages.length,13);
  for(const p of featuredPackages){
   assert.equal(packages[p.index][0],p.name);
   assert.equal(p.published,true);
@@ -103,11 +103,11 @@ test("Nexus is localized and follows Pulse on the homepage and catalog",async()=
 
  test("roadmap is separate from published NuGet packages and localized",async()=>{
  const {roadmapPackages,ecosystemPackages,featuredPackages,showcaseCopy}=await import("../src/dotnet-showcase-data.js");
- assert.deepEqual(roadmapPackages.map(p=>p.name),["Scribe","Synapse"]);
+ assert.deepEqual(roadmapPackages.map(p=>p.name),["Scribe"]);
  assert.ok(roadmapPackages.every(p=>!p.published&&!p.version));
  assert.equal(ecosystemPackages.length,14);
- assert.equal(featuredPackages.length,12);
- for(const language of SUPPORTED_LANGUAGES){const t=showcaseCopy(language);assert.equal(t.roadmapItems.length,2);assert.ok(t.roadmapItems.every(p=>p[0]&&p[1]));assert.ok(t.development&&t.pause&&t.play&&t.roadmap);}
+ assert.equal(featuredPackages.length,13);
+ for(const language of SUPPORTED_LANGUAGES){const t=showcaseCopy(language);assert.equal(t.roadmapItems.length,1);assert.ok(t.roadmapItems.every(p=>p[0]&&p[1]));assert.ok(t.development&&t.pause&&t.play&&t.roadmap);}
  });
 
 
@@ -361,3 +361,17 @@ test("landing camera keeps the spherical horizon in view at every supported zoom
   }
  }
 });
+
+ test("Synapse is published, localized and retains its original moon index",async()=>{
+ const {featuredPackages,roadmapPackages,ecosystemPackages}=await import("../src/dotnet-showcase-data.js");
+ const p=featuredPackages.find(p=>p.name==="Synapse");
+ assert.ok(p.published);
+ assert.equal(p.version,"1.0.0");
+ assert.equal(ecosystemPackages[13],p);
+ assert.equal(ecosystemPackages[12].name,"Scribe");
+ assert.equal(ecosystemPackages.filter(p=>p.name==="Synapse").length,1);
+ assert.ok(!roadmapPackages.some(p=>p.name==="Synapse"));
+ const descriptions=SUPPORTED_LANGUAGES.map(lang=>dotnetCopy(lang).items[p.index][1]);
+ assert.equal(new Set(descriptions).size,SUPPORTED_LANGUAGES.length);
+ assert.ok(descriptions.every(s=>s.includes(".NET")));
+ });
