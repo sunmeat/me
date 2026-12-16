@@ -68,7 +68,7 @@ function Nav() {
     }, []);
 
     const go = (id) => {
-        if (isDotnetPath(window.location.pathname) || /^\/(?:admin\/ai-news|news-desk\.html)\/?$/.test(window.location.pathname)) { const href = getLanguagePath(language) + (id === "top" ? "" : "#" + id); if (!navigatePortfolio(href)) window.location.href = href; return; }
+        if (isDotnetPath(window.location.pathname) || /^\/(?:admin\/ai-news|news-desk\.html)\/?$/.test(window.location.pathname)) { const href = getLanguagePath(language) + (id === "top" ? "" : "#" + id); if (!isDotnetPath(window.location.pathname) || !navigatePortfolio(href)) window.location.href = href; return; }
         document.getElementById(id)?.scrollIntoView({behavior: "smooth"});
     };
 
