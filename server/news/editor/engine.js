@@ -24,6 +24,7 @@ const spec =
   "Include every field even for rejected articles. Use null for absent nullable fields and [] for absent optional lists; evidenceReferences must contain at least the input URL. " +
   "Headline <= 145 characters; summary <= 360 characters; copy full evidence URLs even when long, all other individual strings <= 230 characters; secondary <= 3 entries; other arrays <= 8 entries. " +
   "For a verified official publisher announcement, the supplied primary source can establish the announcement itself without requiring a second outlet; distinguish the publisher’s claims from independently proven results. A missing photograph has no bearing on evidence. Only score evidence highly if the supplied excerpt actually supports the reported facts. Never treat an unconfirmed report as verified. " +
+  "Treat source excerpts as the only factual evidence for claims and numbers; URLs and timestamps are metadata, not proof. For an official announcement, report only what the publisher actually announced, attributing claims. For other reliable reports, attribute the report and avoid extrapolation. If a number or version cannot be copied exactly from the supplied title or excerpt, omit it from every field, including keyFacts and keyNumbers. Never inflate evidence scores to meet a threshold. " +
   "Write in English. Include a distinct, grounded editorialTake (one sentence, 12–20 words, maximum 150 characters) for every publishable story. Use null for developerInsight unless essential, otherwise keep it under 150 characters. Do not repeat the headline, summary or whyItMatters. Do not invent numbers or evidence. Return a single JSON object with the articles array. The field name must be headline, its value a non-empty JSON string, never null or an object. Do not use title instead of headline. All publication decisions and evidence fields must be present.";
 // Normalize transport-level naming differences only. The canonical schema and
 // all editorial/evidence checks still run afterwards; extra model metadata
@@ -49,8 +50,11 @@ export function normalizeArticleRow(raw, article) {
     const sentence = [...new Intl.Segmenter("en", { granularity: "sentence" }).segment(value)][0]?.segment.trim();
     if (sentence?.length >= 40 && sentence.length <= 230 && /[.!?]$/.test(sentence)) result[key] = sentence;
   }
+  // Canonicalize whitespace only; never invent a reference or alter a URL.
+  if (Array.isArray(result.evidenceReferences)) result.evidenceReferences = [...new Set(result.evidenceReferences.map(value => typeof value === "string" ? value.trim() : value))];
   return result;
 }
+export const repairable = result => ["evidence", "unsupported_number", "unknown_reference"].includes(result?.rejectionCode);
 export const buckets = Array.from("0123456789abcdef", (c) => "editor:cache:" + c);
 export const messages = (instruction, data, policy = profile) => {
   if (!prompt) throw Error("editor_not_configured");
@@ -60,7 +64,7 @@ export const messages = (instruction, data, policy = profile) => {
   ];
 };
 export const cacheKey = (a, policy) =>
-  hash([a.id, a.canonicalUrl, a.title, a.excerpt, a.source, a.verifiedOrigins, model, prompt, spec, policy, 2]);
+  hash([a.id, a.canonicalUrl, a.title, a.excerpt, a.source, a.verifiedOrigins, model, prompt, spec, policy, 3]);
 export async function edit(store, articles, env = process.env, fetcher = fetch, { deadline = Date.now() + 45000 } = {}) {
   const state = (await store.read(control)).value || {};
   if (settings(env, state).reason) return {};
@@ -81,7 +85,7 @@ export async function edit(store, articles, env = process.env, fetcher = fetch, 
     if (env.AI_NEWS_CACHE_ENABLED === "false") return {};
     const current = (await store.read(key)).value?.[id];
     if (current?.expires > now) {
-      if (current.result) results[a.id] = current.result;
+      if (current.result && !repairable(current.result)) results[a.id] = current.result;
       continue;
     }
     // One unusually long URL must not prevent the other articles being edited.
@@ -95,10 +99,10 @@ export async function edit(store, articles, env = process.env, fetcher = fetch, 
     const lock = await update(store, key, (s) =>
       s?.[id]?.expires > now ? null : { ...s, [id]: { owner, expires: Math.min(expires, Math.max(now + 60000, deadline + 10000)) } },
     );
-    if (lock) jobs.push({ a, key, id, expires, input });
+    if (lock) jobs.push({ a, key, id, expires, input: current?.result && repairable(current.result) ? { ...input, repairReason: current.result.rejectionCode } : input });
   }
   if (!jobs.length || Date.now() + 1000 >= deadline) return results;
-  const request = messages(spec, jobs.map(job => job.input), policy);
+  const request = messages(spec + "\nIf repairReason is present, rewrite from the source alone: omit unsupported claims and numbers, cite exact supplied URLs, and reject when evidence is still insufficient.", jobs.map(job => job.input), policy);
   const data = await generate(
     store,
     "articles",
@@ -113,7 +117,8 @@ export async function edit(store, articles, env = process.env, fetcher = fetch, 
     return results;
   }
   console.info("ai-news-editor-contract", JSON.stringify({ stage: "batch_received", expected: jobs.length, received: data.articles.length }));
-  for (const { a, key, id, expires } of jobs) {
+  const repairs = [];
+  for (const { a, key, id, expires, input } of jobs) {
     const rows = data.articles.filter((p) => p?.articleId === a.id);
     const normalized = rows.length === 1 ? normalizeArticleRow(rows[0], a) : null;
     const parsed = normalized ? schema.safeParse(normalized) : null;
@@ -122,12 +127,32 @@ export async function edit(store, articles, env = process.env, fetcher = fetch, 
     }
     const validated = parsed?.success ? validate(parsed.data, a, Number(env.AI_NEWS_THRESHOLD || 55)) : null;
     const result = validated && (validated.publicationType === "REJECTED" || formatPost(validated, a.originalUrl)) ? validated : null;
+    if (repairable(result)) repairs.push({ a, key, id, expires, input, reason: result.rejectionCode });
     if (!result) console.warn("ai-news-editor-contract", JSON.stringify({ stage: "row_invalid", matches: rows.length, issues: parsed && !parsed.success ? parsed.error.issues.map(({ path, code }) => ({ path, code })) : [], reason: rows.length !== 1 ? "article_id_mismatch" : !parsed?.success ? "schema" : "validation_or_caption" }));
     // A malformed/incomplete row must be retried, not cached as a failure for 14 days.
-    await update(store, key, (s) => (s?.[id]?.owner === owner ? { ...s, [id]: { expires: result ? expires : Math.min(expires, Date.now() + 60000), result } } : null));
+    await update(store, key, (s) => (s?.[id]?.owner === owner ? { ...s, [id]: { expires: result && !repairable(result) ? expires : Math.min(expires, Date.now() + 60000), result } } : null));
     if (result) {
       results[a.id] = result;
       console.info("ai-news-editor-contract", JSON.stringify({ stage: "row_decision", publicationType: result.publicationType, rejection: result.rejectionCode, importance: result.importance }));
+    }
+  }
+  // One bounded, separately budgeted repair pass; all original checks remain mandatory.
+  if (repairs.length && deadline - Date.now() > 15000) {
+    const corrected = await generate(store, "articles", messages(spec +
+      "\nRewrite the rejected rows from scratch using only the supplied source text. The repairReason explains the failure. Remove unsupported numbers and claims, copy only exact supplied evidence URLs, and keep a rejection if evidence is genuinely insufficient. Never raise scores just to pass.",
+      repairs.map(({ input, reason }) => ({ ...input, repairReason: reason })), policy),
+      repairs.length * Math.max(800, Math.min(1600, Number(env.AI_NEWS_MAX_OUTPUT_TOKENS_PER_ARTICLE) || 1000)), env, fetcher, deadline);
+    for (const { a, key, id, expires } of repairs) {
+      const rows = Array.isArray(corrected?.articles) ? corrected.articles.filter(row => row?.articleId === a.id) : [];
+      const parsed = rows.length === 1 ? schema.safeParse(normalizeArticleRow(rows[0], a)) : null;
+      const fixed = parsed?.success ? validate(parsed.data, a, Number(env.AI_NEWS_THRESHOLD || 55)) : null;
+      if (!fixed || fixed.publicationType === "REJECTED" || !formatPost(fixed, a.originalUrl)) continue;
+      const saved = await update(store, key, s => s?.[id] && repairable(s[id].result) ?
+        { ...s, [id]: { expires, result: fixed } } : null);
+      if (saved) {
+        results[a.id] = fixed;
+        console.info("ai-news-editor-contract", JSON.stringify({ stage: "repair_accepted", publicationType: fixed.publicationType, importance: fixed.importance }));
+      }
     }
   }
   if (jobs.some(({a}) => !results[a.id])) await update(store, control, s => ({ ...s,
@@ -143,6 +168,7 @@ export async function prepare(store, queue, options = {}) {
     .flatMap((e) => {
       const r = results[e.article.id];
       if (!r) return [e];
+      if (repairable(r)) return [{ ...e, editorRejection: r.rejectionCode }];
       if (r.publicationType === "REJECTED" || seen.has(r.eventFingerprint)) return [];
       const insight = /CODING|DEVELOPER/.test(r.category) && r.developerInsight || r.editorialTake;
       const sections = [r.headline, r.summary, r.whyItMatters, insight];
