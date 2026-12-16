@@ -34,3 +34,12 @@ test("unknown language and loading fallback use a neutral avatar, never another 
     assert.notEqual(getEditionPhotoUrl("uk"), getEditionPhotoUrl("en"));
     assert.equal(getEditionPhotoUrl("fr"), AVATAR_URL);
 });
+
+test("Japanese edition uses an ASCII URL for the original artwork", async () => {
+    const {readFile} = await import("node:fs/promises");
+    assert.equal(getEditionPhotoUrl("ja"), "/tokyo-neon-samurai.png");
+    const original = await readFile(new URL("../public/Неоновый самурай среди дождливого Токио.png", import.meta.url));
+    const alias = await readFile(new URL("../public/tokyo-neon-samurai.png", import.meta.url));
+    assert.ok(alias.length > 1000);
+    assert.deepEqual(alias, original);
+});

@@ -24,10 +24,10 @@ export interface TierConfig {
 }
 
 export const TIERS: readonly TierConfig[] = [
-  { particles: 55, dprCap: 1, rainStep: 2, rainLen: 0.55, pulses: 4 },
-  { particles: 95, dprCap: 1, rainStep: 1, rainLen: 0.8, pulses: 8 },
-  { particles: 150, dprCap: 1.5, rainStep: 1, rainLen: 1, pulses: 16 },
-  { particles: 210, dprCap: 2, rainStep: 1, rainLen: 1.15, pulses: 28 },
+  { particles: 48, dprCap: 1, rainStep: 3, rainLen: 0.55, pulses: 4 },
+  { particles: 80, dprCap: 1, rainStep: 2, rainLen: 0.75, pulses: 8 },
+  { particles: 120, dprCap: 1, rainStep: 1, rainLen: 0.9, pulses: 12 },
+  { particles: 150, dprCap: 1, rainStep: 1, rainLen: 1, pulses: 16 },
 ];
 
 /** Highest tier a device may reach. Touch devices and weak CPUs stay at medium. */
@@ -40,14 +40,14 @@ export function deviceCap(hasFinePointer: boolean, cores: number, memoryGb?: num
 
 /** Start one step below the cap (at most "high"); the controller promotes when it is safe. */
 export function startTier(cap: Tier): Tier {
-  return Math.min(cap, 2) as Tier;
+  return Math.min(cap, 1) as Tier;
 }
 
-export const WINDOW_FRAMES = 90;   // frames per measurement window
-export const SLOW_MS = 27;         // window average above this is "slow" (below ~37 fps)
-export const FAST_MS = 19;         // window average below this is "healthy" (about 55+ fps at 60 Hz)
-export const DOWN_WINDOWS = 2;     // consecutive slow windows before dropping a tier
-export const UP_WINDOWS = 5;       // consecutive healthy windows before promoting (about 7 s at 60 fps)
+export const WINDOW_FRAMES = 45;   // frames per measurement window
+export const SLOW_MS = 21;         // window average above this is "slow" (below ~37 fps)
+export const FAST_MS = 17.5;         // window average below this is "healthy" (about 55+ fps at 60 Hz)
+export const DOWN_WINDOWS = 1;     // consecutive slow windows before dropping a tier
+export const UP_WINDOWS = 12;       // consecutive healthy windows before promoting (about 7 s at 60 fps)
 export const UP_WINDOWS_MAX = 40;  // back-off ceiling after failed promotions
 const STALL_MS = 250;              // longer frames are tab switches or debugger pauses, not load
 const SETTLE_FRAMES = 2;           // frames ignored after a rebuild (atlas and particles are rebuilt)

@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {useCallback, useState} from "react";
 import {AVATAR_URL} from "../photo-editions.js";
 
 // The parent keys this component by edition and source. A new language starts
@@ -18,16 +18,24 @@ export default function PhotoDisplay({src, alt, fullscreen = false}) {
         }
     };
 
+    const japanese = src === "/tokyo-neon-samurai.png";
+    // A cached image may already be decoded by the time React attaches its listener.
+    const syncImage = useCallback((img) => {
+        if (img?.complete && img.naturalWidth > 0) setLoaded(true);
+    }, []);
+
     return (
         <span className={"photo-display" + (fullscreen ? " photo-display--fullscreen" : "") + (loaded ? " is-loaded" : "")}>
             {!unavailable && (
                 <img
                     className="photo-display__image"
+                    ref={japanese ? syncImage : undefined}
                     src={actualSrc}
                     alt={alt}
                     width="512"
                     height="512"
-                    loading={fullscreen ? "eager" : "lazy"}
+                    loading={fullscreen || japanese ? "eager" : "lazy"}
+                    fetchPriority={japanese ? "high" : "auto"}
                     decoding="async"
                     onLoad={() => setLoaded(true)}
                     onError={handleError}

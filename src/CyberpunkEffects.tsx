@@ -27,8 +27,8 @@ const GLYPH_FONT = '"MS Gothic","Noto Sans Mono CJK JP","Hiragino Kaku Gothic Pr
 const HEADINGS = ".page h1, .page h2";
 const INTERACTIVE = "a,button,summary,select,label,input,textarea,[role=button],.app-card,.site-card,.repo-card,.skill-card";
 // Reading surfaces stay free of the magnetic swarm and its foreground trails.
-const QUIET_SURFACES = ".terminal,.advisor-chat,.advisor-result,.language-switcher__menu,input,textarea";
-const QUIET_MASKS = ".terminal,.advisor-chat,.advisor-result,.language-switcher__menu";
+const QUIET_SURFACES = ".advisor-chat,.advisor-result,.language-switcher__menu,input,textarea,.photo-lightbox";
+const QUIET_MASKS = ".advisor-chat,.advisor-result,.language-switcher__menu,.about-card__photo-wrap";
 const SHADES = 7; // 0 = glowing head, 1..6 = fading trail
 // Neural magnetic swarm (px). Zones: core < CORE_R, swarm < SWARM_R, magnetic influence < INFLUENCE_R.
 const CORE_R = 35;
@@ -125,7 +125,7 @@ export function CyberpunkEffects() {
       const RING_RATE = 75; // 1/s: ~13 ms time constant, ring settles within 2-3 frames
       let pointerSeen = false;
       let overQuietSurface = false;
-      let raf = 0, last = 0;
+      let raf = 0, last = 0, lastRain = 0;
       let columns: Column[] = [];
       let atlas: HTMLCanvasElement | null = null;
       const dotSprites: HTMLCanvasElement[] = [];
@@ -244,7 +244,7 @@ export function CyberpunkEffects() {
       };
 
       const buildParticles = () => {
-        const target = Math.min(cfg.particles, Math.floor((W * H) / 9000));
+        const target = Math.min(cfg.particles, Math.max(hasCursor ? 48 : 20, Math.floor((W * H) / 11000)));
         cap = target + 40; // headroom for click bursts
         px = new Float32Array(cap); py = new Float32Array(cap); pvx = new Float32Array(cap); pvy = new Float32Array(cap);
         plife = new Float32Array(cap); pmax = new Float32Array(cap); psize = new Float32Array(cap); phue = new Uint8Array(cap);
@@ -357,12 +357,12 @@ export function CyberpunkEffects() {
       let quietRects: Array<{ x: number; y: number; width: number; height: number }> = [];
       let lastQuietMeasure = -Infinity;
       const clearQuietSurfaces = (time: number) => {
-        if (time - lastQuietMeasure >= 100) {
+        if (time - lastQuietMeasure >= 250) {
           lastQuietMeasure = time;
           quietRects = Array.from(document.querySelectorAll<HTMLElement>(QUIET_MASKS), el => {
             const rect = el.getBoundingClientRect();
             return { x: rect.left - 8, y: rect.top - 8, width: rect.width + 16, height: rect.height + 16 };
-          });
+          }).filter(rect => rect.x < W && rect.y < H && rect.x + rect.width > 0 && rect.y + rect.height > 0);
         }
         for (const rect of quietRects) fctx.clearRect(rect.x, rect.y, rect.width, rect.height);
       };
@@ -372,7 +372,8 @@ export function CyberpunkEffects() {
         const w = window.innerWidth, h = window.innerHeight;
         if (!force && W && Math.abs(w - W) < 2 && Math.abs(h - H) < 150) return;
         W = w; H = h;
-        dpr = Math.min(window.devicePixelRatio || 1, cfg.dprCap);
+        // The full-screen effect is deliberately rendered at CSS-pixel resolution.
+        dpr = Math.min(window.devicePixelRatio || 1, cfg.dprCap, 1);
         fontSize = W < 600 ? 14 : 16;
         pad = 3;
         cell = fontSize + pad * 2;
@@ -388,6 +389,7 @@ export function CyberpunkEffects() {
         buildColumns();
         buildParticles();
         lastQuietMeasure = -Infinity;
+        lastRain = 0;
         if (reduced) renderStatic();
       };
 
@@ -403,7 +405,7 @@ export function CyberpunkEffects() {
       const frame = (t: number) => {
         raf = requestAnimationFrame(frame);
         const rawMs = t - last;
-        const dtMs = Math.min(rawMs, 64); // physics never sees a long frame as one huge step
+        const dtMs = Math.min(rawMs, 100); // physics never sees a long frame as one huge step
         last = t;
         const dt = dtMs / 1000;
 
@@ -430,9 +432,14 @@ export function CyberpunkEffects() {
         }
         pmx = mx; pmy = my;
 
-        ctx.clearRect(0, 0, W, H);
+        // Rain does not need the same refresh rate as the interactive swarm.
+        if (!lastRain || t - lastRain >= 1000 / 24 - 2) {
+          const rainDt = lastRain ? Math.min((t - lastRain) / 1000, .12) : dt;
+          lastRain = t;
+          ctx.clearRect(0, 0, W, H);
+          drawRain(rainDt);
+        }
         fctx.clearRect(0, 0, W, H);
-        drawRain(dt);
         drawParticles(dt);
         clearQuietSurfaces(t);
 
@@ -446,6 +453,7 @@ export function CyberpunkEffects() {
       const startLoop = () => {
         if (raf || reduced || document.hidden) return;
         last = performance.now();
+        lastRain = 0;
         pmx = mx; pmy = my; cvx = cvy = 0;
         perf.reset();
         raf = requestAnimationFrame(frame);
@@ -505,17 +513,21 @@ export function CyberpunkEffects() {
       });
 
       // ---------- glitch headings ----------
+      const headingText = new WeakMap<HTMLElement,string>();
       const decorate = () => {
         document.querySelectorAll<HTMLElement>(HEADINGS).forEach(el => {
-          // innerText keeps <br> line breaks, so the ghost copy wraps exactly like the heading.
-          const text = (el.innerText ?? el.textContent ?? "").replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
+          // Avoid forced layout reads on every news, translation or chat update.
+          const raw = el.textContent ?? "";
+          if (headingText.get(el) === raw) return;
+          headingText.set(el, raw);
+          const text = (el.innerText ?? raw).replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
           if (!text) return;
           if (el.dataset.cyberText !== text) el.dataset.cyberText = text;
           el.classList.add("cyber-glitch");
         });
       };
       let decorateTimer = 0;
-      const scheduleDecorate = () => { window.clearTimeout(decorateTimer); decorateTimer = window.setTimeout(decorate, 80); };
+      const scheduleDecorate = () => { window.clearTimeout(decorateTimer); decorateTimer = window.setTimeout(decorate, 250); };
       const content = document.getElementById("root") ?? document.body;
       const headingObserver = new MutationObserver(scheduleDecorate);
       headingObserver.observe(content, { childList: true, subtree: true, characterData: true });

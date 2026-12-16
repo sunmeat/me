@@ -269,3 +269,53 @@
  :root[data-jp-cyberpunk="cyberpunk"] :is(.app-card,.site-card,.repo-card,.skill-card):hover{transform:none}
  :root[data-jp-cyberpunk="cyberpunk"] .cyber-canvas--front{display:none}
 }
+
+/* Keep interactive motion independent of expensive decorative paints. */
+:root[data-jp-cyberpunk="cyberpunk"] body::before {
+ inset:0; animation:none; will-change:auto;
+}
+:root[data-jp-cyberpunk="cyberpunk"] body::after {
+ /* A full-viewport overlay above two animated canvases is costly on integrated GPUs. */
+ display:none;
+}
+:root[data-jp-cyberpunk="cyberpunk"] .page::before {
+ background-image:repeating-linear-gradient(0deg,transparent 0 3px,rgba(0,240,255,.035) 3px 4px);
+ mask-image:none;opacity:.45;
+}
+:root[data-jp-cyberpunk="cyberpunk"] .cyber-canvas {
+ contain:strict; transform:translateZ(0);
+}
+:root[data-jp-cyberpunk="cyberpunk"] .cyber-shapes {
+ contain:strict;
+}
+:root[data-jp-cyberpunk="cyberpunk"] .cyber-shape {
+ animation:none;will-change:auto;opacity:.25;
+}
+:root[data-jp-cyberpunk="cyberpunk"] h2 {
+ animation:none;text-shadow:none;
+}
+:root[data-jp-cyberpunk="cyberpunk"] h2.cyber-glitch::before,
+:root[data-jp-cyberpunk="cyberpunk"] h2.cyber-glitch::after {
+ animation:none;display:none;
+}
+:root[data-jp-cyberpunk="cyberpunk"] .nav--scrolled {
+ backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+:root[data-jp-cyberpunk="cyberpunk"][data-winter] .winter-air-flake:nth-child(n+21) {
+ display:none;
+}
+:root[data-jp-cyberpunk="cyberpunk"][data-winter] .winter-garland-bulb:nth-child(2n) i {
+ animation:none;
+}
+:root[data-jp-cyberpunk="cyberpunk"] .about-card__photo-wrap .photo-display__image {
+ filter:none;transition:none;
+}
+:root[data-jp-cyberpunk="cyberpunk"] .photo-display__placeholder {
+ animation:none;
+}
+:root[data-jp-cyberpunk="cyberpunk"] .photo-lightbox {
+ backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+@media(prefers-reduced-motion:reduce) {
+ :root[data-jp-cyberpunk="cyberpunk"] body::before { display:none; }
+}
