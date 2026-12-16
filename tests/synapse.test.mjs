@@ -9,7 +9,7 @@ test("Synapse is card 18, localized and linked to the published NuGet package", 
     const site = SITES[17];
     assert.equal(site.id, "sunmeat-synapse");
     assert.equal(SITES[16].id, "sunmeat-diff");
-    assert.equal(SITES[18].id, "sunmeat-morph");
+    assert.equal(SITES[18].id, "sunmeat-scribe");
     assert.equal(SITES.filter(s => s.id === site.id).length, 1);
     assert.equal(site.url, SYNAPSE_URL);
     assert.equal(site.url, "https://www.nuget.org/packages/Sunmeat.Synapse/");

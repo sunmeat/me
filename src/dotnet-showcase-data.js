@@ -1,7 +1,7 @@
 import {packages,dotnetCopy,ecosystemExtra} from "./dotnet-copy.js";
 
 // Editorial order: featured libraries first, then the remaining tools.
-export const featuredNames=["Prism","Pulse","Nexus","Lens","Guard","Vault","Morph","Forge","Diff","Signal","Portal","Flux","Synapse"];
+export const featuredNames=["Prism","Pulse","Nexus","Lens","Guard","Vault","Morph","Forge","Diff","Signal","Portal","Flux","Synapse","Scribe"];
 const features={
  Prism:"JSON · XML · YAML · TOML · CBOR",
  Pulse:"Console · Files · Structured events",
@@ -15,7 +15,8 @@ const features={
  Signal:"Routing · Scheduling · SQLite",
  Portal:"Streams · SHA-256 · Backup",
  Flux:"Mediator · CQRS · Event Bus",
- Synapse:"AI · Models · Routing"
+ Synapse:"AI · Models · Routing",
+ Scribe:"PDF · DOCX · XLSX · PPTX"
 };
 export const featuredPackages=featuredNames.map(name=>{
  const index=packages.findIndex(p=>p[0]===name);
@@ -24,11 +25,9 @@ export const featuredPackages=featuredNames.map(name=>{
  logo:"https://api.nuget.org/v3-flatcontainer/sunmeat."+id.toLowerCase()+"/"+version+"/icon",
  fallback:"https://raw.githubusercontent.com/sunmeat/"+repo+"/main/docs/"+repo+".png"};
 });
-export const roadmapPackages=[
- {name:"Scribe",repo:"scribe",icon:"▤",color:"#e5a76c",features:"PDF · DOCX · XLSX",roadmapIndex:1,published:false}
-];
-// Preserve the existing orbital indices: Scribe precedes Synapse.
-export const ecosystemPackages=[...featuredPackages.slice(0,-1),...roadmapPackages,featuredPackages.at(-1)];
+export const roadmapPackages=[];
+// Keep orbital identities and materials stable; catalog order is independent.
+export const ecosystemPackages=[...featuredPackages.slice(0,-2),featuredPackages.at(-1),featuredPackages.at(-2)];
 // UI strings, including donation and footer, for every selectable language.
 const ui={
  it:["Realizzato con","Sostieni economicamente","Software indipendente, per tutti.","Se questi strumenti ti aiutano, il tuo contributo sostiene il loro sviluppo.","Copia comando","Copiato","Estensioni","Inizia a sviluppare","Open source"],
@@ -121,5 +120,5 @@ export function showcaseCopy(language){
  const [loadingTitle,loadingText,loadingError]=sceneLoaderCopy[language]||sceneLoaderCopy.en;
  const [built,donate,supportTitle,supportText,copy,copied,extensions,start,open]=ui[language]||ui.en;
  const additional=ecosystemExtra[language]||ecosystemExtra.en;
- return {...dotnetCopy(language),title:ecosystemTitles[language]||ecosystemTitles.en,roadmapItems:[additional[1]].map(s=>s.split("|")),development:additional[4],roadmap:additional[5],pause:additional[6],play:additional[7],libraryLabel:libraryLabels[language]||libraryLabels.en,loadingTitle,loadingText,loadingError,built,donate,supportTitle,supportText,copy,copied,extensions,start,open};
+ return {...dotnetCopy(language),title:ecosystemTitles[language]||ecosystemTitles.en,roadmapItems:roadmapPackages.map(p=>additional[p.roadmapIndex].split("|")),development:additional[4],roadmap:additional[5],pause:additional[6],play:additional[7],libraryLabel:libraryLabels[language]||libraryLabels.en,loadingTitle,loadingText,loadingError,built,donate,supportTitle,supportText,copy,copied,extensions,start,open};
 }

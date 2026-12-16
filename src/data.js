@@ -340,6 +340,16 @@ export const SITES = [
         desc: "One API. Every intelligence. An open-source .NET library for cloud and local AI models, with streaming, structured output, tool calling, model routing and budget control.",
     },
     {
+        id: "sunmeat-scribe",
+        name: "Sunmeat.Scribe",
+        url: "https://www.nuget.org/packages/Sunmeat.Scribe/1.0.0",
+        domain: "nuget.org/packages/Sunmeat.Scribe",
+        mono: "▤",
+        tag: ".NET Library",
+        status: "live",
+        desc: "Your data. Beautiful documents. Generate PDF, DOCX, XLSX, PPTX, HTML, Markdown, CSV and TSV, with templates, charts, certificates and reports through one .NET package.",
+    },
+    {
         id: "sunmeat-morph",
         name: "Sunmeat.Morph",
         url: "https://www.nuget.org/packages/Sunmeat.Morph/1.0.0",

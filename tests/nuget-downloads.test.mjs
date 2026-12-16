@@ -58,3 +58,7 @@ test("public Gallery totals correct stale search values and report their provena
 test("Synapse is included in the published package download totals",()=>{
  assert.deepEqual(extractDownloads({data:[{id:"Sunmeat.Synapse",totalDownloads:23}]}),{"sunmeat.synapse":23});
 });
+
+test("Scribe uses real NuGet download totals",()=>{
+ assert.deepEqual(extractDownloads({data:[{id:"Sunmeat.Scribe",totalDownloads:17}]}),{"sunmeat.scribe":17});
+});

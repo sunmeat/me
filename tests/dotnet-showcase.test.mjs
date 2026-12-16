@@ -10,21 +10,21 @@ test("all supported languages round-trip through the catalog",()=>{
   assert.equal(getLanguageFromPath(getLanguagePath(lang)),lang);
   const copy=dotnetCopy(lang);
   assert.ok(copy.title&&copy.intro&&copy.home&&copy.explore);
-  assert.equal(copy.items.length,15);
+  assert.equal(copy.items.length,16);
   for(const item of copy.items)assert.ok(item[0]&&item[1]);
  }
 });
 test("all catalog packages appear exactly once",()=>{
- assert.deepEqual(packages.map(p=>p[0]),["Diff","Forge","Guard","Lens","Lens.Raster","Lens.Roslyn","Morph","Prism","Pulse","Signal","Vault","Nexus","Portal","Flux","Synapse"]);
+ assert.deepEqual(packages.map(p=>p[0]),["Diff","Forge","Guard","Lens","Lens.Raster","Lens.Roslyn","Morph","Prism","Pulse","Signal","Vault","Nexus","Portal","Flux","Synapse","Scribe"]);
  assert.equal(packages.find(p=>p[0]==="Prism")[2],"1.0.2");
  assert.equal(isDotnetPath("/dotnet/en/extra"),false);
  assert.equal(isDotnetPath("/en"),false);
 });
 
-test("showcase ranks thirteen published products without extension cards",async()=>{
+test("showcase ranks fourteen published products without extension cards",async()=>{
  const {featuredNames,featuredPackages,showcaseCopy}=await import("../src/dotnet-showcase-data.js");
- assert.deepEqual(featuredNames,["Prism","Pulse","Nexus","Lens","Guard","Vault","Morph","Forge","Diff","Signal","Portal","Flux","Synapse"]);
- assert.equal(featuredPackages.length,13);
+ assert.deepEqual(featuredNames,["Prism","Pulse","Nexus","Lens","Guard","Vault","Morph","Forge","Diff","Signal","Portal","Flux","Synapse","Scribe"]);
+ assert.equal(featuredPackages.length,14);
  for(const p of featuredPackages){
   assert.equal(packages[p.index][0],p.name);
   assert.equal(p.published,true);
@@ -101,13 +101,13 @@ test("Nexus is localized and follows Pulse on the homepage and catalog",async()=
  assert.match(readFileSync("src/components/DotnetShowcase.jsx","utf8"),/product.published&&<CopyCommand/);
 });
 
- test("roadmap is separate from published NuGet packages and localized",async()=>{
+ test("all fourteen libraries are in the release catalog and roadmap is empty",async()=>{
  const {roadmapPackages,ecosystemPackages,featuredPackages,showcaseCopy}=await import("../src/dotnet-showcase-data.js");
- assert.deepEqual(roadmapPackages.map(p=>p.name),["Scribe"]);
+ assert.deepEqual(roadmapPackages,[]);
  assert.ok(roadmapPackages.every(p=>!p.published&&!p.version));
  assert.equal(ecosystemPackages.length,14);
- assert.equal(featuredPackages.length,13);
- for(const language of SUPPORTED_LANGUAGES){const t=showcaseCopy(language);assert.equal(t.roadmapItems.length,1);assert.ok(t.roadmapItems.every(p=>p[0]&&p[1]));assert.ok(t.development&&t.pause&&t.play&&t.roadmap);}
+ assert.equal(featuredPackages.length,14);
+ for(const language of SUPPORTED_LANGUAGES){const t=showcaseCopy(language);assert.equal(t.roadmapItems.length,0);assert.ok(t.roadmapItems.every(p=>p[0]&&p[1]));assert.ok(t.development&&t.pause&&t.play&&t.roadmap);}
  });
 
 
@@ -374,4 +374,27 @@ test("landing camera keeps the spherical horizon in view at every supported zoom
  const descriptions=SUPPORTED_LANGUAGES.map(lang=>dotnetCopy(lang).items[p.index][1]);
  assert.equal(new Set(descriptions).size,SUPPORTED_LANGUAGES.length);
  assert.ok(descriptions.every(s=>s.includes(".NET")));
+ });
+
+ test("Scribe is published after Synapse in the catalog and retains its original orbit",async()=>{
+ const {SITES}=await import("../src/data.js");
+ const {featuredPackages,ecosystemPackages,roadmapPackages}=await import("../src/dotnet-showcase-data.js");
+ const {readFileSync}=await import("node:fs");
+ const p=featuredPackages.at(-1);
+ assert.equal(p.name,"Scribe");
+ assert.equal(featuredPackages.at(-2).name,"Synapse");
+ assert.equal(p.version,"1.0.0");
+ assert.equal(p.published,true);
+ assert.equal(ecosystemPackages[12],p);
+ assert.equal(roadmapPackages.length,0);
+ const index=SITES.findIndex(site=>site.id==="sunmeat-scribe");
+ assert.equal(index,18);
+ assert.equal(SITES[index-1].id,"sunmeat-synapse");
+ assert.equal(SITES[index].url,"https://www.nuget.org/packages/Sunmeat.Scribe/1.0.0");
+ assert.equal(SITES[index].status,"live");
+ assert.equal(SITES.filter(site=>site.id==="sunmeat-scribe").length,1);
+ const descriptions=SUPPORTED_LANGUAGES.map(lang=>dotnetCopy(lang).items[p.index][1]);
+ assert.equal(new Set(descriptions).size,SUPPORTED_LANGUAGES.length);
+ assert.ok(descriptions.every(s=>s.includes(".NET")&&s.includes("PDF")&&s.includes("PPTX")));
+ assert.match(readFileSync("src/components/Sitecard.jsx","utf8"),/"sunmeat-scribe":"Scribe"/);
  });

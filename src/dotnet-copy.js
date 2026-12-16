@@ -16,7 +16,8 @@ export const packages = [
  ["Nexus","nexus","1.0.0","↔","#398fdb"],
  ["Portal","portal","1.0.0","▱","#38bdf8"],
  ["Flux","flux","1.0.0","⇋","#bc8cff"],
- ["Synapse","synapse","1.0.0","✳","#76e3ba"]
+ ["Synapse","synapse","1.0.0","✳","#76e3ba"],
+ ["Scribe","scribe","1.0.0","▤","#e5a76c"]
 ];
 const copy = {
  it: [
@@ -367,6 +368,23 @@ export const fluxCopy = {
  "qya": "Tengwar ar CQRS|Minë .NET API: á menta typed commands ar queries, á cama streaming results ar á nyarna local events. Pipeline behaviors ar dependency injection."
 };
 
+export const scribeCopy = {
+ "it": "Generazione di documenti|Genera PDF, DOCX, XLSX, PPTX, HTML, Markdown, CSV e TSV, con modelli, grafici, certificati e report in un unico pacchetto .NET.",
+ "en": "Document generation and processing|Generate PDF, DOCX, XLSX, PPTX, HTML, Markdown, CSV and TSV, with templates, charts, certificates and reports through one .NET package.",
+ "uk": "Створення та обробка документів|Створюйте PDF, DOCX, XLSX, PPTX, HTML, Markdown, CSV і TSV, використовуйте шаблони, діаграми, сертифікати та звіти в одному пакеті .NET.",
+ "fr": "Création et traitement de documents|Générez PDF, DOCX, XLSX, PPTX, HTML, Markdown, CSV et TSV, avec modèles, graphiques, certificats et rapports dans un seul package .NET.",
+ "de": "Dokumenterstellung und -verarbeitung|Erstellen Sie PDF, DOCX, XLSX, PPTX, HTML, Markdown, CSV und TSV mit Vorlagen, Diagrammen, Zertifikaten und Berichten in einem .NET-Paket.",
+ "es": "Generación y procesamiento de documentos|Genera PDF, DOCX, XLSX, PPTX, HTML, Markdown, CSV y TSV con plantillas, gráficos, certificados e informes en un único paquete .NET.",
+ "pt-BR": "Geração e processamento de documentos|Gere PDF, DOCX, XLSX, PPTX, HTML, Markdown, CSV e TSV com modelos, gráficos, certificados e relatórios em um único pacote .NET.",
+ "zh": "文档生成与处理|通过一个 .NET 包生成 PDF、DOCX、XLSX、PPTX、HTML、Markdown、CSV 和 TSV，支持模板、图表、证书和报告。",
+ "ja": "文書生成と処理|単一の .NET パッケージで PDF、DOCX、XLSX、PPTX、HTML、Markdown、CSV、TSV を生成し、テンプレート、グラフ、証明書、レポートを利用できます。",
+ "ko-KP": "문서 생성과 처리|하나의 .NET 패키지로 PDF, DOCX, XLSX, PPTX, HTML, Markdown, CSV, TSV를 생성하며 형판, 도표, 증명서와 보고서를 지원합니다.",
+ "ar": "إنشاء المستندات ومعالجتها|أنشئ ملفات PDF وDOCX وXLSX وPPTX وHTML وMarkdown وCSV وTSV مع القوالب والمخططات والشهادات والتقارير ضمن حزمة .NET واحدة.",
+ "sa": "दस्तावेजनिर्माणं संसाधनं च|एकेन .NET संकुलेन PDF, DOCX, XLSX, PPTX, HTML, Markdown, CSV, TSV निर्मातुं शक्यन्ते; प्रारूपाणि, आलेखाः, प्रमाणपत्राणि प्रतिवेदनानि च।",
+ "hv": "Documents|Mēre .NET dārys: PDF, DOCX, XLSX, PPTX, HTML, Markdown, CSV se TSV. Templates, charts, certificates se reports.",
+ "qya": "Tengwar ar parmar|Minë .NET parma: PDF, DOCX, XLSX, PPTX, HTML, Markdown, CSV ar TSV. Templates, charts, certificates ar reports."
+};
+
 export function dotnetCopy(language) {
  const entries = copy[language] || copy.en;
  const [title,tagline,intro,explore,install,source,home,summary] = entries[0].split("|");
@@ -376,7 +394,8 @@ export function dotnetCopy(language) {
   Nexus: nexusCopy[language] || nexusCopy.en,
   Portal: (ecosystemExtra[language] || ecosystemExtra.en)[0],
   Flux: fluxCopy[language] || fluxCopy.en,
-  Synapse: (ecosystemExtra[language] || ecosystemExtra.en)[3].split("|")[0] + "|" + synapseCopy(language)[1]
+  Synapse: (ecosystemExtra[language] || ecosystemExtra.en)[3].split("|")[0] + "|" + synapseCopy(language)[1],
+  Scribe: scribeCopy[language] || scribeCopy.en
  };
  if (language === "hv") extra.Lens = "Gīmigon|.NET vēzos gīmigon, public API ūndegon se UML dārys tegon.";
  if (language === "qya") extra.Lens = "Carmangolë|Á cenda .NET cantannar ar latya API. Á carë UML cantannar ar tengwar.";

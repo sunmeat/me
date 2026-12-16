@@ -59,7 +59,7 @@ function ProductCard({product,t,downloads,language}){
 const existingMoonLogos=new Set(["Prism","Pulse","Guard","Morph","Diff"]);
 const moonArt=ecosystemPackages.map(product=>product.published?{
  ...product,
- logo:["Flux","Synapse"].includes(product.name)?product.logo:(existingMoonLogos.has(product.name)?"/nuget-logos/":"/dotnet-universe/")+product.name.toLowerCase()+".webp",
+ logo:["Flux","Synapse","Scribe"].includes(product.name)?product.logo:(existingMoonLogos.has(product.name)?"/nuget-logos/":"/dotnet-universe/")+product.name.toLowerCase()+".webp",
 }:product);
 
 function ScenePreloader({t}){
@@ -137,10 +137,10 @@ export default function DotnetShowcase(){
      <div className="dn-section-heading"><div><h2>{t.explore}<span>.</span></h2></div><a className="dn-back" href="https://www.nuget.org/profiles/sunmeat" target="_blank" rel="noopener noreferrer">NuGet ↗</a></div>
      <div className="dn-product-grid" lang={t.technicalEnglish?"en":language}>{catalogProducts.map(product=><ProductCard key={product.name} product={product} t={t} downloads={downloads} language={language}/>)}</div>
    </section>
-   <section className="dn-catalog dn-roadmap" aria-label={t.roadmap}>
+   {roadmapPackages.length>0&&<section className="dn-catalog dn-roadmap" aria-label={t.roadmap}>
      <div className="dn-section-heading"><h2>{t.roadmap}<span>.</span></h2></div>
      <div className="dn-product-grid" lang={t.technicalEnglish?"en":language}>{roadmapPackages.map(product=><ProductCard key={product.name} product={product} t={t} downloads={downloads} language={language}/>)}</div>
-   </section>
+   </section>}
    <div className="dn-bottom"><a className="dn-back" href={getLanguagePath(language)}>← {t.home}</a><a className="dn-back" href="https://www.nuget.org/profiles/sunmeat" target="_blank" rel="noopener noreferrer">Sunmeat / NuGet ↗</a></div></div>
  </main>
 }
