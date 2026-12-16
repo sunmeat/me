@@ -7,3 +7,9 @@ export function formatPlayDownloads(count, language = "en") {
         ? new Intl.NumberFormat(locale).format(count) : "—";
     return value + " " + label;
 }
+
+// Known counts descend, unknown counts follow; stable ties retain catalog order.
+export function sortAppsByDownloads(apps, downloads = {}) {
+    const count = app => Number.isSafeInteger(downloads[app.id]) && downloads[app.id] >= 0 ? downloads[app.id] : -1;
+    return [...apps].sort((a,b) => count(b) - count(a));
+}

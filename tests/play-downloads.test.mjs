@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {extractPlayDownloads,loadPlayDownloads} from "../api/play-downloads.js";
-import {formatPlayDownloads} from "../src/play-downloads.js";
+import {formatPlayDownloads,sortAppsByDownloads} from "../src/play-downloads.js";
 import {SUPPORTED_LANGUAGES} from "../src/language-routing.js";
 import {APPS} from "../src/data.js";
 
@@ -31,4 +31,11 @@ test("formatting covers every language and never invents a zero",()=>{
     assert.equal(formatPlayDownloads(undefined,"en"),"— downloads");
     assert.equal(formatPlayDownloads(0,"en"),"0 downloads");
     for(const lang of SUPPORTED_LANGUAGES) assert.ok(formatPlayDownloads(1234,lang));
+});
+
+test("Android cards sort by real downloads, preserving ties and placing missing counts last",()=>{
+ const apps=["a","b","c","d","e","f"].map(id=>({id}));
+ assert.deepEqual(sortAppsByDownloads(apps,{a:0,b:40,c:40,e:12,f:-1}).map(a=>a.id),["b","c","e","a","d","f"]);
+ assert.deepEqual(apps.map(a=>a.id),["a","b","c","d","e","f"]);
+ assert.deepEqual(sortAppsByDownloads(apps),apps);
 });

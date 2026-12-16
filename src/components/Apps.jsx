@@ -4,6 +4,7 @@ import Eyebrow from "./Eyebrow.jsx";
 import AppCard from "./AppCard.jsx";
 import {APPS} from "../data.js";
 import {usePlayDownloads} from "../use-play-downloads.js";
+import {sortAppsByDownloads} from "../play-downloads.js";
 
 function Apps() {
     const {language}=useLanguage();
@@ -15,7 +16,7 @@ function Apps() {
                 <h2 className="section__title">Live on Google Play right now.</h2>
                 <p className="section__sub" translate="no">{copyFor(language).apps}</p>
                 <div className="apps__grid">
-                    {APPS.map((app) => (
+                    {sortAppsByDownloads(APPS,downloads).map((app) => (
                         <AppCard app={app} downloads={downloads[app.id]} key={app.id}/>
                     ))}
                 </div>

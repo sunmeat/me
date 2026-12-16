@@ -48,11 +48,10 @@ export default function ProjectAdvisor(){
   try{await navigator.clipboard.writeText(brief());setCopyStatus("copied");return true;}catch{setCopyStatus("failed");return false;}
  }
  function sendBrief(){
-  // Telegram opens with a prefilled draft; the visitor still confirms sending.
-  const text=brief();
-  if(!text)return;
-  if(text.length<=3500){window.open("https://t.me/sunmeat?text="+encodeURIComponent(text),"_blank","noopener,noreferrer");}
-  else{void copyBrief().then(ok=>{if(ok)setCopyStatus("telegram");});window.open("https://t.me/sunmeat","_blank","noopener,noreferrer");}
+  // Never place the estimate in a URL: encoded text can exceed proxy limits.
+  if(!brief())return;
+  void copyBrief().then(ok=>{if(ok)setCopyStatus("telegram");});
+  window.open("https://t.me/sunmeat","_blank","noopener,noreferrer");
  }
 
  return (

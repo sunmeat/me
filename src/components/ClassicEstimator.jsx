@@ -266,12 +266,17 @@ function Estimator() {
         }
     }
 
-    async function handleTelegram() {
-        try {
-            await navigator.clipboard.writeText(brief);
-        } catch {}
+    function handleTelegram() {
+        const copy = async () => {
+            try {
+                await navigator.clipboard.writeText(brief);
+                flash("telegram");
+            } catch {
+                setCopiedKind("failed");
+            }
+        };
+        void copy();
         window.open("https://t.me/sunmeat", "_blank", "noopener,noreferrer");
-        flash("telegram");
     }
 
     return (
@@ -366,12 +371,13 @@ function Estimator() {
                             <div className="estimator__actions">
                                 <button type="button" className="btn btn--primary" onClick={handleTelegram}>
                                     <EIcon name="telegram" size={16} />
-                                    {copiedKind === "telegram" ? "Brief copied — open chat" : "Send Brief to Telegram"}
+                                    {copiedKind === "telegram" ? "Brief copied — paste it in Telegram" : "Send Brief to Telegram"}
                                 </button>
                                 <button type="button" className="btn btn--ghost" onClick={handleCopy}>
                                     <EIcon name={copiedKind === "copy" ? "check" : "copy"} size={16} />
                                     {copiedKind === "copy" ? "Copied to clipboard" : "Copy Brief Text"}
                                 </button>
+                                {copiedKind === "failed" && <><small role="alert">Copy failed. Select and copy the brief manually.</small><textarea readOnly value={brief} rows={6} aria-label="Copy Brief Text" onFocus={e=>e.currentTarget.select()}/></>}
                             </div>
                         </div>
 
