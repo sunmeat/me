@@ -17,9 +17,9 @@ test("Synapse is card 18, localized and linked to GitHub as a review build", () 
     assert.deepEqual(Object.keys(SYNAPSE_COPY).sort(), [...SUPPORTED_LANGUAGES].sort());
     for (const language of SUPPORTED_LANGUAGES) {
         assert.equal(synapseCopy(language).length, 4);
-        assert.match(synapseCopy(language)[1], /\\.NET/);
+        assert.match(synapseCopy(language)[1], /\.NET/);
         assert.equal(synapseCopy(language)[3], "GitHub");
     }
     assert.equal(STATS.find(s => s.label === "Sites & projects").value, String(SITES.length));
-    assert.match(readFileSync("src/components/Sitecard.jsx","utf8"), /isSynapse \\? synapseCopy\\(language\\)/);
+    assert.match(readFileSync("src/components/Sitecard.jsx","utf8"), /isSynapse \? synapseCopy\(language\)/);
 });
