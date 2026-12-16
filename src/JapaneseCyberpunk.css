@@ -1,0 +1,271 @@
+/* Port of Alex Lessons Cyberpunk theme (sunmeat/ai), adapted for the Japanese portfolio. */
+/* ---------- 1. Tokens ---------- */
+/* Roles: cyan = technology, yellow = key values/actions, magenta = active energy,
+   violet = depth, green = positive states, white/graphite = text. */
+:root[data-jp-cyberpunk="cyberpunk"]{
+  --cyber-a:#00f0ff;                 /* electric cyan  */
+  --cyber-b:#ff2d96;                 /* neon magenta   */
+  --cyber-c:#b4ff39;                 /* acid green     */
+  --cyber-d:#9d4edd;                 /* plasma violet  */
+  --cyber-y:#fcee0a;                 /* cyber yellow   */
+  --cyber-key:var(--cyber-y);        /* key numbers and indicators */
+  --cyber-grad:linear-gradient(90deg,var(--cyber-a),var(--cyber-d),var(--cyber-b),var(--cyber-a));
+  --cyber-font:Orbitron,"Exo 2",system-ui,sans-serif;
+  --cyber-mono:"JetBrains Mono","IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+  /* motion: durations and easings */
+  --cyber-ease:cubic-bezier(.2,.8,.2,1);
+  --cyber-t-fast:.1s; --cyber-t-card:.18s; --cyber-t-pulse:.28s;
+  accent-color:var(--cyber-b);
+}
+
+/* Dark: abyss black base, carbon panels, electric accents */
+:root[data-jp-cyberpunk="cyberpunk"]{
+  color-scheme:dark;
+  --bg:#070910; --surface:#101520; --surface-soft:#171e2d; --sidebar:#0b0f18;
+  --text:#edf7ff; --muted:#a9b8d0;
+  --line:#1e4a5e; --line-strong:#00a9ba;
+  --green:#00f0ff; --green-dark:#8bf8ff; --green-soft:#0c2535; --mint:#b4ff39;
+  --shadow:0 18px 50px rgba(0,0,0,.55);
+  --cyber-edge:#00d8e6;
+  --cyber-accent-bg:#00f0ff; --cyber-on-accent:#03101c;
+  /* lighting levels: 1 ambient (--cyber-glow), 2 interactive (--cyber-glow-hover) */
+  --cyber-glow:0 0 0 1px rgba(0,240,255,.3),0 0 14px rgba(0,240,255,.12);
+  --cyber-glow-hover:0 0 0 1px #00f0ff,0 0 22px rgba(0,240,255,.42),0 0 48px rgba(255,45,150,.16);
+  --cyber-bar-glow:0 1px 0 rgba(0,240,255,.4),0 6px 20px rgba(0,240,255,.08);
+  --cyber-hero:linear-gradient(135deg,#0c1220,#1a1033);
+  --cyber-aurora:radial-gradient(ellipse at 20% 30%,rgba(0,240,255,.08),transparent 50%),radial-gradient(ellipse at 80% 70%,rgba(157,78,221,.11),transparent 50%),radial-gradient(ellipse at 50% 50%,rgba(255,45,150,.05),transparent 60%);
+  --cyber-title-glow:rgba(0,240,255,.45);
+  --cyber-h3-shadow:0 0 10px rgba(0,240,255,.35);
+  --cyber-ghost-a:#ff2d96; --cyber-ghost-b:#00f0ff;
+  --cyber-scan:rgba(0,0,0,.07);
+  --cyber-cursor:#00f0ff; --cyber-cursor-alt:#ff2d96; --cyber-cursor-edge:rgba(0,0,0,.65);
+}
+
+/* ---------- 2. Page background and stacking ---------- */
+/* Order: aurora (body::before) < canvas < shapes < #root content < scanlines < cursor. */
+:root[data-jp-cyberpunk="cyberpunk"]{background:var(--bg)}
+:root[data-jp-cyberpunk="cyberpunk"] body{background:var(--bg);color:var(--text)}
+:root[data-jp-cyberpunk="cyberpunk"] body::before{
+  content:"";position:fixed;inset:-12%;z-index:0;pointer-events:none;
+  background:var(--cyber-aurora);
+  animation:cyber-aurora 16s ease-in-out infinite alternate;
+  will-change:transform;
+}
+:root[data-jp-cyberpunk="cyberpunk"] body::after{
+  content:"";position:fixed;inset:0;z-index:2147483000;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent 0 2px,var(--cyber-scan) 2px 4px);
+}
+:root[data-jp-cyberpunk="cyberpunk"] #root{position:relative;z-index:1}
+/* Page shells are transparent so the rain and particles show between the opaque panels. */
+:root[data-jp-cyberpunk="cyberpunk"] :is(.page){background:transparent}
+:root[data-jp-cyberpunk="cyberpunk"] .presentation-overlay{background-color:var(--bg);background-image:var(--cyber-aurora)}
+:root[data-jp-cyberpunk="cyberpunk"] ::selection{background:var(--cyber-b);color:#fff}
+
+.cyber-canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+/* Swarm and fibres sit above the page content (#root is z-index 1) but below the scanlines and the cursor.
+   Under modal dialogs and the presentation overlay they are hidden so text stays clean. */
+.cyber-canvas--front{z-index:2;transition:opacity .12s linear}
+:root[data-jp-cyberpunk="cyberpunk"]:has([aria-modal="true"],dialog[open]) .cyber-canvas--front{opacity:0}
+.cyber-shapes{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.cyber-shape{
+  position:absolute;border:1px solid currentColor;opacity:.5;
+  box-shadow:0 0 16px currentColor,inset 0 0 16px currentColor;
+  animation:cyber-float 20s ease-in-out infinite;will-change:transform;
+}
+.cyber-shape--1{width:180px;height:180px;top:15%;left:10%;color:var(--cyber-a);border-radius:30% 70% 70% 30%/30% 30% 70% 70%;animation-duration:25s}
+.cyber-shape--2{width:120px;height:120px;top:60%;right:12%;color:var(--cyber-b);border-radius:60% 40% 30% 70%/60% 30% 70% 40%;animation-duration:18s;animation-delay:-5s}
+.cyber-shape--3{width:90px;height:90px;bottom:20%;left:20%;color:var(--cyber-c);animation-duration:22s;animation-delay:-8s}
+.cyber-shape--4{width:200px;height:60px;top:25%;right:25%;color:var(--cyber-a);border-radius:50px;animation-duration:16s;animation-delay:-3s}
+
+/* ---------- 5. Headings: shimmering gradient like the HTML POWER title ---------- */
+:root[data-jp-cyberpunk="cyberpunk"] :is(h1,h2){
+  font-family:var(--cyber-font);
+  font-weight:900;
+  letter-spacing:.06em;
+  overflow-wrap:break-word;
+  background-image:var(--cyber-grad);
+  background-size:300% 100%;
+  -webkit-background-clip:text;
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+  color:transparent;
+  text-shadow:0 0 10px var(--cyber-title-glow); /* keep the blur small: it is repainted while the gradient moves */
+  animation:cyber-shimmer 6s linear infinite;
+}
+:root[data-jp-cyberpunk="cyberpunk"] h2{letter-spacing:.04em;font-weight:800}
+/* Card/section titles: solid neon, always readable on the panel colour. */
+:root[data-jp-cyberpunk="cyberpunk"] h3{
+  font-family:var(--cyber-font);
+  letter-spacing:.06em;
+  color:var(--green);
+  text-shadow:var(--cyber-h3-shadow);
+}
+:root[data-jp-cyberpunk="cyberpunk"] :is(.brand-word,.section-kicker,.slide-eyebrow,.sidebar-caption){letter-spacing:.14em}
+
+/* RGB-split ghosts (data-cyber-text is set by CyberpunkEffects.tsx). */
+:root[data-jp-cyberpunk="cyberpunk"] .cyber-glitch{position:relative}
+:root[data-jp-cyberpunk="cyberpunk"] .cyber-glitch::before,
+:root[data-jp-cyberpunk="cyberpunk"] .cyber-glitch::after{
+  content:attr(data-cyber-text);
+  white-space:pre-wrap;
+  position:absolute;top:0;width:100%;height:100%;
+  pointer-events:none;
+  background:none;
+  color:transparent;-webkit-text-fill-color:transparent;
+  clip-path:inset(0 0 100% 0);
+}
+:root[data-jp-cyberpunk="cyberpunk"] .cyber-glitch::before{left:2px;text-shadow:-2px 0 var(--cyber-ghost-a)}
+:root[data-jp-cyberpunk="cyberpunk"] .cyber-glitch::after{left:-2px;text-shadow:-2px 0 var(--cyber-ghost-b)}
+:root[data-jp-cyberpunk="cyberpunk"] h1.cyber-glitch::before{animation:cyber-glitch-a 2.5s steps(1,end) infinite}
+:root[data-jp-cyberpunk="cyberpunk"] h1.cyber-glitch::after{animation:cyber-glitch-b 3s steps(1,end) infinite}
+/* Secondary headings glitch in short bursts so long lessons stay calm. */
+:root[data-jp-cyberpunk="cyberpunk"] h2.cyber-glitch::before{animation:cyber-burst-a 5.5s steps(1,end) infinite}
+:root[data-jp-cyberpunk="cyberpunk"] h2.cyber-glitch::after{animation:cyber-burst-b 7s steps(1,end) infinite}
+
+/* ---------- 7. Custom cursor (above everything, including menus) ---------- */
+:root[data-jp-cyberpunk="cyberpunk"].cyber-cursor-on,
+:root[data-jp-cyberpunk="cyberpunk"].cyber-cursor-on *{cursor:none!important}
+.cyber-cursor,.cyber-cursor-dot{
+  position:fixed;left:0;top:0;pointer-events:none;border-radius:50%;
+  z-index:2147483647;opacity:0;will-change:transform;
+}
+.cyber-cursor.is-visible,.cyber-cursor-dot.is-visible{opacity:1}
+.cyber-cursor{
+  width:26px;height:26px;margin:-13px 0 0 -13px;
+  border:1.5px solid var(--cyber-cursor);border-radius:50%;
+  box-shadow:0 0 0 1px var(--cyber-cursor-edge),0 0 10px color-mix(in srgb,var(--cyber-cursor) 70%,transparent),inset 0 0 6px color-mix(in srgb,var(--cyber-cursor) 30%,transparent);
+  /* short, snappy state transitions; position itself is never transitioned */
+  transition:width .09s cubic-bezier(.2,.8,.2,1),height .09s cubic-bezier(.2,.8,.2,1),margin .09s cubic-bezier(.2,.8,.2,1),border-color .08s linear,border-radius .1s linear,opacity .1s linear;
+}
+/* angular tick segments + micro notches */
+.cyber-cursor::before{
+  content:"";position:absolute;inset:-5px;border-radius:inherit;pointer-events:none;
+  background:
+    conic-gradient(from 0deg,var(--cyber-cursor) 0 8deg,transparent 8deg 90deg,var(--cyber-cursor) 90deg 98deg,transparent 98deg 180deg,var(--cyber-cursor) 180deg 188deg,transparent 188deg 270deg,var(--cyber-cursor) 270deg 278deg,transparent 278deg);
+  -webkit-mask:radial-gradient(circle,transparent calc(50% - 2px),#000 calc(50% - 1px),#000 50%,transparent calc(50% + 1px));
+          mask:radial-gradient(circle,transparent calc(50% - 2px),#000 calc(50% - 1px),#000 50%,transparent calc(50% + 1px));
+  opacity:.9;transition:opacity .08s linear;
+}
+.cyber-cursor-pulse{
+  position:absolute;inset:-2px;border-radius:inherit;pointer-events:none;
+  border:2px solid var(--cyber-cursor-alt);opacity:0;
+}
+/* hover on interactive element: compact targeting frame */
+.cyber-cursor.is-large{
+  width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:5px;
+  border-color:var(--cyber-cursor-alt);
+  box-shadow:0 0 0 1px var(--cyber-cursor-edge),0 0 12px color-mix(in srgb,var(--cyber-cursor-alt) 70%,transparent);
+}
+.cyber-cursor.is-large::before{
+  inset:-4px;border-radius:7px;-webkit-mask:none;mask:none;
+  background:
+    linear-gradient(var(--cyber-cursor-alt),var(--cyber-cursor-alt)) 0 0/9px 2px,
+    linear-gradient(var(--cyber-cursor-alt),var(--cyber-cursor-alt)) 0 0/2px 9px,
+    linear-gradient(var(--cyber-cursor-alt),var(--cyber-cursor-alt)) 100% 0/9px 2px,
+    linear-gradient(var(--cyber-cursor-alt),var(--cyber-cursor-alt)) 100% 0/2px 9px,
+    linear-gradient(var(--cyber-cursor-alt),var(--cyber-cursor-alt)) 0 100%/9px 2px,
+    linear-gradient(var(--cyber-cursor-alt),var(--cyber-cursor-alt)) 0 100%/2px 9px,
+    linear-gradient(var(--cyber-cursor-alt),var(--cyber-cursor-alt)) 100% 100%/9px 2px,
+    linear-gradient(var(--cyber-cursor-alt),var(--cyber-cursor-alt)) 100% 100%/2px 9px;
+  background-repeat:no-repeat;
+}
+.cyber-cursor.is-down{width:16px;height:16px;margin:-8px 0 0 -8px;transition-duration:.06s}
+.cyber-cursor.is-large.is-down{width:34px;height:34px;margin:-17px 0 0 -17px}
+.cyber-cursor-dot{
+  width:6px;height:6px;margin:-3px 0 0 -3px;
+  background:var(--cyber-cursor);
+  box-shadow:0 0 0 1px var(--cyber-cursor-edge),0 0 8px var(--cyber-cursor),0 0 18px color-mix(in srgb,var(--cyber-cursor) 45%,transparent);
+  transition:opacity .1s linear,background-color .08s linear;
+}
+.cyber-cursor-dot.is-large{background:var(--cyber-cursor-alt)}
+
+/* ---------- 8. Keyframes ---------- */
+@keyframes cyber-shimmer{to{background-position:300% 50%}}
+@keyframes cyber-flow{to{background-position:250% 0}}
+@keyframes cyber-gauge-pulse{0%{transform:translateX(-100%)}70%,100%{transform:translateX(380%)}}
+@keyframes cyber-aurora{from{transform:translate3d(-2%,-1%,0) scale(1)}to{transform:translate3d(2%,1.5%,0) scale(1.08)}}
+@keyframes cyber-float{
+  0%,100%{transform:translate(0,0) rotate(0deg)}
+  25%{transform:translate(40px,-30px) rotate(8deg)}
+  50%{transform:translate(-20px,40px) rotate(-5deg)}
+  75%{transform:translate(30px,20px) rotate(12deg)}
+}
+/* steps(1,end): each frame holds until the next one, so the browser repaints only when a slice jumps. */
+@keyframes cyber-glitch-a{
+  0%{clip-path:inset(12% 0 58% 0)} 9%{clip-path:inset(0 0 100% 0)} 14%{clip-path:inset(65% 0 12% 0)} 23%{clip-path:inset(38% 0 40% 0)}
+  31%{clip-path:inset(0 0 100% 0)} 37%{clip-path:inset(20% 0 62% 0)} 48%{clip-path:inset(72% 0 6% 0)} 55%{clip-path:inset(45% 0 30% 0)}
+  63%{clip-path:inset(0 0 100% 0)} 70%{clip-path:inset(8% 0 74% 0)} 82%{clip-path:inset(58% 0 22% 0)} 91%{clip-path:inset(30% 0 50% 0)}
+}
+@keyframes cyber-glitch-b{
+  0%{clip-path:inset(0 0 100% 0)} 6%{clip-path:inset(55% 0 25% 0)} 17%{clip-path:inset(8% 0 76% 0)} 26%{clip-path:inset(0 0 100% 0)}
+  33%{clip-path:inset(48% 0 30% 0)} 44%{clip-path:inset(80% 0 4% 0)} 52%{clip-path:inset(25% 0 50% 0)} 61%{clip-path:inset(0 0 100% 0)}
+  68%{clip-path:inset(62% 0 14% 0)} 79%{clip-path:inset(15% 0 68% 0)} 88%{clip-path:inset(40% 0 38% 0)} 95%{clip-path:inset(0 0 100% 0)}
+}
+@keyframes cyber-burst-a{
+  0%,86%,100%{clip-path:inset(0 0 100% 0)}
+  88%{clip-path:inset(20% 0 55% 0)} 92%{clip-path:inset(60% 0 15% 0)} 96%{clip-path:inset(35% 0 40% 0)}
+}
+@keyframes cyber-burst-b{
+  0%,70%,100%{clip-path:inset(0 0 100% 0)}
+  73%{clip-path:inset(50% 0 28% 0)} 77%{clip-path:inset(12% 0 70% 0)} 81%{clip-path:inset(68% 0 10% 0)}
+}
+
+/* ---------- 9. Small screens and reduced motion ---------- */
+@media(max-width:767px){
+  .cyber-shape--2,.cyber-shape--4{display:none}
+  .cyber-shape{opacity:.3}
+  :root[data-jp-cyberpunk="cyberpunk"] :is(h1,h2){letter-spacing:.03em}
+}
+@media(prefers-reduced-motion:reduce){
+  :root[data-jp-cyberpunk="cyberpunk"] :is(h1,h2){animation:none}
+  .cyber-shape,
+  :root[data-jp-cyberpunk="cyberpunk"] body::before,
+  :root[data-jp-cyberpunk="cyberpunk"] .cyber-glitch::before,
+  :root[data-jp-cyberpunk="cyberpunk"] .cyber-glitch::after,
+  :root[data-jp-cyberpunk="cyberpunk"] :is(.progress-track i,.slide-progress-track i,.quiz-progress i,.result-track i,.course-progress-strip>div,.profile-progress-track i)::after{animation:none;display:none}
+  :root[data-jp-cyberpunk="cyberpunk"] .cyber-glitch::before,
+  :root[data-jp-cyberpunk="cyberpunk"] .cyber-glitch::after{display:none}
+  :root[data-jp-cyberpunk="cyberpunk"] :is(.app-card,.site-card,.repo-card,.skill-card):hover{transform:none}
+  .cyber-cursor,.cyber-cursor-dot{transition:none}
+}
+
+/* Portfolio tokens and component mapping. Keep all other editions unchanged. */
+:root[data-jp-cyberpunk="cyberpunk"]{
+ --bg-elevated:#0b0f18;--surface-2:#171e2d;--border:#1e4a5e;--border-soft:#172c40;
+ --text-muted:#a9b8d0;--text-faint:#91a2b9;
+ --accent:#00f0ff;--accent-strong:#8bf8ff;--accent-dim:rgba(0,240,255,.16);--accent-dimmer:rgba(0,240,255,.07);
+ --amber:#fcee0a;--radius-s:5px;--radius-m:8px;--radius-l:12px;
+ --cyber-font:Orbitron,"Space Grotesk","Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;
+ --font-display:var(--cyber-font);--font-body:Inter,"Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;
+}
+:root[data-jp-cyberpunk="cyberpunk"] .page{background:transparent}
+:root[data-jp-cyberpunk="cyberpunk"] .page::before{background-image:linear-gradient(rgba(0,240,255,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(0,240,255,.08) 1px,transparent 1px)}
+:root[data-jp-cyberpunk="cyberpunk"] .section--alt{background:rgba(11,15,24,.78);border-color:var(--border)}
+:root[data-jp-cyberpunk="cyberpunk"] :is(.nav,.footer,.nav__mobile,.language-switcher__menu){background:var(--sidebar);border-color:var(--cyber-edge);box-shadow:var(--cyber-bar-glow)}
+:root[data-jp-cyberpunk="cyberpunk"] :is(.terminal,.about-card,.about__frame,.skill-card,.app-card,.site-card,.repo-card,.contact-card,.social-row,.news__card,.news__story,.advisor-panel,.advisor-chat,.advisor-result,.estimator__result-card,.platform-card,.timeline-option){
+ background-color:var(--surface);border-color:var(--cyber-edge);box-shadow:var(--cyber-glow);
+ transition:transform .18s var(--cyber-ease),box-shadow .16s var(--cyber-ease),border-color .14s linear;
+}
+@media(hover:hover) and (pointer:fine){
+ :root[data-jp-cyberpunk="cyberpunk"] :is(.skill-card,.app-card,.site-card,.repo-card,.contact-card,.social-row):hover{transform:translateY(-4px);border-color:var(--cyber-a);box-shadow:var(--cyber-glow-hover)}
+ :root[data-jp-cyberpunk="cyberpunk"] :is(.btn--ghost,.language-switcher__trigger,.nav__brand-mark,.news__topic,.news__pager-btn):hover{border-color:var(--cyber-a);box-shadow:0 0 14px rgba(0,240,255,.4)}
+}
+:root[data-jp-cyberpunk="cyberpunk"] :is(button,a,summary,input,select,textarea,[tabindex]):focus-visible{outline:2px solid var(--cyber-b);outline-offset:3px}
+:root[data-jp-cyberpunk="cyberpunk"] :is(.btn--primary,.advisor-form button[type="submit"]){background:var(--cyber-accent-bg);border-color:var(--cyber-accent-bg);color:var(--cyber-on-accent);box-shadow:0 0 16px rgba(0,240,255,.35)}
+:root[data-jp-cyberpunk="cyberpunk"] .btn--primary:hover{background:var(--accent-strong);color:var(--cyber-on-accent)}
+:root[data-jp-cyberpunk="cyberpunk"] :is(.hero__stat-value,.app-card__rating){color:var(--cyber-y);text-shadow:0 0 12px rgba(252,238,10,.3)}
+:root[data-jp-cyberpunk="cyberpunk"] :is(.hero__stats,.hero__stat,.terminal__bar){border-color:var(--cyber-edge)}
+:root[data-jp-cyberpunk="cyberpunk"] :is(.eyebrow,.section__eyebrow,.terminal__key,.terminal__prompt){color:var(--cyber-a)}
+:root[data-jp-cyberpunk="cyberpunk"] :is(.terminal__cursor,.timeline__marker,.site-card__status-dot){background:var(--cyber-c);box-shadow:0 0 10px var(--cyber-c)}
+:root[data-jp-cyberpunk="cyberpunk"] .hero__title-accent{color:var(--cyber-a);-webkit-text-fill-color:var(--cyber-a);text-shadow:0 0 12px rgba(0,240,255,.4)}
+:root[data-jp-cyberpunk="cyberpunk"] .hero__title{letter-spacing:.015em}
+:root[data-jp-cyberpunk="cyberpunk"] :is(input,textarea,select){accent-color:var(--cyber-b)}
+:root[data-jp-cyberpunk="cyberpunk"].cyber-cursor-on :is(input,textarea,[contenteditable="true"]){cursor:text!important}
+:root[data-jp-cyberpunk="cyberpunk"][data-winter] .cyber-canvas--front{opacity:.65}
+:root[data-jp-cyberpunk="cyberpunk"][data-winter] .cyber-shapes{opacity:.65}
+:root[data-jp-cyberpunk="cyberpunk"][data-jp-cyberpunk] .cyber-canvas--front{z-index:2;pointer-events:none}
+@media(max-width:767px){:root[data-jp-cyberpunk="cyberpunk"] .cyber-canvas--front{opacity:.45}}
+@media(prefers-reduced-motion:reduce){
+ :root[data-jp-cyberpunk="cyberpunk"] :is(.app-card,.site-card,.repo-card,.skill-card):hover{transform:none}
+ :root[data-jp-cyberpunk="cyberpunk"] .cyber-canvas--front{display:none}
+}

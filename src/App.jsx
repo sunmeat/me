@@ -2,6 +2,7 @@ import React from "react";
 import {LanguageProvider} from "./i18n.jsx";
 import "./App.css";
 import "./QuenyaEpic.css";
+import JapaneseCyberpunk from "./JapaneseCyberpunk.jsx";
 
 import Estimator from "./components/Estimator.jsx";
 import Nav from "./components/Nav.jsx";
@@ -32,6 +33,7 @@ export default function App() {
     if (window.location.pathname.replace(/\/+$/, "") === "/knotty-pine") return <KnottyPine/>;
     return (
         <LanguageProvider>
+        <JapaneseCyberpunk/>
         <KoreanMarch/>
         <QuenyaMusic/>
         <HolidayMusic/>
