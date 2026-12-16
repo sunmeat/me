@@ -4,10 +4,10 @@ import {MORPH_COPY, MORPH_URL, morphDescription} from "../src/morph-copy.js";
 import {SUPPORTED_LANGUAGES} from "../src/language-routing.js";
 import {SITES, STATS} from "../src/data.js";
 
-test("Morph appears once immediately after Diff with all supported locales", () => {
+test("Morph appears once after Synapse with all supported locales", () => {
     const index = SITES.findIndex(site => site.id === "sunmeat-morph");
     assert.ok(index > 0);
-    assert.equal(SITES[index - 1].id, "sunmeat-diff");
+    assert.equal(SITES[index - 1].id, "sunmeat-synapse");
     assert.equal(SITES.filter(site => site.id === "sunmeat-morph").length, 1);
     assert.equal(SITES[index].url, MORPH_URL);
     assert.equal(SITES[index].desc, MORPH_COPY.en);

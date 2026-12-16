@@ -1,0 +1,25 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {SYNAPSE_URL, SYNAPSE_COPY, synapseCopy} from "../src/synapse-copy.js";
+import {SUPPORTED_LANGUAGES} from "../src/language-routing.js";
+import {SITES, STATS} from "../src/data.js";
+
+test("Synapse is card 18, localized and linked to GitHub as a review build", () => {
+    const site = SITES[17];
+    assert.equal(site.id, "sunmeat-synapse");
+    assert.equal(SITES[16].id, "sunmeat-diff");
+    assert.equal(SITES[18].id, "sunmeat-morph");
+    assert.equal(SITES.filter(s => s.id === site.id).length, 1);
+    assert.equal(site.url, SYNAPSE_URL);
+    assert.equal(site.status, "wip");
+    assert.equal(site.desc, SYNAPSE_COPY.en[1]);
+    assert.deepEqual(Object.keys(SYNAPSE_COPY).sort(), [...SUPPORTED_LANGUAGES].sort());
+    for (const language of SUPPORTED_LANGUAGES) {
+        assert.equal(synapseCopy(language).length, 4);
+        assert.match(synapseCopy(language)[1], /\\.NET/);
+        assert.equal(synapseCopy(language)[3], "GitHub");
+    }
+    assert.equal(STATS.find(s => s.label === "Sites & projects").value, String(SITES.length));
+    assert.match(readFileSync("src/components/Sitecard.jsx","utf8"), /isSynapse \\? synapseCopy\\(language\\)/);
+});

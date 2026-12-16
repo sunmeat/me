@@ -330,6 +330,16 @@ export const SITES = [
         desc: "Every change tells a story. An open-source library for .NET 8, 9, 10 and 11 that compares objects, text, JSON, XML, binary data, files and directories, with reversible patches and structured reports.",
     },
     {
+        id: "sunmeat-synapse",
+        name: "Sunmeat.Synapse",
+        url: "https://github.com/sunmeat/synapse",
+        domain: "github.com/sunmeat/synapse",
+        mono: "✳",
+        tag: ".NET Library",
+        status: "wip",
+        desc: "One API. Every intelligence. An open-source .NET library for cloud and local AI models, with streaming, structured output, tool calling, model routing and budget control.",
+    },
+    {
         id: "sunmeat-morph",
         name: "Sunmeat.Morph",
         url: "https://www.nuget.org/packages/Sunmeat.Morph/1.0.0",
