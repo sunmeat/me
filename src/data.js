@@ -131,9 +131,10 @@ export const REPOS = [
         lang: "C++"
     },
     {
-        name: "react_samples",
-        desc: "Practical React component examples and patterns prepared for student groups.",
-        lang: "React"
+        name: "alex-harness",
+        url: "https://github.com/sunmeat/alex-harness",
+        desc: "An independent Windows extension pack for DeepSeek Harness Desktop: 9 preview plugins, 12 engineering skills, Ukrainian localization, prompt library and local usage statistics. Requires the original app.",
+        lang: "AI Developer Tools"
     },
     {
         name: "HamiltonianSnake",
@@ -154,22 +155,8 @@ export const REPOS = [
         name: "O-Notation",
         desc: "C++ examples demonstrating algorithmic complexity and Big O Notation.",
         lang: "C++"
-    },
-    {
-        name: "aspnetcore_services",
-        desc: "A learning project on ASP.NET Core MVC demonstrating the operation of the built-in Dependency Injection container.",
-        lang: "C#"
-    },
-    {
-        name: "aspnetcore_auth2.0",
-        desc: "A learning project on ASP.NET Core Web API demonstrating authentication and authorization with Firebase Authentication and JWT tokens.",
-        lang: "C#"
-    },
-    {
-        name: "aspnetcore_testing",
-        desc: "A learning project on ASP.NET Core Web API demonstrating unit and integration testing with xUnit, FluentAssertions, NSubstitute, and WebApplicationFactory.",
-        lang: "C#"
     }
+
 ];
 
 export const SITES = [

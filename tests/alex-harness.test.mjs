@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {SITES,STATS} from "../src/data.js";
+import {REPOS,SITES,STATS} from "../src/data.js";
 import {SUPPORTED_LANGUAGES} from "../src/language-routing.js";
 import {ALEX_HARNESS_COPY,alexHarnessCopy} from "../src/alex-harness-copy.js";
 
@@ -34,4 +34,16 @@ test("Alex Harness uses explicit localized copy and an honest preview status",()
     const card=readFileSync(new URL("../src/components/Sitecard.jsx",import.meta.url),"utf8");
     assert.match(card,/isAlexHarness \? alexHarnessCopy\(language\)/);
     assert.match(card,/isLibrary \|\| isAlexFlow \|\| isAlexHarness/);
+});
+
+test("Open source section replaces React samples with Alex Harness and removes three old ASP.NET cards",()=>{
+    const names=REPOS.map(repo=>repo.name);
+    assert.equal(names[4],"alex-harness");
+    assert.equal(names.filter(name=>name==="alex-harness").length,1);
+    for(const removed of ["react_samples","aspnetcore_services","aspnetcore_auth2.0","aspnetcore_testing"]) assert.ok(!names.includes(removed));
+    const repo=REPOS[4];
+    assert.equal(repo.url,SITES[5].url);
+    assert.deepEqual([repo.lang,repo.desc],alexHarnessCopy("en").slice(0,2));
+    const card=readFileSync(new URL("../src/components/OpenSource.jsx",import.meta.url),"utf8");
+    assert.match(card,/alexHarnessCopy\(language\)/);
 });

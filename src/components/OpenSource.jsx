@@ -1,9 +1,12 @@
-import {withTranslation} from "../i18n.jsx";
+import {useLanguage, withTranslation} from "../i18n.jsx";
+import {alexHarnessCopy} from "../alex-harness-copy.js";
 import Eyebrow from "./Eyebrow.jsx";
 import Icon from "./Icon.jsx";
 import {REPOS} from "../data.js";
 
 function OpenSource() {
+    const {language} = useLanguage();
+    const [harnessTag, harnessDescription] = alexHarnessCopy(language);
     return (
         <section className="section section--alt" id="opensource">
             <div className="section__inner">
@@ -29,11 +32,11 @@ function OpenSource() {
                             rel="noopener noreferrer"
                             key={r.name}
                         >
-                            <div className="repo-card__name">{r.name}</div>
-                            <p className="repo-card__desc">{r.desc}</p>
+                            <div className="repo-card__name" translate={r.name === "alex-harness" ? "no" : undefined}>{r.name}</div>
+                            <p className="repo-card__desc" translate={r.name === "alex-harness" ? "no" : undefined}>{r.name === "alex-harness" ? harnessDescription : r.desc}</p>
                             <span className="repo-card__lang">
                 <span className="repo-card__dot"/>
-                                {r.lang}
+                                {r.name === "alex-harness" ? <span translate="no">{harnessTag}</span> : r.lang}
               </span>
                         </a>
                     ))}
