@@ -1,6 +1,6 @@
 import WinterGarland from "./WinterGarland.jsx";
 import {useEffect, useState} from "react";
-import {getSupportLanguage, getSupportPath, getLanguagePath} from "../language-routing.js";
+import {getSupportLanguage, getSupportPath, getLanguagePath, isSupportPath} from "../language-routing.js";
 import {supportTranslations} from "../support-translations.js";
 import SnowGlobe from "./SnowGlobe.jsx";
 import WinterVillage from "./WinterVillage.jsx";
@@ -153,6 +153,7 @@ export default function Support() {
     const [catalogTitle, catalogDescription, catalogLink] = catalogCopy[language] || catalogCopy.en;
     useEffect(() => {
         const sync = () => {
+            if (!isSupportPath(window.location.pathname)) return;
             const next = getSupportLanguage(window.location.pathname, window.location.search);
             const url = new URL(window.location.href);
             url.pathname = getSupportPath(next);
@@ -187,7 +188,10 @@ export default function Support() {
         const url = new URL(window.location.href);
         url.pathname = getSupportPath(next);
         url.searchParams.delete("lang");
-        if (url.href !== window.location.href) window.history.pushState(null, "", url);
+        if (url.href !== window.location.href) {
+            window.history.pushState(null, "", url);
+            window.dispatchEvent(new PopStateEvent("popstate"));
+        }
     };
     const portfolioUrl = getLanguagePath(language);
 

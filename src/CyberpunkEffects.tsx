@@ -114,6 +114,7 @@ export function CyberpunkEffects() {
 
       // ---------- state ----------
       let W = 0, H = 0, dpr = 1, fontSize = 16, cell = 22, pad = 3;
+      const webglPage = /^\/dotnet(?:\/|$)/.test(window.location.pathname);
       const perf = new PerformanceController(deviceCap(
         hasCursor,
         navigator.hardwareConcurrency ?? 8,
@@ -244,7 +245,7 @@ export function CyberpunkEffects() {
       };
 
       const buildParticles = () => {
-        const target = Math.min(cfg.particles, Math.max(hasCursor ? 48 : 20, Math.floor((W * H) / 11000)));
+        const target = Math.min(cfg.particles, Math.max(hasCursor ? 48 : 20, Math.floor((W * H) / (webglPage ? 20000 : 15000))));
         cap = target + 40; // headroom for click bursts
         px = new Float32Array(cap); py = new Float32Array(cap); pvx = new Float32Array(cap); pvy = new Float32Array(cap);
         plife = new Float32Array(cap); pmax = new Float32Array(cap); psize = new Float32Array(cap); phue = new Uint8Array(cap);
@@ -373,7 +374,7 @@ export function CyberpunkEffects() {
         if (!force && W && Math.abs(w - W) < 2 && Math.abs(h - H) < 150) return;
         W = w; H = h;
         // The full-screen effect is deliberately rendered at CSS-pixel resolution.
-        dpr = Math.min(window.devicePixelRatio || 1, cfg.dprCap, 1);
+        dpr = Math.min(window.devicePixelRatio || 1, cfg.dprCap, webglPage ? .75 : 1);
         fontSize = W < 600 ? 14 : 16;
         pad = 3;
         cell = fontSize + pad * 2;
@@ -433,7 +434,7 @@ export function CyberpunkEffects() {
         pmx = mx; pmy = my;
 
         // Rain does not need the same refresh rate as the interactive swarm.
-        if (!lastRain || t - lastRain >= 1000 / 24 - 2) {
+        if (!lastRain || t - lastRain >= 1000 / (webglPage ? 15 : 24) - 2) {
           const rainDt = lastRain ? Math.min((t - lastRain) / 1000, .12) : dt;
           lastRain = t;
           ctx.clearRect(0, 0, W, H);

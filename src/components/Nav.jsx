@@ -1,5 +1,5 @@
 import WinterGarland from "./WinterGarland.jsx";
-import {getSupportPath,getLanguagePath,isDotnetPath} from "../language-routing.js";
+import {navigatePortfolio, getSupportPath,getLanguagePath,isDotnetPath} from "../language-routing.js";
 import {useEffect, useRef, useState} from "react";
 import Icon from "./Icon.jsx";
 import {NAV_LINKS} from "../data.js";
@@ -68,7 +68,7 @@ function Nav() {
     }, []);
 
     const go = (id) => {
-        if (isDotnetPath(window.location.pathname) || /^\/(?:admin\/ai-news|news-desk\.html)\/?$/.test(window.location.pathname)) { window.location.href = getLanguagePath(language) + (id === "top" ? "" : "#" + id); return; }
+        if (isDotnetPath(window.location.pathname) || /^\/(?:admin\/ai-news|news-desk\.html)\/?$/.test(window.location.pathname)) { const href = getLanguagePath(language) + (id === "top" ? "" : "#" + id); if (!navigatePortfolio(href)) window.location.href = href; return; }
         document.getElementById(id)?.scrollIntoView({behavior: "smooth"});
     };
 

@@ -136,6 +136,7 @@ export function LanguageProvider({children}) {
         const pathname = isDotnetPath(window.location.pathname) ? getDotnetPath(next) : getLanguagePath(next);
         if (window.location.pathname !== pathname) {
             window.history.pushState(window.history.state, "", pathname + window.location.search + window.location.hash);
+            window.dispatchEvent(new PopStateEvent("popstate"));
         }
         setLanguageState(next);
     };

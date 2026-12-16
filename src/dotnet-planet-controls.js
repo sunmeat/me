@@ -35,11 +35,15 @@ export function mountPlanetScene(root,canvas,anchors,products) {
   cleanup.push(()=>target.removeEventListener(name,callback,options));
  };
  const live=()=>visible&&!document.hidden&&!!scene;
+ let labelElapsed=0;
  function paint(seconds){
   if(!scene)return;
   const selected=focused??hovered;
   const positions=scene.draw(seconds,{grabbed:gesture?.target,selected,mouse,scroll,reduced:reduced.matches});
   setView(scene.moonView());
+  labelElapsed+=seconds;
+  if(seconds>0 && labelElapsed<1/30 && !gesture) return;
+  labelElapsed=0;
   scene.geography.forEach((entry,i)=>{
    const label=mapLabels[i];
    if(!label)return;

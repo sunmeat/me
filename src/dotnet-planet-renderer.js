@@ -57,7 +57,7 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
  renderer.toneMapping=T.ACESFilmicToneMapping;
  renderer.toneMappingExposure=1.17;
  const scene=new T.Scene();
- const overviewFov=49, landingFov=74;
+ const overviewFov=43, landingFov=48;
  const camera=new T.PerspectiveCamera(overviewFov,1,.002,112);
  camera.position.z=CAMERA_Z;
  let targetDistance=CAMERA_Z, overviewDistance=CAMERA_Z, viewFov=landingFov,targetViewFov=landingFov;
@@ -81,11 +81,11 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
  const sunlight=new T.DirectionalLight(0xffedd8,2.1);
  sunlight.position.copy(sun);
  scene.add(ambient,sunlight);
- const sphere=own(new T.SphereGeometry(1,mobile?80:128,mobile?56:80));
- const terrain=own(new T.SphereGeometry(1,mobile?120:160,mobile?80:96));
- const detailedTerrain=own(new T.SphereGeometry(1,mobile?164:256,mobile?104:160));
+ const sphere=own(new T.SphereGeometry(1,mobile?56:96,mobile?36:56));
+ const terrain=own(new T.SphereGeometry(1,mobile?80:120,mobile?52:72));
+ const detailedTerrain=own(new T.SphereGeometry(1,mobile?128:192,mobile?80:120));
  const satellite=own(new T.SphereGeometry(1,mobile?34:56,mobile?24:36));
- const distant=own(new T.SphereGeometry(1,20,14));
+ const distant=own(new T.SphereGeometry(1,32,22));
  const additive={transparent:true,depthWrite:false,blending:T.AdditiveBlending};
  const material=(fragmentShader,uniforms,options)=>own(new T.ShaderMaterial({
   vertexShader:sphereVertex,fragmentShader,uniforms:{sun:{value:sun},...uniforms},...options,
@@ -160,7 +160,7 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
  const rayDirection=new T.Vector3(), moonCenter=new T.Vector3();
  const layout=moons.map(()=>({x:0,y:0,w:0,z:0,visible:false,intact:true}));
  const motion=new T.Vector2();
- let time=0,worldSpin=0,quality=1,pixelRatio=1;
+ let time=0,worldSpin=0,quality=.76,pixelRatio=1;
  let accumulated=0,samples=0,qualityWindow=0,seenFirstFrame=false,reducedLast=false,disposed=false;
  let framebufferWidth=0, framebufferHeight=0, detailRequested=false, framingShift=0;
  const anchor=canvas.parentElement;
@@ -178,13 +178,13 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   return v;
  };
  function resize() {
-  const preferredDpr=Math.min(devicePixelRatio||1,mobile?1.6:2);
+  const preferredDpr=Math.min(devicePixelRatio||1,mobile?1.2:1.5);
   const rect=canvas.getBoundingClientRect(), box=anchor.getBoundingClientRect();
   stageWidth=Math.max(1,rect.width);stageHeight=Math.max(1,rect.height);
   anchorWidth=Math.max(1,box.width);anchorHeight=Math.max(1,box.height);
   offsetX=rect.left-box.left;offsetY=rect.top-box.top;
   updateFraming();
-  pixelRatio=Math.min(preferredDpr*(.48+.52*quality),Math.sqrt((mobile?790000:1750000)/(stageWidth*stageHeight)));
+  pixelRatio=Math.min(preferredDpr*(.48+.52*quality),Math.sqrt((mobile?480000:1050000)/(stageWidth*stageHeight)));
   const width=Math.round(stageWidth*pixelRatio), height=Math.round(stageHeight*pixelRatio);
   if(width===framebufferWidth&&height===framebufferHeight)return;
   framebufferWidth=width;framebufferHeight=height;
@@ -204,12 +204,12 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
   accumulated+=seconds; samples++;
   if(accumulated<1.4)return;
   const frame=accumulated/samples;
-  const target=mobile?.037:.023;
+  const target=mobile?.022:.0175;
   qualityWindow+=accumulated;
-  if(frame>target*1.09){
+  if(frame>target*1.09&&quality>.41){
    quality=Math.max(.41,quality-.13);
    qualityWindow=0;resize();
-  }else if(frame<target*.83&&qualityWindow>6.5&&quality<1){
+  }else if(frame<target*.98&&qualityWindow>9&&quality<1){
    quality=Math.min(1,quality+.08);
    qualityWindow=0;resize();
   }
@@ -324,7 +324,7 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
  }
  function zoom(amount,reset=false,point){
   if(tracked!==null){
-   const next=reset?landingFov:T.MathUtils.clamp(targetViewFov*Math.exp(amount),34,90);
+   const next=reset?landingFov:T.MathUtils.clamp(targetViewFov*Math.exp(amount),30,60);
    if(next===targetViewFov)return false;
    targetViewFov=next;
    return true;
@@ -370,8 +370,11 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
    worldUp.copy(orbitalUp).applyQuaternion(orbiters.quaternion).applyQuaternion(world.quaternion);
    worldUp.addScaledVector(polar,-worldUp.dot(polar)).normalize();
    landingUp.copy(worldUp).multiplyScalar(.754).addScaledVector(polar,-.657).normalize();
-   destination.copy(landingCenter).addScaledVector(landingUp,moon.mesh.scale.x*1.019);
-   landingAim.copy(destination).negate().normalize();
+   destination.copy(landingCenter).addScaledVector(landingUp,moon.mesh.scale.x*1.045);
+   // Aim along the local tangent, rather than directly at the main globe above the horizon.
+   landingAim.copy(landingCenter).negate().normalize();
+   landingAim.addScaledVector(landingUp,-landingAim.dot(landingUp)).normalize();
+   landingAim.addScaledVector(landingUp,-.12).normalize();
    cameraAim.lookAt(destination,labelPosition.copy(destination).add(landingAim),landingUp);
    arrival.setFromRotationMatrix(cameraAim);
    ground.position.copy(landingCenter);
@@ -476,13 +479,13 @@ function createScene(renderer,canvas,products,mobile,[surfaceMap,reliefMap,weath
    promoteSurfaceAtlas(renderer,surfaceMap,reliefMap,()=>!disposed)
     .then(promoted=>{if(promoted)invalidate?.();}).catch(()=>{});
   }
-  planet.geometry=close>.34&&quality>.53?detailedTerrain:terrain;
+  planet.geometry=close>.34&&quality>.82?detailedTerrain:terrain;
   planet.material.uniforms.surfaceDetail.value=T.MathUtils.lerp(.16,quality,close);
   clouds.rotation.y=time*.021;
   planet.material.uniforms.cloudOffset.value=-clouds.rotation.y/(Math.PI*2);
   const weather=clouds.material.uniforms;
   weather.surfaceDetail.value=planet.material.uniforms.surfaceDetail.value;
-  weather.cloudSteps.value=quality>.70?7:quality>.52?6:4;
+  weather.cloudSteps.value=quality>.82?7:quality>.60?5:3;
   weather.density.value=.98+Math.sin(time*.071)*.08;
   for(let i=0;i<stormUniforms.length;i++){
    const period=[3.9,5.3,4.5,6.2,5.6][i];
