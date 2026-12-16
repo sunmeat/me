@@ -4,6 +4,7 @@ import {MEDITATION_TRANSLATIONS} from "./meditation-i18n.js";
 import {DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES, getLanguageFromPath, getLanguagePath, isDotnetPath, getDotnetPath} from "./language-routing.js";
 import {dotnetCopy} from "./dotnet-copy.js";
 import {arabizeVisibleText} from "./arabic-localization.js";
+import {isOpaqueLocalizationProp} from "./localization-guards.js";
 
 const LanguageContext = createContext({language: DEFAULT_LANGUAGE, setLanguage: () => {}});
 
@@ -48,7 +49,7 @@ export function LanguageProvider({children}) {
 
         const updateMeta = (selector, content) => {
             const element = document.querySelector(selector);
-            if (element) element.setAttribute("content", language === "cu" ? translateExperimentalFallback(content, language) : language === "ar" && !/url/i.test(selector) ? arabizeVisibleText(content) : content);
+            if (element) element.setAttribute("content", language === "cu" ? translateExperimentalFallback(content, language) : language === "ar" && !/(?:url|locale)/i.test(selector) ? arabizeVisibleText(content) : content);
         };
         const canonicalUrl = "https://sunmeat.dev" + (isDotnetPath(window.location.pathname) ? getDotnetPath(language) : getLanguagePath(language));
         const canonical = document.querySelector('link[rel="canonical"]');
@@ -115,7 +116,7 @@ export function LanguageProvider({children}) {
             : language === "pt-BR"
                 ? "Aplicativos Android nativos e desenvolvimento web full-stack. Projetos publicados. Em Orléans, França."
                 : "Native Android apps end-to-end + full-stack web. Live side projects. Based in Orléans, France.");
-        updateMeta('meta[property="og:locale"]', language === "uk" ? "uk_UA" : language === "fr" ? "fr_FR" : language === "pt-BR" ? "pt_BR" : language === "es" ? "es_ES" : language === "ru" ? "ru_RU" : language === "ko-KP" ? "ko_KP" : language === "zh" ? "zh_CN" : language === "ar" ? "ar_AR" : language === "de" ? "de_DE" : language === "ja" ? "ja_JP" : language === "hv" ? "en_US" : "en_US");
+        updateMeta('meta[property="og:locale"]', language === "uk" ? "uk_UA" : language === "fr" ? "fr_FR" : language === "pt-BR" ? "pt_BR" : language === "es" ? "es_ES" : language === "ru" ? "ru_RU" : language === "ko-KP" ? "ko_KP" : language === "zh" ? "zh_CN" : language === "ar" ? "ar_SA" : language === "de" ? "de_DE" : language === "ja" ? "ja_JP" : language === "hv" ? "en_US" : "en_US");
         if (language === "it") {
             const title="Oleksandr Zahoruiko — Sviluppatore Android e Full-Stack | Orléans, Francia";
             const description="Ingegnere del software e docente con oltre 19 anni di esperienza. Applicazioni Android, sviluppo web e progetti open source.";
@@ -5627,6 +5628,7 @@ function translateUncached(value, language, textual = true) {
 const TECHNICAL_PROPS = ["type", "role", "language", "target", "rel", "method", "loading", "value", "name", "inputMode", "autoComplete", "crossOrigin", "referrerPolicy", "tabIndex", "htmlFor", "translate", "aria-checked", "aria-expanded", "aria-haspopup", "aria-current", "aria-live", "aria-hidden", "aria-controls", "data-theme"];
 
 function translateValue(value, language, key = "") {
+    if (isOpaqueLocalizationProp(key)) return value;
     if (typeof value === "string") {
         if (TECHNICAL_PROPS.includes(key) || key.startsWith("data-") || /^aria-(?!label$|description$)/.test(key) || ["fill","stroke","d","viewBox","transform","xmlns","clipPath","mask","preserveAspectRatio","strokeLinecap","strokeLinejoin","offset","stopColor","fillRule","clipRule","download","rel","dir","lang","href", "src", "srcSet", "id", "className", "key", "ref", "style", "url", "link", "date", "mono", "icon", "country"].includes(key)) return value;
         return translateString(value, language, !TECHNICAL_PROPS.includes(key));

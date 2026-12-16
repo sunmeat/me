@@ -179,7 +179,7 @@ function NewsFeed({ mobile = window.matchMedia(mobileQuery).matches }) {
                             <div key={article.id}
                                 className={`news__slide ${leaving ? "news__slide--out" : "news__slide--current"} ${outgoing ? `news__slide--${navigation.direction}` : ""}`}
                                 aria-hidden={leaving ? true : undefined} inert={leaving ? true : undefined}>
-                                <NewsCard article={article} topic={activeTopic} locale={locale} label={readLabel} />
+                                <NewsCard translate="no" article={article} topic={activeTopic} locale={locale} label={readLabel} />
                             </div>
                         ))}
                         {loading && !currentItem && (

@@ -1,8 +1,11 @@
 import { NewsImage } from "./NewsImage.jsx";
 import { getTopicColor } from "./topic-color.js";
+import { safeDateLabel } from "../../localization-guards.js";
+import { useLanguage, translateString } from "../../i18n.jsx";
 
 export function NewsCard({ article, topic, locale, label }) {
-    const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(article.publishedAt));
+    const { language } = useLanguage();
+    const date = safeDateLabel(article.publishedAt, locale);
     const color = getTopicColor(topic);
 
     return (
@@ -10,7 +13,7 @@ export function NewsCard({ article, topic, locale, label }) {
             <NewsImage article={article} topic={topic} />
             <div className="news__story-body">
                 <div className="news__card-top">
-                    <span className="news__card-tag" style={{ color }}>{topic}</span>
+                    <span className="news__card-tag" style={{ color }}>{translateString(topic, language)}</span>
                     <time className="news__card-date" dateTime={article.publishedAt}>{date}</time>
                 </div>
                 <h3 className="news__card-title" translate="no">{article.title}</h3>
