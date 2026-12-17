@@ -3,10 +3,11 @@ import { settings, generate, control } from "./budget.js";
 import { messages } from "./engine.js";
 import { looksEnglish } from "../../telegram/ranking.js";
 import { brief } from "./archive.js";
-export async function synthesis(store, edition, source, now, { required = false, deadline = Date.now() + 42000 } = {}) {
+export async function synthesis(store, edition, source, now, { required = false, allowSourceFallback = false, deadline = Date.now() + 42000 } = {}) {
   const free = brief(source, edition.kind);
   const state = (await store.read(control)).value || {};
-  const fallback = required ? null : free;
+  const sourceOnly = allowSourceFallback && source.articles.length && !state.stop && !state.paused && settings(process.env, state).reason !== "disabled" ? brief(source, edition.kind, "", { sourceOnly: true }) : null;
+  const fallback = sourceOnly ? { ...sourceOnly, editorReady: true, editorMode: "source_only" } : required ? null : free;
   if (settings(process.env, state).reason) return fallback;
   const weekly = edition.kind === "weekly";
   const context = { stories: source.articles.map((a) => a.title) };

@@ -166,14 +166,14 @@ export function createPublisher({
                 state = await replenish({ store, repository, state, collect, config: { ...config, allowCredits: false },
                     slot: edition.slot, now, deadline: strictEditor ? deadline : started + 28000, log, stats, continuation: true });
             }
-            if (!publishOnly && strictEditor && !editorConfig.reason && now() < deadline) {
+            if (!publishOnly && strictEditor && (!editorConfig.reason || config.editorialFallback && !policy.stop && editorConfig.reason !== "disabled") && now() < deadline) {
                 stage = "prepare_next";
                 const pending = state.editorPendingEdition;
                 const next = pending?.edition && !pending.prepared?.editorReady && pending.edition.at <= edition.slot && edition.slot - pending.edition.at < (pending.edition.kind === "weekly" ? 24 : 6) * hour ? pending.edition : publicationSchedule(edition.slot + 1800000, state, config.strictBatchInterval);
                 const source = pending?.edition?.id === next.id && pending.prepared ? pending.prepared : state.preparedEdition;
                 if (source && source.id === next.id && !source.editorReady && deadline - now() > 15000) {
                     const prepared = await prepareDigestCopy(store, next, source, now(), {
-                        required: true, deadline: Date.now() + Math.min(60000, deadline - now()),
+                        required: true, allowSourceFallback: config.editorialFallback, deadline: Date.now() + Math.min(60000, deadline - now()),
                     }).catch(() => null);
                     if (prepared) {
                         state = await repository.change(owner, now(), latest => ({

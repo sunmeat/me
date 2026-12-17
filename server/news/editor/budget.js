@@ -84,7 +84,7 @@ export async function settle(store, r, usage, status, usable = false, retrying =
       : failures >= 3 || (status === 200 && !valid && !usable)
         ? 900000
         : 0;
-    const articles = r.type === "articles" && status === 200 && (valid || usable) ? r.items || 0 : 0;
+    const articles = r.type === "articles" && status === 200 && usable ? r.items || 0 : 0;
     const days = {
       ...s.days,
       [r.day]: {
@@ -111,6 +111,22 @@ export async function settle(store, r, usage, status, usable = false, retrying =
     };
   });
 }
+export function parseEditorResponse(data, type) {
+  const choice = data?.choices?.[0];
+  if (!choice || ["length", "content_filter", "tool_calls"].includes(choice.finish_reason)) return null;
+  const message = choice.message;
+  let content = message?.content;
+  if (Array.isArray(content)) {
+    if (!content.every(part => ["text", "output_text"].includes(part?.type) && typeof part.text === "string")) return null;
+    content = content.map(part => part.text).join("");
+  }
+  let value = message?.parsed ?? content;
+  if (typeof value === "string") {
+    value = JSON.parse(value.trim().replace(/^```(?:json)?\\s*\\n?/i, "").replace(/\\n?```\\s*$/, ""));
+  }
+  if (type === "articles" && Array.isArray(value)) value = { articles: value };
+  return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+}
 export async function generate(store, type, messages, output, env = process.env, fetcher = fetch, deadline = Date.now() + 42000, accepts = () => true) {
   const body = {
     messages,
@@ -118,11 +134,14 @@ export async function generate(store, type, messages, output, env = process.env,
     temperature: 0.2,
     reasoning_effort: "none",
     stream: false,
+    ...(["articles", "digest", "author"].includes(type) && { response_format: { type: "json_object" } }),
   };
   // Generation is allowed to use the editorial phase; delivery can happen in a later cycle.
   const end = Math.min(deadline, Date.now() + 75000);
   const session = selection();
-  const retries = Math.min(2, Number(env.AI_NEWS_MAX_RETRIES ?? 2));
+  session.editor = ["articles", "digest", "author"].includes(type);
+  session.preferred = (await store.read(control)).value?.lastSuccessfulModel;
+  const retries = Math.max(0, Math.min(5, Number(env.AI_NEWS_MAX_RETRIES ?? (session.editor ? 4 : 2)) || 0));
   for (let n = 0; n <= retries; n++) {
     if (Date.now() + 1000 > end) return null;
     const r = await reserve(store, env, body, type, Date.now(), Math.max(45000, end - Date.now()));
@@ -150,9 +169,8 @@ export async function generate(store, type, messages, output, env = process.env,
     }
     if (response?.ok) {
       try {
-        const content = data?.choices?.[0]?.message?.content;
-        if (typeof content === "string") {
-          parsed = JSON.parse(content.trim().replace(/^```(?:json)?\s*\n?/i, "").replace(/\n?```\s*$/, ""));
+        parsed = parseEditorResponse(data, type);
+        if (parsed) {
           usable = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed);
           if (usable && type === "articles") usable = Array.isArray(parsed.articles) && parsed.articles.length > 0;
           if (usable && type === "digest") usable = typeof parsed.perspective === "string" && !!parsed.perspective.trim();

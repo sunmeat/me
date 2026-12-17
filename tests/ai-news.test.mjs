@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memoryStore, update } from "../server/news/store.js";
 import { editorModel as model, chat, gatewayBase, reserveGatewayRequest } from "../server/deploy.js";
-import { settings, cost, control, reserve, generate as rawGenerate, settle, estimate } from "../server/news/editor/budget.js";
+import { settings, cost, control, reserve, generate as rawGenerate, settle, estimate, parseEditorResponse } from "../server/news/editor/budget.js";
 import { validate, formatPost, importance, allowed } from "../server/news/editor/policy.js";
 import { edit as rawEdit, normalizeArticleRow } from "../server/news/editor/engine.js";
 import { archive, brief } from "../server/news/editor/archive.js";
@@ -122,7 +122,7 @@ test("strict five item batch keeps four valid items and avoids repeated requests
   let calls = 0;
   const invoke = (_url, opt) => {
     calls++;
-    assert.equal(JSON.parse(opt.body).reasoning.effort, "none");
+    assert.equal(JSON.parse(opt.body).reasoning, undefined);
     assert.ok(JSON.parse(opt.body).max_tokens >= 4000);
     assert.equal(JSON.parse(opt.body).model, model);
     return api({ articles: rows });
@@ -451,4 +451,11 @@ test("promotion ending pauses safely; a later free model resumes without env cha
   available=true;
   assert.deepEqual(await rawGenerate(s,"digest",[],400,env,fetcher),{perspective:"ready"});
   assert.deepEqual(sent,[backup.id]);
+});
+
+
+test("editor parses content parts and structured objects but refuses truncated output", () => {
+  assert.deepEqual(parseEditorResponse({choices:[{message:{content:[{type:"text",text:"{\\\"articles\\\":[] }"}]}}]},"articles"), {articles:[]});
+  assert.deepEqual(parseEditorResponse({choices:[{message:{parsed:{perspective:"ready"}}}]},"digest"), {perspective:"ready"});
+  assert.equal(parseEditorResponse({choices:[{finish_reason:"length",message:{content:"{}"}}]},"digest"),null);
 });

@@ -45,7 +45,8 @@ export async function chat(key, body, signal, fetcher = fetch, session = selecti
   const maxTokens = body.max_tokens ?? body.max_completion_tokens;
   const candidates = list.data.filter(entry => isFreeModel(entry) && !session.blocked.has(entry.id) &&
     (!entry.top_provider?.max_completion_tokens || entry.top_provider.max_completion_tokens >= maxTokens))
-    .sort((a, b) => Number(b.id === model) - Number(a.id === model) ||
+    .sort((a, b) => (session.editor ? Number(b.id === session.preferred) - Number(a.id === session.preferred) || Number(b.supported_parameters.includes("response_format")) - Number(a.supported_parameters.includes("response_format")) : 0) ||
+      Number(b.id === model) - Number(a.id === model) ||
       Number(b.supported_parameters.includes("response_format")) - Number(a.supported_parameters.includes("response_format")) ||
       (a.preferredIndex ?? Infinity) - (b.preferredIndex ?? Infinity));
   const chosen = candidates.find(entry => !session.attempted.has(entry.id)) || candidates[0];
@@ -54,13 +55,17 @@ export async function chat(key, body, signal, fetcher = fetch, session = selecti
   session.attempted.add(chosen.id);
   const { model: ignored, max_completion_tokens, reasoning_effort, reasoning, temperature, response_format, ...rest } = body;
   const request = { ...rest, model: chosen.id, max_tokens: maxTokens };
-  if ((!session.advisorCompatible || chosen.id === model) && chosen.supported_parameters.includes("reasoning")) Object.assign(request, { reasoning: { enabled: false, effort: "none" } });
-  if ((!session.advisorCompatible || chosen.id === model) && temperature != null && chosen.supported_parameters.includes("temperature")) Object.assign(request, { temperature });
-  if (response_format && chosen.supported_parameters.includes("response_format")) Object.assign(request, { response_format });
+  if (!session.editor && (!session.advisorCompatible || chosen.id === model) && chosen.supported_parameters.includes("reasoning")) Object.assign(request, { reasoning: { enabled: false, effort: "none" } });
+  if (!session.editor && (!session.advisorCompatible || chosen.id === model) && temperature != null && chosen.supported_parameters.includes("temperature")) Object.assign(request, { temperature });
+  if (response_format && chosen.supported_parameters.includes("response_format") && !session.minimal?.has(chosen.id)) Object.assign(request, { response_format });
   const response = await fetcher(gatewayBase + "/chat/completions", {
     method: "POST", redirect: "error", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
     body: JSON.stringify(request), signal,
   });
-  if ([400, 402, 403, 404, 405, 410].includes(response.status)) session.blocked.add(chosen.id);
+  if (response.status === 400 && session.editor && request.response_format) {
+    // Try another advertised free model first; a later retry can use plain JSON instructions.
+    session.minimal ??= new Set();
+    session.minimal.add(chosen.id);
+  } else if ([400, 402, 403, 404, 405, 410].includes(response.status)) session.blocked.add(chosen.id);
   return response;
 }

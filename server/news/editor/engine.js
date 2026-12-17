@@ -118,6 +118,7 @@ export async function edit(store, articles, env = process.env, fetcher = fetch, 
   );
   if (!Array.isArray(data?.articles)) {
     console.warn("ai-news-editor-contract", JSON.stringify({ stage: "batch_shape", expected: jobs.length, responseKind: data === null ? "null" : typeof data }));
+    await Promise.all(jobs.map(({key,id}) => update(store, key, s => s?.[id]?.owner === owner ? { ...s, [id]: { expires: Date.now() + 5000, result: null } } : null)));
     return results;
   }
   console.info("ai-news-editor-contract", JSON.stringify({ stage: "batch_received", expected: jobs.length, received: data.articles.length }));

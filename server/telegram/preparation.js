@@ -4,7 +4,11 @@ import { downloadApprovedImage } from "../news/images/image-validator.js";
 import { enrich, mayEnrich } from "../news/metadata.js";
 import { control, settings } from "../news/editor/budget.js";
 import { prepare } from "../news/editor/engine.js";
-import { similar } from "../news/editor/history.js";
+import { similar, fingerprints } from "../news/editor/history.js";
+import { rankArticles, looksEnglish } from "./ranking.js";
+import { formatPublication } from "./message-formatter.js";
+import { editorialImpact, sourceTier } from "../news/quality.js";
+import { hash } from "../news/editor/policy.js";
 import { allowed } from "../news/editor/policy.js";
 import { readyQueue } from "./prefetch.js";
 
@@ -27,6 +31,32 @@ export async function verifyPhoto(article, store, config) {
     if (original || !mayEnrich(article)) return original;
     const metadata = await enrich(article, store);
     return verify({ ...article, imageUrl: metadata.imageUrl, imageKind: "metadata" });
+}
+
+// Extractive recovery is not an AI editorial opinion. Never invent significance or facts.
+export function sourceOnlyEntry(entry, config, at) {
+    const [a] = rankArticles([entry.article], { ...config, allowCredits: false }, at);
+    if (!a || !allowed(a) || !sourceTier(a) || editorialImpact(a) < 12 ||
+        /\\b(?:rumou?rs?|unconfirmed|reportedly|alleged|leaks?|sources (?:say|said)|people familiar)\\b/i.test(a.title + " " + a.excerpt) ||
+        !looksEnglish(a.title + " " + a.excerpt)) return null;
+    const sentences = [...new Intl.Segmenter("en", { granularity: "sentence" }).segment(a.excerpt)]
+        .map(x => x.segment.trim()).filter(Boolean);
+    const complete = [];
+    for (const s of sentences) {
+        if (!/[.!?][\\"’”)]?$/.test(s) || /https?:|#\\w|[<>]|\\b(?:subscribe|sign up|buy now|read more)\\b/i.test(s)) break;
+        if ([...complete, s].join(" ").length > 520) break;
+        complete.push(s);
+        if (complete.length === 2) break;
+    }
+    const excerpt = complete.join(" ");
+    if (excerpt.split(/\\s+/).length < 20 || excerpt.length < 100 || a.title.length > 180 ||
+        !a.source || a.source.length > 75 || /[<>#\\n]/.test(a.source)) return null;
+    const article = { ...a, excerpt: `Source: ${a.source}.\\n\\n${excerpt}` };
+    const edited = formatPublication(article, at, config.chatId);
+    if (!edited) return null;
+    return { ...entry, ...fingerprints(a), article: a, edited, editorReady: true,
+        editorMode: "source_only", eventKey: hash(a.normalizedTitle),
+        importance: a.score, copy: { title: a.title, excerpt, insight: "", category: a.category || "AI" } };
 }
 
 export async function prepareReserve({ state, repository, store, config, now, deadline, log,
@@ -54,8 +84,10 @@ export async function prepareReserve({ state, repository, store, config, now, de
     let priorDenial;
     while (ready.length < reserveTarget && candidates.length && deadline - now() > 15000) {
         const policy = (await store.read(control)).value || {};
-        if (policy.paused || settings(process.env, policy).reason) break;
-        if (priorDenial !== undefined && policy.denied && policy.denied !== priorDenial) break;
+        const cfg = settings(process.env, policy);
+        if (policy.paused || policy.stop || cfg.reason === "disabled" || cfg.reason === "classic") break;
+        if (cfg.reason && !config.editorialFallback) break;
+        if (!config.editorialFallback && priorDenial !== undefined && policy.denied && policy.denied !== priorDenial) break;
         priorDenial = policy.denied || null;
         const batch = [], valid = [];
         const target = Math.min(limit, reserveTarget - ready.length);
@@ -102,9 +134,16 @@ export async function prepareReserve({ state, repository, store, config, now, de
             if (!group.length) continue;
             if (deadline - now() < 10000) { group.forEach(e => deferred.add(e.hash)); continue; }
             try {
-                results.push(...await edit(store, group, { deadline: Date.now() + deadline - now() }));
+                const edited = cfg.reason ? group : await edit(store, group, { deadline: Date.now() + Math.min(30000, deadline - now() - 5000) });
+                results.push(...edited.map(row => {
+                    // An explicit model rejection (omitted row or evidence rejection) is never overridden.
+                    if (!config.editorialFallback || row.editorReady || row.editorRejection) return row;
+                    const fallback = sourceOnlyEntry(row, config, now());
+                    if (fallback) log("editor_source_only", { articleId: row.id });
+                    return fallback || row;
+                }));
             } catch {
-                results.push(...group);
+                results.push(...group.map(row => config.editorialFallback ? sourceOnlyEntry(row, config, now()) || row : row));
                 log("editor_error", { level: "error" });
             }
         }
