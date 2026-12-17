@@ -9,6 +9,7 @@ import { TOPICS } from "../../src/shared/news-topics.js";
 import { publicationDay } from "./config.js";
 import { formatPublication } from "./message-formatter.js";
 import { captionFits } from "./digest-formatter.js";
+import { localizeMessages, validLocalized } from "./localization.js";
 import { eventIdentity, publicationRepository } from "./publication-repository.js";
 import { kyivClock, publicationSchedule, publicationGate, utcSlot } from "./publication-scheduler.js";
 import { prepareDigest, readTopicCache } from "./digest-publisher.js";
@@ -24,7 +25,7 @@ import { checkTelegramAccess, sendPublication, sendEdition } from "./telegram-cl
 
 const topicAt = index => getTopic(rotatingTopics[index % rotatingTopics.length], "en-US");
 const replace = (entries, record) => entries.map(item => item.hash === record.hash ? record : item);
-const compact = ({ copy:_copy,edited:_edited, review:_review, article, message: _message, illustration: _illustration, ...record }) => ({ ...record, topic: record.topic || publicationTopic(article || record) });
+const compact = ({ localized:_localized,copy:_copy,edited:_edited, review:_review, article, message: _message, illustration: _illustration, ...record }) => ({ ...record, topic: record.topic || publicationTopic(article || record) });
 const logEvent = event => console[event.level === "error" ? "error" : "info"](JSON.stringify(event));
 const hour = 3600000;
 const ageBucket = (item, now) => [6, 12, 24, 48].findIndex(hours => now - Date.parse(item.publishedAt) <= hours * hour);
@@ -131,13 +132,34 @@ export function createPublisher({
                 previousSuccessAt: state.lastSuccessAt || null };
             const completed = live && state.completedSlot === edition.slot && state.collectedSlot === edition.slot;
             if (completed && !prepareOnly && gate?.reason === "slot_already_published") return finish("queued", { ...stats, queued: ready.length, reason: gate?.reason || "slot_already_processed" });
+            const russian = live && config.publicationLanguage === "ru";
+            const localizedReady = e => isPrepared(e) && (!russian || validLocalized(e.localized));
+            async function localizeReserve(maxMs, target = config.reserveTarget || 12) {
+                if (!russian || maxMs < 5000) return;
+                const end = Math.min(deadline - 3000, now() + maxMs);
+                let queue = readyQueue(state, config, now(), {});
+                while (queue.filter(localizedReady).length < target && end - now() > 5000) {
+                    const batch = queue.filter(e => isPrepared(e) && !validLocalized(e.localized)).slice(0, Math.min(4, target - queue.filter(localizedReady).length));
+                    if (!batch.length) break;
+                    const translated = await localizeMessages(store, batch.map(e => e.edited), { deadline: Date.now() + Math.min(28000, end - now()), addLinks: true }).catch(() => []);
+                    const changes = new Map(batch.flatMap((e,i) => translated[i] ? [[e.hash, translated[i]]] : []));
+                    if (!changes.size) { log("translation_pending", { language: "ru", requested: batch.length }); break; }
+                    state = await repository.change(owner, now(), latest => ({ ...latest, entries: latest.entries.map(e => changes.has(e.hash) ? { ...e, localized: changes.get(e.hash) } : e) }));
+                    if (!state) throw Error("translation_lease");
+                    queue = readyQueue(state, config, now(), {});
+                    log("translation_reserve", { language: "ru", ready: queue.filter(localizedReady).length, target: config.reserveTarget || 12 });
+                }
+                ready = queue;
+            }
+            if (russian && !gate && !prepareOnly && edition.format === "breaking") await localizeReserve(36000, batchSize);
+            if (russian && prepareOnly) await localizeReserve(55000);
             if (live && prepareOnly) {
                 state = await repository.change(owner, now(), latest => ({ ...latest, lastPrepareWorkerAt: now() }));
                 if (!state) return finish("storage_unavailable", { stage: "reserve_heartbeat" });
                 const next = publicationSchedule(edition.slot + 1800000, state, config.strictBatchInterval);
                 const pending = state.editorPendingEdition;
                 const needsEdition = next.format !== "breaking" && !(state.preparedEdition?.id === next.id && state.preparedEdition.editorReady) && !(pending?.edition?.id === next.id && pending.prepared?.editorReady);
-                if (ready.filter(isPrepared).length >= (config.reserveTarget || 10) && state.collectedSlot === edition.slot && !needsEdition) {
+                if (ready.filter(localizedReady).length >= (config.reserveTarget || 10) && state.collectedSlot === edition.slot && !needsEdition) {
                     log("reserve", { ready: ready.filter(isPrepared).length, target: config.reserveTarget || 10, failures: {}, editionReady: Boolean(state.preparedEdition?.editorReady) });
                     return finish("queued", { reason: "reserve_full", queued: ready.length });
                 }
@@ -206,6 +228,9 @@ export function createPublisher({
                     stats.preparationFailed = true;
                     state = await repository.state();
                 }
+            }
+            if (russian && !publishOnly && deadline - now() > 9000) {
+                await localizeReserve(Math.min(45000, deadline - now() - 4000));
             }
             // One real digest preparation probe after the transport migration. It never enters the delivery queue.
             if (prepareOnly && strictEditor && config.editorialFallback && !policy.stop && !policy.paused &&
@@ -344,6 +369,15 @@ export function createPublisher({
                             }
                             if (config.editorialFallback && !await repository.change(owner, now(), latest => ({ ...latest, editorPendingEdition: { edition, prepared } }))) return resultOf("storage_unavailable", { stage: "preserve_prepared_edition" });
                         } else prepared=brief(prepared,edition.kind);
+                    }
+                    if (russian) {
+                        const localized = validLocalized(prepared.localized) ? prepared.localized :
+                            (await localizeMessages(store, [prepared.message], { deadline: Date.now() + Math.min(35000, Math.max(1000, deadline - now() - 20000)) }).catch(() => []))[0];
+                        if (!localized) {
+                            log("translation_pending", { language: "ru", format: edition.format });
+                            return resultOf("queued", { format: edition.format, reason: "translation_pending" });
+                        }
+                        prepared = { ...prepared, message: localized.message, localized };
                     }
                     stage = "edition_access";
                     access ||= await checkAccess(transportConfig, { log });
@@ -536,9 +570,9 @@ export function createPublisher({
                     if (!strictEditor) {
                         eligible=[...personal,...automatic.slice(0,5).map(({edited:_edited,copy:_copy,editorReady:_ready,...e})=>e)];
                     } else {
-                        eligible = [...personal.filter(e => e.manual || e.review), ...automatic.filter(isPrepared)];
+                        eligible = [...personal.filter(e => e.manual || e.review), ...automatic.filter(localizedReady)];
                         if (!eligible.length && (automatic.length || editorConfig.reason))
-                            return resultOf("queued", { reason: editorConfig.reason ? "editor_" + editorConfig.reason : "editor_pending" });
+                            return resultOf("queued", { reason: russian && automatic.some(isPrepared) ? "translation_pending" : editorConfig.reason ? "editor_" + editorConfig.reason : "editor_pending" });
                     }
                 }
                 let attemptedInSlot = false;
@@ -574,7 +608,13 @@ export function createPublisher({
                         return resultOf(publishedIds.length ? "published" : "queued", { reason: "slot_boundary", queued });
                     }
                     const channel = access.username || config.chatId;
-                    const message = candidate.manual?candidate.message:candidate.review?formatPost(candidate.review,candidate.review.url):candidate.edited||(!strictEditor?formatPublication(candidate.article, at, channel):null);
+                    let message = candidate.manual?candidate.message:candidate.review?formatPost(candidate.review,candidate.review.url):candidate.edited||(!strictEditor?formatPublication(candidate.article, at, channel):null);
+                    if (russian && !candidate.manual) {
+                        const localized = validLocalized(candidate.localized) ? candidate.localized :
+                            (message && (await localizeMessages(store, [message], { deadline: Date.now() + Math.min(20000, Math.max(1000, deadline - now() - 20000)), addLinks: true }).catch(() => []))[0]);
+                        if (!localized) { log("translation_pending", { language: "ru", articleId: candidate.id }); continue; }
+                        message = localized.message;
+                    }
                     if(candidate.review?.imageUrl)candidate.article={...candidate.article,imageUrl:candidate.review.imageUrl}
                     if(!message)continue
                     const reserved = { ...candidate, attempts: candidate.attempts + 1, status: "reserved", updatedAt: at };

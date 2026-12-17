@@ -8,7 +8,7 @@ import { logCycle } from "../../server/news/editor/history.js";
 import { sweep } from "../../server/news/editor/retention.js";
 import { verifySchedulerToken } from "../../server/telegram/scheduler-auth.js";
 const digest = (value) => createHash("sha256").update(value).digest();
-const config = { ...telegramConfig(), newsEditor: true, editorialFallback: true, reserveTarget: 12, strictBatchInterval: true };
+const config = { ...telegramConfig(), newsEditor: true, editorialFallback: true, reserveTarget: 12, strictBatchInterval: true, publicationLanguage: "ru" };
 config.limitPerDay = Math.min(
   config.limitPerDay,
   Math.max(1, Number.parseInt(process.env.AI_NEWS_MAX_DAILY_ARTICLES, 10) || 240),

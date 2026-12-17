@@ -134,12 +134,12 @@ export async function generate(store, type, messages, output, env = process.env,
     temperature: 0.2,
     reasoning_effort: "none",
     stream: false,
-    ...(["articles", "digest", "author"].includes(type) && { response_format: { type: "json_object" } }),
+    ...(["articles", "digest", "author", "translation"].includes(type) && { response_format: { type: "json_object" } }),
   };
   // Generation is allowed to use the editorial phase; delivery can happen in a later cycle.
   const end = Math.min(deadline, Date.now() + 75000);
   const session = selection();
-  session.editor = ["articles", "digest", "author"].includes(type);
+  session.editor = ["articles", "digest", "author", "translation"].includes(type);
   const health = (await store.read(control)).value || {};
   session.preferred = health.lastSuccessfulModel;
   session.recentFailure = health.lastModelError?.at > Date.now() - 300000 ? health.lastModelError.model : null;
