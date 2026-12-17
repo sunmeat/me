@@ -1,3 +1,4 @@
+import MusicToggle from "./MusicToggle.jsx";
 import {useEffect, useRef, useState} from "react";
 import {useLanguage} from "../i18n.jsx";
 
@@ -59,16 +60,7 @@ export default function KoreanMarch() {
         <>
             <audio ref={audioRef} src={TRACK} loop preload="metadata" onTimeUpdate={savePosition} onEnded={() => setPlaying(false)} onPause={() => setPlaying(false)} onPlay={() => setPlaying(true)} />
             {language === "ko-KP" && (
-                <button
-                    type="button"
-                    onClick={toggle}
-                    aria-label={playing ? "음악 끄기" : "음악 켜기"}
-                    aria-pressed={playing}
-                    title={playing ? "음악 끄기" : "음악 켜기"}
-                    style={{position: "fixed", right: 20, bottom: 20, zIndex: 1000, border: "1px solid currentColor", borderRadius: 999, padding: "10px 14px", background: "#151515", color: "#fff", cursor: "pointer"}}
-                >
-                    {playing ? "♫ 음악 끄기" : "♪ 음악 켜기"}
-                </button>
+                <MusicToggle playing={playing} label={playing ? "음악 끄기" : "음악 켜기"} onClick={toggle}/>
             )}
         </>
     );
