@@ -34,7 +34,10 @@ export function publicationGate(state, now, config) {
         return { reason: "slot_already_published" };
     const configured = Math.max(HALF_HOUR, config.minInterval || 0);
     const recovery = state.recoveryHoldAt || 0;
-    const intervalFrom = config.slotBased && configured === HALF_HOUR && !config.strictBatchInterval ? 0 : config.postsPerSlot > 1 && state.lastBatchAt
+    // Live half-hour editions use calendar slots, not elapsed time after a late delivery.
+    // The reservation/lastSlot guard above still prevents a second batch in the same slot.
+    // Longer explicitly configured intervals and non-slot callers keep elapsed-time semantics.
+    const intervalFrom = config.slotBased && configured === HALF_HOUR ? 0 : config.postsPerSlot > 1 && state.lastBatchAt
         ? (configured === HALF_HOUR && !config.strictBatchInterval ? utcSlot(state.lastBatchAt) : state.lastBatchAt)
         : last;
     const retryMs = Math.max(0, intervalFrom ? intervalFrom + configured - now : 0,

@@ -449,9 +449,18 @@ test("independent preparation admits a trusted story with a thematic photo, and 
     assert.equal((await worker("duplicate", {publishOnly:true})).reason,"slot_already_published");
     assert.equal(sends,5);
 });
-test("five-minute scheduler cannot publish early or bypass thirty-minute batch interval", () => {
-    const at=ms("2026-12-12T07:30Z");
+test("live fixed half-hour scheduler allows the next slot after late recovery, never the same slot twice", () => {
+    const at=ms("2026-12-17T12:00Z");
+    const cfg=config({slotBased:true,postsPerSlot:5,strictBatchInterval:true});
+    const previous=ms("2026-12-17T11:43Z");
+    const state={lastBatchAt:previous,lastAttemptAt:previous,lastSuccessAt:previous,lastSlot:at-HALF_HOUR};
     assert.equal(publicationSchedule(at-60000, {}, true).slot,at-HALF_HOUR);
-    assert.equal(publicationGate({lastBatchAt:at-20*60000},at,config({slotBased:true,postsPerSlot:5,strictBatchInterval:true})).reason,"minimum_interval");
-    assert.equal(publicationGate({lastBatchAt:at-30*60000},at,config({slotBased:true,postsPerSlot:5,strictBatchInterval:true})),null);
+    assert.equal(publicationGate(state,at-60000,cfg).reason,"slot_already_published");
+    assert.equal(publicationGate(state,at,cfg),null);
+    assert.equal(publicationGate(state,at+60000,cfg),null);
+    assert.equal(publicationGate({...state,lastAttemptAt:at+60000},at+5*60000,cfg).reason,"slot_already_published");
+    assert.equal(publicationGate({...state,lastSlot:at},at+5*60000,cfg).reason,"slot_already_published");
+    assert.equal(publicationGate(state,at, {...cfg,minInterval:60*60000}).reason,"minimum_interval");
+    assert.equal(publicationGate({...state,day:publicationDay(at),dailyCount:cfg.limitPerDay},at,cfg).reason,"daily_limit");
+    assert.equal(publicationSchedule(ms("2026-12-17T13:00Z"),{},true).kind,"afternoon");
 });
