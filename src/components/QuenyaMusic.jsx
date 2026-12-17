@@ -1,3 +1,4 @@
+import MusicToggle from "./MusicToggle.jsx";
 import {useEffect, useRef, useState} from "react";
 import {useLanguage} from "../i18n.jsx";
 
@@ -61,13 +62,7 @@ export default function QuenyaMusic() {
                 onTimeUpdate={savePosition} onPause={() => setPlaying(false)}
                 onPlay={() => setPlaying(true)} />
             {language === "qya" && (
-                <button type="button" onClick={toggle}
-                    aria-label={playing ? "Pause elven music" : "Play elven music"}
-                    aria-pressed={playing}
-                    title={playing ? "Pause elven music" : "Play elven music"}
-                    style={{position: "fixed", right: 20, bottom: 20, zIndex: 1000, border: "1px solid currentColor", borderRadius: 999, padding: "10px 14px", background: "#151515", color: "#fff", cursor: "pointer"}}>
-                    {playing ? "♫ Pause music" : "♪ Play music"}
-                </button>
+                <MusicToggle playing={playing} label={playing ? "Pause elven music" : "Play elven music"} onClick={toggle}/>
             )}
         </>
     );
