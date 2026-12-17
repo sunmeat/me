@@ -135,7 +135,7 @@
 .advisor-shortcut.is-minimized { padding:2px; border-color:var(--border); box-shadow:0 4px 14px rgba(0,0,0,.2); }
 @media(hover:hover) { .advisor-shortcut__action:hover,.advisor-shortcut__close:hover,.advisor-shortcut .advisor-shortcut__restore:hover { background:var(--accent-dim); color:var(--accent); } }
 @media(max-width:600px) {
- .advisor-shortcut { left:max(10px,env(safe-area-inset-left)); bottom:calc(84px + env(safe-area-inset-bottom,0px)); max-width:min(320px,calc(100vw - 24px)); padding:3px; }
+ .advisor-shortcut { left:max(10px,env(safe-area-inset-left,0px)); bottom:calc(12px + env(safe-area-inset-bottom,0px)); box-sizing:border-box; max-width:min(320px,calc(100vw - max(10px,env(safe-area-inset-left,0px)) - max(10px,env(safe-area-inset-right,0px)) - 48px - 12px)); padding:3px; }
  .advisor-shortcut__action { gap:5px; padding-inline:2px 4px; }
  .advisor-shortcut__copy strong { font-size:.8rem; }
  .advisor-shortcut__copy small { font-size:.65rem; }
