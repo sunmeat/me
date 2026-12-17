@@ -11,6 +11,7 @@ import { editorialImpact, sourceTier } from "../news/quality.js";
 import { hash } from "../news/editor/policy.js";
 import { allowed } from "../news/editor/policy.js";
 import { readyQueue } from "./prefetch.js";
+import { composeRussianNews, validRussianNews } from "./localization.js";
 
 export const isPrepared = e => e.status === "ready" && e.editorReady && e.edited?.text &&
     e.photoUrl && e.photoUrl === e.article?.imageUrl;
@@ -130,7 +131,34 @@ export async function prepareReserve({ state, repository, store, config, now, de
         await save(new Map(batch.map(e => [e.hash, { ...e, status: "processing", updatedAt: now() }])));
         const results = [];
         const deferred = new Set();
-        for (const group of [valid.filter(e => !e.editAttempts), ...valid.filter(e => e.editAttempts).map(e => [e])]) {
+        // Russian publication needs one editorial pass, not English generation followed
+        // by a second generation. Only already ranked, trusted, non-speculative source
+        // material with a valid caption and verified/fallback photo enters this route.
+        const directRussian = config.publicationLanguage === "ru" && config.editorialFallback;
+        if (directRussian) {
+            const trusted = valid.flatMap(e => {
+                const [a] = rankArticles([e.article], { ...config, allowCredits: true }, now());
+                if (!a || !allowed(a) || !sourceTier(a) ||
+                    /\b(?:rumou?rs?|unconfirmed|reportedly|alleged|leaks?|sources (?:say|said)|people familiar)\b/i.test(a.title + " " + a.excerpt)) return [];
+                const edited = formatPublication(a, now(), config.chatId);
+                return edited ? [{ ...e, ...fingerprints(a), article: a, edited, editorReady: true,
+                    editorMode: "direct_russian", eventKey: hash(a.normalizedTitle), importance: a.score,
+                    copy: { title: a.title, excerpt: a.excerpt, insight: "", category: a.category || "AI" } }] : [];
+            });
+            for (const row of trusted) {
+                if (deadline - now() < 10000) { deferred.add(row.hash); continue; }
+                const localized = (await composeRussianNews(store, [row], {
+                    deadline: Date.now() + Math.min(42000, deadline - now() - 4000),
+                }).catch(() => []))[0];
+                if (validRussianNews(localized)) {
+                    results.push({ ...row, localized });
+                    log("direct_russian_ready", { articleId: row.id });
+                } else results.push({ ...row, editorReady: false });
+            }
+            // An unavailable generation remains retryable, never a permanent rejection.
+            for (const e of valid) if (!trusted.some(row => row.hash === e.hash)) results.push(e);
+        }
+        for (const group of directRussian ? [] : [valid.filter(e => !e.editAttempts), ...valid.filter(e => e.editAttempts).map(e => [e])]) {
             if (!group.length) continue;
             if (deadline - now() < 10000) { group.forEach(e => deferred.add(e.hash)); continue; }
             try {
