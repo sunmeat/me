@@ -4,6 +4,7 @@ on:
     - cron: '1-56/5 * * * *'
     - cron: '3-58/5 * * * *'
   workflow_dispatch:
+  # Recovery bootstrap uses the existing push trigger to prepare only; scheduled delivery is unchanged.
   push:
     branches: [master]
     paths:
