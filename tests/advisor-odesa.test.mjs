@@ -68,3 +68,24 @@ test("handoff after seven questions; no artificial dialect prefix",()=>{
  assert.match(answer,/@sunmeat/);
  assert.equal(shapeAdvisorReply("Сделаем аккуратно."),"Сделаем аккуратно.");
 });
+
+import { ADVISOR_GREETINGS, advisorGreeting } from "../src/advisor/odesa-copy.js";
+test("greetings rotate by Kyiv time without repeating",()=>{
+ assert.equal(ADVISOR_GREETINGS.length,10);
+ const date=new Date("2026-12-17T06:00:00Z");
+ const first=advisorGreeting(date,"",()=>.6);
+ assert.notEqual(advisorGreeting(date,first,()=>.6),first);
+ for(const period of ["morning","day","evening","night"])assert.equal(ADVISOR_GREETINGS.filter(x=>x.period===period).length,2);
+});
+test("voice navigation and music imply separate priced tasks",()=>{
+ const m=[{role:"user",content:"привет, мине надо одесское приложение про одессу, под андроид"}];
+ const first=calculateEstimate(provisionalEstimate(m));
+ const next=calculateEstimate(provisionalEstimate([...m,{role:"assistant",content:"Расскажите за функции"},{role:"user",content:"чтоб играла музычка одесская, и захотелось на привоз, ты ему говоришь а оно тебе маршрут показывает"}]));
+ for(const feature of ["Распознавание речи","Понимание голосовых команд","Построение маршрутов","Музыкальный плеер"])assert.ok(next.tasks.some(t=>t.name.includes(feature)),feature);
+ assert.ok(next.cost[0]>first.cost[0]);
+ assert.ok(next.weeks[0]>first.weeks[0]);
+});
+test("occasional dialect pronoun is allowed, repeated is normalized",()=>{
+ assert.equal(shapeAdvisorReply("Ви таки придумали!"),"Ви таки придумали!");
+ assert.doesNotMatch(shapeAdvisorReply("Ви решили. Ви добавили."),/Ви/);
+});

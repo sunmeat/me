@@ -1,7 +1,7 @@
 import React,{useState,useRef,useEffect} from "react";
 import {useLanguage} from "../i18n.jsx";
 import "./ProjectAdvisor.css";
-import {ADVISOR_GREETING, ADVISOR_THINKING, ADVISOR_EXHAUSTED, advisorFallback} from "../advisor/odesa-copy.js";
+import {ADVISOR_GREETING, advisorGreeting, ADVISOR_THINKING, ADVISOR_EXHAUSTED, advisorFallback} from "../advisor/odesa-copy.js";
 const EXTRA={en:["From idea to a plan.","No sign-up required","Start with an idea","Your project brief","Scope, effort, cost and stack appear here after the consultation.","Project details","Estimated work","Conversation limit reached. Start a new chat to continue.","Request failed. Please try again.","Copy JSON"],uk:["Від ідеї до плану.","Без реєстрації","Почніть з ідеї","Ваш опис проєкту","Обсяг, трудовитрати, вартість і стек з’являться тут після консультації.","Деталі проєкту","Оцінка робіт","Ліміт діалогу вичерпано. Почніть новий чат.","Не вдалося отримати відповідь. Спробуйте ще раз.","Копіювати JSON"],ru:["От идеи до плана.","Без регистрации","Начните с идеи","Ваш проект","Объём работ, стоимость, сроки и стек появятся здесь после консультации.","Детали проекта","Оценка работ","Лимит диалога исчерпан. Начните новый чат.","Не удалось получить ответ. Попробуйте ещё раз.","Копировать JSON"],fr:["De l’idée au plan.","Sans inscription","Commencez par une idée","Votre projet","Le périmètre, l’effort, le coût et les technologies apparaîtront ici.","Détails du projet","Travail estimé","Limite atteinte. Démarrez une nouvelle discussion.","Échec de la requête. Réessayez.","Copier JSON"]};
 const ACTIONS={
  en:["Brief copied","Copy failed. Select and copy the brief manually.","50 messages per hour per IP.","Hourly limit reached. Try again later.","Brief copied — paste it in Telegram"],
@@ -18,10 +18,10 @@ const COPY={
 // A document-style composer: normal page scrolling, an expandable draft, and
 // bounded visible history. Hidden messages still go to the API unchanged.
 const CHAT_UI={
- en:{expand:"Expand editor",collapse:"Compact editor",history:"Earlier messages",hide:"Hide earlier messages",full:"Read full message",short:"Collapse message",keyboard:"Enter: new line · Ctrl/⌘ + Enter: send",contact:"Message Oleksandr",handoff:"Ready to discuss the details?",telegram:"Telegram",limit:"characters"},
- uk:{expand:"Розгорнути редактор",collapse:"Згорнути редактор",history:"Попередні повідомлення",hide:"Приховати попередні",full:"Читати повністю",short:"Згорнути повідомлення",keyboard:"Enter — новий рядок · Ctrl/⌘ + Enter — надіслати",contact:"Написати Олександру",handoff:"Готові обговорити деталі?",telegram:"Telegram",limit:"символів"},
- ru:{expand:"Развернуть редактор",collapse:"Свернуть редактор",history:"Предыдущие сообщения",hide:"Скрыть предыдущие",full:"Читать полностью",short:"Свернуть сообщение",keyboard:"Enter — новая строка · Ctrl/⌘ + Enter — отправить",contact:"Написать Олександру",handoff:"Готовы обсудить детали?",telegram:"Telegram",limit:"символов"},
- fr:{expand:"Agrandir l’éditeur",collapse:"Réduire l’éditeur",history:"Messages précédents",hide:"Masquer les précédents",full:"Lire la suite",short:"Réduire le message",keyboard:"Entrée : nouvelle ligne · Ctrl/⌘ + Entrée : envoyer",contact:"Écrire à Oleksandr",handoff:"Prêt à discuter des détails ?",telegram:"Telegram",limit:"caractères"}
+ en:{expand:"Expand editor",collapse:"Compact editor",history:"Earlier messages",hide:"Hide earlier messages",full:"Read full message",short:"Collapse message",keyboard:"Enter: send · Ctrl/⌘ + Enter: new line",contact:"Message Oleksandr",handoff:"Ready to discuss the details?",telegram:"Telegram",limit:"characters"},
+ uk:{expand:"Розгорнути редактор",collapse:"Згорнути редактор",history:"Попередні повідомлення",hide:"Приховати попередні",full:"Читати повністю",short:"Згорнути повідомлення",keyboard:"Enter — надіслати · Ctrl/⌘ + Enter — новий рядок",contact:"Написати Олександру",handoff:"Готові обговорити деталі?",telegram:"Telegram",limit:"символів"},
+ ru:{expand:"Развернуть редактор",collapse:"Свернуть редактор",history:"Предыдущие сообщения",hide:"Скрыть предыдущие",full:"Читать полностью",short:"Свернуть сообщение",keyboard:"Enter — отправить · Ctrl/⌘ + Enter — новая строка",contact:"Написать Олександру",handoff:"Готовы обсудить детали?",telegram:"Telegram",limit:"символов"},
+ fr:{expand:"Agrandir l’éditeur",collapse:"Réduire l’éditeur",history:"Messages précédents",hide:"Masquer les précédents",full:"Lire la suite",short:"Réduire le message",keyboard:"Entrée : envoyer · Ctrl/⌘ + Entrée : nouvelle ligne",contact:"Écrire à Oleksandr",handoff:"Prêt à discuter des détails ?",telegram:"Telegram",limit:"caractères"}
 };
 const RECENT_MESSAGES=4, MAX_MESSAGE=5000, MAX_CONTEXT=24000;
 function ChatMessage({message,labels}){
@@ -39,6 +39,8 @@ export default function ProjectAdvisor(){
  const lock=useRef(false),controller=useRef(null),editor=useRef(null);
  const labels=CHAT_UI[language]||CHAT_UI.en;
  const [editorExpanded,setEditorExpanded]=useState(false),[showHistory,setShowHistory]=useState(false);
+ const [greeting,setGreeting]=useState(ADVISOR_GREETING);
+ useEffect(()=>{setGreeting(advisorGreeting());},[]);
  const [copyStatus,setCopyStatus]=useState("");const [retryAt,setRetryAt]=useState(0); const [clock,setClock]=useState(Date.now());
  useEffect(()=>{if(!retryAt)return;const timer=setInterval(()=>{const now=Date.now();setClock(now);if(now>=retryAt)clearInterval(timer);},1000);return()=>clearInterval(timer);},[retryAt]);
  const remaining=Math.max(0,Math.ceil((retryAt-clock)/1000));
@@ -67,7 +69,7 @@ export default function ProjectAdvisor(){
   finally{lock.current=false;setBusy(false);}
  }
  function send(text){const value=text.trim();if(!value||value.length>maxDraft||lock.current||error||exhausted||remaining)return;const next=[...messages,{role:"user",content:value}];setMessages(next);setDraft("");setEditorExpanded(false);setShowHistory(false);setCopyStatus("");request(next);}
- function reset(){if(lock.current)return;setMessages([]);setShowHistory(false);setEditorExpanded(false);setEstimate(null);setClosed(false);setEstimateStale(false);setDraft("");setError(false);setCopyStatus("");}
+ function reset(){if(lock.current)return;setGreeting(previous=>advisorGreeting(new Date(),previous));setMessages([]);setShowHistory(false);setEditorExpanded(false);setEstimate(null);setClosed(false);setEstimateStale(false);setDraft("");setError(false);setCopyStatus("");}
  function brief(){
   if(!estimate)return "";
   const e=estimate;
@@ -95,7 +97,7 @@ export default function ProjectAdvisor(){
     <div className="advisor-panel advisor-chat">
      <header className="advisor-header"><div className="advisor-identity"><span className="advisor-avatar" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M16 3l3.5 9.5L29 16l-9.5 3.5L16 29l-3.5-9.5L3 16l9.5-3.5L16 3Z" stroke="currentColor" strokeWidth="1.5"/><circle cx="16" cy="16" r="3" fill="currentColor"/></svg></span><div><strong>Sunmeat AI</strong><small><span className="advisor-model-dot" aria-hidden="true"/> {x[1]}</small></div></div><button type="button" className="btn btn--ghost advisor-reset" disabled={busy} onClick={reset}><span aria-hidden="true">↻</span> {t[5]}</button></header>
      <div className="advisor-log" role="log" aria-live="polite" aria-label={t[0]}>
-      <div className="advisor-message assistant"><span className="advisor-message-name">Sunmeat AI</span>{ADVISOR_GREETING}</div>
+      <div className="advisor-message assistant"><span className="advisor-message-name">Sunmeat AI</span>{greeting}</div>
       {hiddenCount>0&&<button type="button" className="advisor-history-toggle" aria-expanded={showHistory} onClick={()=>setShowHistory(v=>!v)}><span aria-hidden="true">{showHistory?"↑":"↓"}</span> {showHistory?labels.hide:labels.history+" ("+hiddenCount+")"}</button>}
       {messages.slice(firstVisible).map((m,i)=><ChatMessage key={firstVisible+i} message={m} labels={labels}/> )}
       {busy&&<div className="advisor-message assistant advisor-thinking"><span className="advisor-dots" aria-hidden="true"><i/><i/><i/></span>{ADVISOR_THINKING}</div>}
@@ -105,7 +107,10 @@ export default function ProjectAdvisor(){
      {!messages.length&&<div className="advisor-starters"><small>{x[2]}</small><div className="advisor-chips">{t.slice(18,21).map((label,i)=><button type="button" key={label} disabled={remaining>0||busy} onClick={()=>send(label)}><span aria-hidden="true">{["▯","⌘","✦"][i]}</span>{label}<span aria-hidden="true">↗</span></button>)}</div></div>}
      <div className="advisor-composer">
       <form className={"advisor-form"+(editorExpanded?" is-expanded":"")} onSubmit={e=>{e.preventDefault();send(draft);}}>
-       <textarea id="advisor-draft" ref={editor} aria-label={t[3]} placeholder={t[3]} value={draft} maxLength={maxDraft} rows={4} disabled={exhausted} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)&&!e.nativeEvent.isComposing){e.preventDefault();send(draft);}}}/>
+       <textarea id="advisor-draft" ref={editor} aria-label={t[3]} placeholder={t[3]} value={draft} maxLength={maxDraft} rows={4} disabled={exhausted} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing&&e.keyCode!==229){
+         if(e.ctrlKey||e.metaKey||e.shiftKey){if(e.ctrlKey||e.metaKey){e.preventDefault();const el=e.currentTarget,start=el.selectionStart,end=el.selectionEnd;if(draft.length-(end-start)<maxDraft){setDraft(draft.slice(0,start)+"\n"+draft.slice(end));requestAnimationFrame(()=>el.setSelectionRange(start+1,start+1));}}return;}
+         e.preventDefault();send(draft);
+        }}}/>
        <div className="advisor-composer-toolbar">
         <button type="button" className="advisor-expand" aria-controls="advisor-draft" aria-expanded={editorExpanded} onClick={()=>setEditorExpanded(v=>!v)} title={editorExpanded?labels.collapse:labels.expand}>
          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{editorExpanded?<path d="M4 10h6V4m10 10h-6v6M10 10 4 4m10 10 6 6"/>:<path d="M10 4H4v6m10 10h6v-6M4 4l6 6m10 10-6-6"/>}</svg>

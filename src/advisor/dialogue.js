@@ -17,7 +17,9 @@ export function consultationPolicy(messages){
   :"Продолжай разговор по существу. Уже было "+questions+" вопросов. Задай один или два полезных уточнения, если нужно; не повторяй известное. Обновляй смету при новых требованиях, но отсутствие сметы не должно мешать ответу."};
 }
 export function shapeAdvisorReply(reply,{turn=1,closing=false,alreadyClosed=false,estimate=null}={}){
- let text=String(reply||"").trim().replace(/(^|[^а-яё])ви(?=$|[^а-яё])/giu,(all,boundary)=>boundary+(all.slice(boundary.length)==="ВИ"?"ВЫ":all.slice(boundary.length)==="Ви"?"Вы":"вы"));
+ let text=String(reply||"").trim();
+ const pronoun=/(^|[^а-яё])ви(?=$|[^а-яё])/giu;
+ if(closing||(text.match(pronoun)||[]).length>1)text=text.replace(pronoun,(all,boundary)=>boundary+(all.slice(boundary.length)==="ВИ"?"ВЫ":all.slice(boundary.length)==="Ви"?"Вы":"вы"));
  text=text.replace(label,(_,boundary)=>boundary+QUESTION_STARTERS[(Math.max(1,turn)-1)%QUESTION_STARTERS.length]+" ");
  if(closing){
    text=text.replace(/(^|[.!?]\s+|\n+)[^.!?\n]*\?/gu,(_,boundary)=>boundary.trim()?boundary[0]+" ":"").trim();

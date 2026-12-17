@@ -11,7 +11,11 @@ const features=[
  ["delivery",/доставк|курьер|glovo|delivery|shipping|配送/iu,"Доставка и статусы отправлений",32],
  ["admin",/админ|панел[ьи].{0,15}управлен|admin|dashboard|адмін|管理画面/iu,"Панель управления",36],
  ["notify",/уведомлен|пуш|push notifications?|сповіщен|通知/iu,"Уведомления",16],
- ["ai",/искусственн[а-яё]* интеллект|ии[- ]|чат[- ]бот|chatbot|artificial intelligence|ai integration|штучн[а-яё]* інтелект/iu,"Интеграция ИИ",32]
+ ["ai",/искусственн[а-яё]* интеллект|ии[- ]|чат[- ]бот|chatbot|artificial intelligence|ai integration|штучн[а-яё]* інтелект/iu,"Интеграция ИИ",32],
+ ["voice",/голосов[а-яё]*|голосом|распозна[а-яё]* реч[ьи]|распозна[а-яё]* голос|speech.to.text|voice commands?|voice input|голосов[а-яё]* команд|(?:ты|вы|я|пользователь)\s+(?:ему|ей|приложению)\s+говор[а-яё]*/iu,"Распознавание речи и голосовой ввод (STT)",28],
+ ["intent",/понимани[а-яё]* намерен|понима[а-яё]* команд|голосов[а-яё]* управлен|голосов[а-яё]* команд|natural language commands?|intent recognition/iu,"Понимание голосовых команд и поиск места (ИИ/NLU)",28],
+ ["routing",/маршрут|навигац|routing|directions|navigation|маршрут|経路/iu,"Построение маршрутов и навигация",36],
+ ["music",/музык[а-яё]*|музыч[а-яё]*|плейлист|плеер|(?:^|\s)трек[а-яё]*|music|playlist|audio playback/iu,"Музыкальный плеер и плейлисты",24]
 ];
 const platforms=[
  ["android",/android|андроид|андроїд|アンドロイド/iu],
@@ -45,6 +49,7 @@ export function scopeFromMessages(messages){
   if(kinds.has("ios")||kinds.has("android"))kinds.delete("mobile");
   prev="";
  }
+ if(selected.has("voice")&&selected.has("routing"))selected.add("intent");
  return {title,platforms:[...kinds],features:[...selected]};
 }
 export function provisionalEstimate(messages){
@@ -62,6 +67,10 @@ export function provisionalEstimate(messages){
  tasks.push({name:"Тестирование и исправления",hours:Math.max(12,Math.ceil(core*.18))},{name:"Подготовка к выпуску",hours:8});
  const assumptions=["Базовая предварительная оценка распознанных требований, не окончательное ТЗ; сложность и неизвестные функции требуют отдельной оценки.","Один разработчик, без стоимости сторонних сервисов и комиссий."];
  if(p.includes("mobile"))assumptions.push("Пока оценена одна мобильная платформа; выбор уточняется.");
+ if(f.has("voice"))assumptions.push("Распознавание речи: Android SpeechRecognizer или облачный STT; доступность языков, офлайн-режим и стоимость API уточняются.");
+ if(f.has("intent"))assumptions.push("Понимание команд: NLU/LLM или ограниченный набор намерений, в зависимости от сложности.");
+ if(f.has("routing"))assumptions.push("Маршрутизация: картографический API, тарифы и покрытие проверяются отдельно.");
+ if(f.has("music"))assumptions.push("Музыка: права на аудиозаписи и источники воспроизведения согласуются отдельно.");
  if(f.has("payment")||f.has("delivery"))assumptions.push("Доступ к API, условия подключения и договоры с платёжными/логистическими сервисами проверяются отдельно.");
  return {title:s.title||(mobile?"Мобильное приложение":p.includes("web")?"Веб-проект":"Бот"),tasks,stack:[...new Set(stack)],assumptions,express:false};
 }
