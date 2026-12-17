@@ -161,8 +161,10 @@ export async function prepareReserve({ state, repository, store, config, now, de
                 const item = { ...row, status: "ready", photoUrl: row.article.imageUrl, updatedAt: now(), error: null };
                 changes.set(e.hash, item);
                 ready.push(item);
-            } else if (error === "editor_pending" && attempts < 3) {
-                changes.set(e.hash, { ...e, status: "pending", error, editAttempts: attempts, updatedAt: now() });
+            } else if (error === "editor_pending") {
+                // Provider failure is not an editorial rejection. Preserve the article until its normal freshness deadline.
+                const retryMs = Math.min(30 * 60000, 5 * 60000 * Math.max(1, attempts));
+                changes.set(e.hash, { ...e, status: "pending", error, editAttempts: attempts, nextAttemptAt: now() + retryMs, updatedAt: now() });
             } else {
                 const { article:_article, message:_message, edited:_edited, copy:_copy, ...identity } = e;
                 changes.set(e.hash, { ...identity, status: "failed", error, updatedAt: now() });

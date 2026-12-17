@@ -2,7 +2,7 @@ import { active, readyQueue, replenish, buildEdition } from "./prefetch.js";
 import { randomUUID } from "node:crypto";
 import { articleQuality } from "../news/quality.js";
 import { createAggregator } from "../news/aggregate.js";
-import { FirestoreError } from "../news/store.js";
+import { FirestoreError, update } from "../news/store.js";
 import { getTopic } from "../news/topics.js";
 import { resolveNewsImages } from "../../src/shared/news-images.js";
 import { TOPICS } from "../../src/shared/news-topics.js";
@@ -90,7 +90,12 @@ export function createPublisher({
             }
             owner = config.dryRun ? null : state.owner;
             const desk=live && config.newsEditor
-            const policy=desk?(await store.read(control)).value||{}:{}
+            let policy=desk?(await store.read(control)).value||{}:{}
+            if (desk && config.editorialFallback && policy.transportRevision !== 2 && !policy.paused && !policy.stop) {
+                // One bounded retry after the transport upgrade, without changing quota, billing, or admin controls.
+                policy = await update(store, control, s => s?.transportRevision === 2 ? null : ({ ...s, transportRevision: 2,
+                    ...(s?.reason === "provider" && !s.stop && !s.paused ? { until: 0, failures: 0 } : {}) })) || (await store.read(control)).value || {};
+            }
             const editorConfig = desk ? settings(process.env,policy) : null;
             const strictEditor = Boolean(desk && editorConfig.mode !== "classic");
             if(desk) log("editor_mode",{selected:editorConfig.mode,effective:strictEditor && editorConfig.reason ? "waiting" : editorConfig.mode,reason:editorConfig.reason||null});
@@ -109,6 +114,12 @@ export function createPublisher({
                         !e.attempts && !e.messageId && !e.sentAt && Date.parse(e.publishedAt) + config.maxAge > now())),
                 }));
                 if (!state) return finish("storage_unavailable", { stage: "reopen_editor_rejections" });
+            }
+            if (live && strictEditor && config.editorialFallback && state.editorPendingMigration !== 1) {
+                state = await repository.change(owner, now(), latest => ({ ...latest, editorPendingMigration: 1, collectedSlot: null,
+                    entries: latest.entries.filter(e => !(e.status === "failed" && e.error === "editor_pending" &&
+                        !e.attempts && !e.messageId && !e.sentAt && Date.parse(e.publishedAt) + config.maxAge > now())) }));
+                if (!state) return finish("storage_unavailable", { stage: "reopen_provider_pending" });
             }
             let edition = publicationSchedule(started, state, config.strictBatchInterval);
             log("schedule", { format: edition.format, kind: edition.kind, slot: edition.slot,
@@ -195,6 +206,21 @@ export function createPublisher({
                     stats.preparationFailed = true;
                     state = await repository.state();
                 }
+            }
+            // One real digest preparation probe after the transport migration. It never enters the delivery queue.
+            if (prepareOnly && strictEditor && config.editorialFallback && !policy.stop && !policy.paused &&
+                !policy.digestTransportProbe && deadline - now() > 35000 && !settings(process.env, (await store.read(control)).value || {}).reason) {
+                try {
+                    let nextDigest;
+                    for (let i = 1; i <= 48; i++) {
+                        const candidate = publicationSchedule(edition.slot + i * 1800000, { editionHistory: state.editionHistory }, true);
+                        if (candidate.format === "digest") { nextDigest = candidate; break; }
+                    }
+                    const sample = nextDigest && await buildEdition(nextDigest, state, repository, readyQueue(state, config, now(), {}).filter(e => !e.manual).map(e => e.article), config, now());
+                    const checked = sample && await prepareDigestCopy(store, nextDigest, sample, now(), { required: true, allowSourceFallback: false, deadline: Date.now() + Math.min(30000, deadline - now() - 5000) });
+                    log("editor_digest_probe", { status: checked?.editorReady ? "usable" : sample ? "unusable" : "no_material", edition: nextDigest?.id });
+                    if (checked?.editorReady) await update(store, control, s => ({ ...s, digestTransportProbe: { at: now(), edition: nextDigest.id, status: "usable" } }));
+                } catch { log("editor_digest_probe", { status: "error" }); }
             }
             // Do not wait another half hour if an empty ordinary slot has acquired
             // ready items. Never retry an ambiguous send or a completed slot.
