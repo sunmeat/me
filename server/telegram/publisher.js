@@ -9,7 +9,7 @@ import { TOPICS } from "../../src/shared/news-topics.js";
 import { publicationDay } from "./config.js";
 import { formatPublication } from "./message-formatter.js";
 import { captionFits } from "./digest-formatter.js";
-import { localizeMessages, validLocalized, digestFromLocalized } from "./localization.js";
+import { localizeMessages, validLocalized, digestFromLocalized, validRussianNews, composeRussianNews } from "./localization.js";
 import { eventIdentity, publicationRepository } from "./publication-repository.js";
 import { kyivClock, publicationSchedule, publicationGate, utcSlot } from "./publication-scheduler.js";
 import { prepareDigest, readTopicCache } from "./digest-publisher.js";
@@ -133,17 +133,20 @@ export function createPublisher({
             const completed = live && state.completedSlot === edition.slot && state.collectedSlot === edition.slot;
             if (completed && !prepareOnly && gate?.reason === "slot_already_published") return finish("queued", { ...stats, queued: ready.length, reason: gate?.reason || "slot_already_processed" });
             const russian = live && config.publicationLanguage === "ru";
-            const localizedReady = e => isPrepared(e) && (!russian || validLocalized(e.localized));
+            const localizedReady = e => isPrepared(e) && (!russian || validRussianNews(e.localized));
             async function localizeReserve(maxMs, target = config.reserveTarget || 12) {
                 if (!russian || maxMs < 5000) return;
                 const end = Math.min(deadline - 3000, now() + maxMs);
                 let queue = readyQueue(state, config, now(), {});
+                const tried = new Set();
+                let single = false;
                 while (queue.filter(localizedReady).length < target && end - now() > 5000) {
-                    const batch = queue.filter(e => isPrepared(e) && !validLocalized(e.localized)).slice(0, Math.min(2, target - queue.filter(localizedReady).length));
+                    const batch = queue.filter(e => isPrepared(e) && !validRussianNews(e.localized) && !tried.has(e.hash)).slice(0, Math.min(single ? 1 : 2, target - queue.filter(localizedReady).length));
                     if (!batch.length) break;
-                    const translated = await localizeMessages(store, batch.map(e => e.edited), { deadline: Date.now() + Math.min(28000, end - now()), addLinks: true }).catch(() => []);
+                    const translated = await composeRussianNews(store, batch, { deadline: Date.now() + Math.min(34000, end - now()) }).catch(() => []);
                     const changes = new Map(batch.flatMap((e,i) => translated[i] ? [[e.hash, translated[i]]] : []));
-                    if (!changes.size) { log("translation_pending", { language: "ru", requested: batch.length }); break; }
+                    if (!changes.size) { log("translation_pending", { language: "ru", requested: batch.length }); if (!single && batch.length > 1 && end - now() > 12000) { single = true; continue; } break; }
+                    for (const e of batch) tried.add(e.hash);
                     state = await repository.change(owner, now(), latest => ({ ...latest, entries: latest.entries.map(e => changes.has(e.hash) ? { ...e, localized: changes.get(e.hash) } : e) }));
                     if (!state) throw Error("translation_lease");
                     queue = readyQueue(state, config, now(), {});
@@ -646,8 +649,8 @@ export function createPublisher({
                     const channel = access.username || config.chatId;
                     let message = candidate.manual?candidate.message:candidate.review?formatPost(candidate.review,candidate.review.url):candidate.edited||(!strictEditor?formatPublication(candidate.article, at, channel):null);
                     if (russian && !candidate.manual) {
-                        const localized = validLocalized(candidate.localized) ? candidate.localized :
-                            (message && (await localizeMessages(store, [message], { deadline: Date.now() + Math.min(20000, Math.max(1000, deadline - now() - 20000)), addLinks: true }).catch(() => []))[0]);
+                        const localized = validRussianNews(candidate.localized) ? candidate.localized :
+                            (message && (await composeRussianNews(store, [{ ...candidate, edited: message }], { deadline: Date.now() + Math.min(30000, Math.max(1000, deadline - now() - 20000)) }).catch(() => []))[0]);
                         if (!localized) { log("translation_pending", { language: "ru", articleId: candidate.id }); continue; }
                         message = localized.message;
                     }

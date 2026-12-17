@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { localizeMessages, validLocalized } from "../server/telegram/localization.js";
 const message = { text:'<b>OpenAI launches GPT-5</b>\n\nA new model improves coding.', parse_mode:"HTML", reply_markup:{inline_keyboard:[[{text:"📖 Read full article",url:"https://openai.com/news/"}]]} };
-test("Russian localization keeps model numbers, escapes text and inserts only verified source links", async () => {
+test("Russian localization keeps model numbers and removes source footer", async () => {
     const [out] = await localizeMessages({}, [message], {addLinks:true, run:async (_store,_type,req,_max,_env,_fetch,_deadline,accepts) => {
         const fields=JSON.parse(req[1].content);
         const data={translations:fields.map((f,i)=>({id:f.id,text:i?"Новая модель улучшает программирование.":"OpenAI представила GPT-5"}))};
@@ -11,7 +11,7 @@ test("Russian localization keeps model numbers, escapes text and inserts only ve
     }});
     assert.ok(validLocalized(out));
     assert.match(out.message.text, /GPT-5/);
-    assert.match(out.message.text, /<a href="https:\/\/openai.com\/news\/">Источник<\/a>/);
+    assert.doesNotMatch(out.message.text, /Источник|<a href=/);
     assert.equal(out.message.reply_markup,undefined);
 });
 test("untranslated or changed numeric facts cannot be sent as Russian", async () => {
@@ -31,4 +31,24 @@ test("cached digest localization uses only exact source matches and never drops 
     const entries=urls.map(u=>({article:{originalUrl:u},localized:{language:"ru",version:1,message:{text:"<b>Проверенная новость</b>"}}}));
     assert.equal(digestFromLocalized(prepared,entries.slice(0,2)),null);
     assert.ok(validLocalized(digestFromLocalized(prepared,entries)));
+});
+
+test("new Russian editorial copy has three distinct sections, no source footer, and only contextual verified links", async () => {
+    const {composeRussianNews,validRussianNews}=await import("../server/telegram/localization.js");
+    const entry={article:{title:"OpenAI launches GPT-5",excerpt:"A new model improves coding.",originalUrl:"https://openai.com/news/"},edited:message};
+    const [out]=await composeRussianNews({},[entry],{run:async (_s,_t,_req,_max,_env,_fetch,_deadline,accepts)=>{
+        const data={articles:[{id:"0",headline:"OpenAI представила GPT-5",summary:"Новая модель помогает разработчикам работать с программным кодом. Компания сообщает об улучшениях в задачах программирования.",importance:"Это может упростить работу над сложными программными проектами.",beneficiaries:"Разработчикам и небольшим командам, которым важна экономия времени.",opinion:"Ой, если она таки помогает с кодом, я уже хочу проверить её на своих задачах. Лишь бы не обещала золотые горы.",links:[{anchor:"Новая модель",url:"https://openai.com/news/"},{anchor:"Компания сообщает",url:"https://fake.example/"}]}]};
+        assert.equal(accepts(data),true);return data;
+    }});
+    assert.ok(validRussianNews(out));
+    assert.match(out.message.text, /Почему это важно/);
+    assert.match(out.message.text, /Кому это выгодно/);
+    assert.match(out.message.text, /Что я об этом думаю/);
+    assert.match(out.message.text, /<a href="https:\/\/openai.com\/news\/">Новая модель<\/a>/);
+    assert.doesNotMatch(out.message.text,/Источник|fake\.example/);
+    assert.equal(out.message.reply_markup,undefined);
+});
+test("old Russian cache is not new editorial copy",async()=>{
+    const {validRussianNews}=await import("../server/telegram/localization.js");
+    assert.equal(validRussianNews({language:"ru",version:1,message:{text:"Старая новость"}}),false);
 });
