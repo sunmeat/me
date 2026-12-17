@@ -28,3 +28,23 @@ test("local Odesa greeting and time-based outage messages work without a model",
  assert.match(advisorFallback("HOURLY_LIMIT"),/50 сообщений/);
  assert.equal(hasRussianReply("Конечно!"),true);
 });
+
+import { consultationPolicy, shapeAdvisorReply } from "../src/advisor/dialogue.js";
+test("project conversation prefers early estimate and stops repeating questions",()=>{
+ const messages=[{role:"user",content:"проект поиск вкусной килечки на Привозе"},{role:"assistant",content:"Таки давайте!"},{role:"user",content:"iOS и Android, отзывы покупателей"}];
+ assert.equal(consultationPolicy(messages).preferEstimate,true);
+ assert.match(consultationPolicy(messages).prompt,/non-null preliminary estimate now/);
+ const output=shapeAdvisorReply("Добавил отзывы и мобильное приложение. Один вопрос: нужна ли доставка?",{turn:2,hasEstimate:true});
+ assert.doesNotMatch(output,/Один вопрос|нужна ли доставка/);
+ assert.match(output,/Добавил отзывы/);
+ assert.doesNotMatch(output,/\?$/);
+ const next=shapeAdvisorReply("Смета обновлена. Нужна ли админка?",{turn:3,hasEstimate:true});
+ assert.doesNotMatch(next,/Нужна ли админка/);
+});
+test("unpriced clarification varies phrasing, casual chat is not forced into a quote",()=>{
+ const a=shapeAdvisorReply("Один вопрос: нужен ли сайт?",{turn:1});
+ const b=shapeAdvisorReply("Один вопрос: нужен ли сайт?",{turn:2});
+ assert.notEqual(a,b);
+ assert.doesNotMatch(a,/Один вопрос/);
+ assert.equal(consultationPolicy([{role:"user",content:"Привет"}]).preferEstimate,false);
+});
