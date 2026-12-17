@@ -24,6 +24,7 @@ export async function synthesis(store, edition, source, now, { required = false,
       );
     }
   }
+  const validPerspective = value => typeof value?.perspective === "string" && value.perspective.trim().length >= 20 && value.perspective.length <= 235 && !/[#\d<>]/.test(value.perspective) && !/Alex|https?:|join discussion|source:/i.test(value.perspective) && looksEnglish(value.perspective, 1);
   const data = await generate(
     store,
     "digest",
@@ -36,6 +37,7 @@ export async function synthesis(store, edition, source, now, { required = false,
     process.env,
     fetch,
     deadline,
+    validPerspective,
   );
   const parsed = z
     .strictObject({

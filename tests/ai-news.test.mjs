@@ -455,7 +455,18 @@ test("promotion ending pauses safely; a later free model resumes without env cha
 
 
 test("editor parses content parts and structured objects but refuses truncated output", () => {
-  assert.deepEqual(parseEditorResponse({choices:[{message:{content:[{type:"text",text:"{\\\"articles\\\":[] }"}]}}]},"articles"), {articles:[]});
+  assert.deepEqual(parseEditorResponse({choices:[{message:{content:[{type:"text",text:JSON.stringify({articles:[]})}]}}]},"articles"), {articles:[]});
   assert.deepEqual(parseEditorResponse({choices:[{message:{parsed:{perspective:"ready"}}}]},"digest"), {perspective:"ready"});
   assert.equal(parseEditorResponse({choices:[{finish_reason:"length",message:{content:"{}"}}]},"digest"),null);
+});
+
+import { sourceOnlyEntry } from "../server/telegram/preparation.js";
+test("source-only recovery uses complete attributed source sentences and rejects rumors", () => {
+ const now=Date.now();
+ const article={id:"source",title:"OpenAI launches a new AI model for developers",source:"OpenAI",originalUrl:"https://openai.com/index/new-model/",publishedAt:new Date(now-60000).toISOString(),official:true,language:"en",providerId:"official-rss",tags:[],excerpt:"The company announced a new AI model for developers who need to build applications with text and image input. The model is available through the existing API for developers."};
+ const cfg={maxAge:48*3600000,chatId:"example"};
+ const entry=sourceOnlyEntry({article},cfg,now);
+ assert.equal(entry?.editorMode,"source_only");
+ assert.match(entry.edited.text,/Source: OpenAI/);
+ assert.equal(sourceOnlyEntry({article:{...article,title:"Rumor: "+article.title}},cfg,now),null);
 });

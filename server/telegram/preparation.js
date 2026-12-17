@@ -37,21 +37,21 @@ export async function verifyPhoto(article, store, config) {
 export function sourceOnlyEntry(entry, config, at) {
     const [a] = rankArticles([entry.article], { ...config, allowCredits: false }, at);
     if (!a || !allowed(a) || !sourceTier(a) || editorialImpact(a) < 12 ||
-        /\\b(?:rumou?rs?|unconfirmed|reportedly|alleged|leaks?|sources (?:say|said)|people familiar)\\b/i.test(a.title + " " + a.excerpt) ||
+        /\b(?:rumou?rs?|unconfirmed|reportedly|alleged|leaks?|sources (?:say|said)|people familiar)\b/i.test(a.title + " " + a.excerpt) ||
         !looksEnglish(a.title + " " + a.excerpt)) return null;
     const sentences = [...new Intl.Segmenter("en", { granularity: "sentence" }).segment(a.excerpt)]
         .map(x => x.segment.trim()).filter(Boolean);
     const complete = [];
     for (const s of sentences) {
-        if (!/[.!?][\\"’”)]?$/.test(s) || /https?:|#\\w|[<>]|\\b(?:subscribe|sign up|buy now|read more)\\b/i.test(s)) break;
+        if (!/[.!?][\"’”)]?$/.test(s) || /https?:|#\w|[<>]|\b(?:subscribe|sign up|buy now|read more)\b/i.test(s)) break;
         if ([...complete, s].join(" ").length > 520) break;
         complete.push(s);
         if (complete.length === 2) break;
     }
     const excerpt = complete.join(" ");
-    if (excerpt.split(/\\s+/).length < 20 || excerpt.length < 100 || a.title.length > 180 ||
-        !a.source || a.source.length > 75 || /[<>#\\n]/.test(a.source)) return null;
-    const article = { ...a, excerpt: `Source: ${a.source}.\\n\\n${excerpt}` };
+    if (excerpt.split(/\s+/).length < 20 || excerpt.length < 100 || a.title.length > 180 ||
+        !a.source || a.source.length > 75 || /[<>#\n]/.test(a.source)) return null;
+    const article = { ...a, excerpt: `Source: ${a.source}.\n\n${excerpt}` };
     const edited = formatPublication(article, at, config.chatId);
     if (!edited) return null;
     return { ...entry, ...fingerprints(a), article: a, edited, editorReady: true,

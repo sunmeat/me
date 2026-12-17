@@ -185,7 +185,7 @@ export function createPublisher({
                 try {
                     // Cold recovery leaves time to deliver the newly validated reserve.
                     const recoverSlot = !prepareOnly && !gate && edition.format === "breaking" &&
-                        !publishedIds.length && result.reason === "editor_pending";
+                        !publishedIds.length && (result.reason === "editor_pending" || config.editorialFallback && result.reason?.startsWith("editor_"));
                     state = await prepareBatch({ state, repository, store, config, now,
                         deadline: recoverSlot ? deadline - 50000 : deadline, log, overflow });
                 } catch (error) {
@@ -199,7 +199,7 @@ export function createPublisher({
             // Do not wait another half hour if an empty ordinary slot has acquired
             // ready items. Never retry an ambiguous send or a completed slot.
             if (!prepareOnly && !publishOnly && strictEditor && !gate && !stats.preparationFailed &&
-                edition.format === "breaking" && !publishedIds.length && result.reason === "editor_pending" &&
+                edition.format === "breaking" && !publishedIds.length && (result.reason === "editor_pending" || config.editorialFallback && result.reason?.startsWith("editor_")) &&
                 utcSlot(now(), config.strictBatchInterval) === edition.slot && deadline - now() > 35000 &&
                 state.leaseUntil - now() > 45000 && !publicationGate(state, now(), gateConfig)) {
                 ready = readyQueue(state, config, now(), {});

@@ -122,7 +122,7 @@ export function parseEditorResponse(data, type) {
   }
   let value = message?.parsed ?? content;
   if (typeof value === "string") {
-    value = JSON.parse(value.trim().replace(/^```(?:json)?\\s*\\n?/i, "").replace(/\\n?```\\s*$/, ""));
+    value = JSON.parse(value.trim().replace(/^```(?:json)?\s*\n?/i, "").replace(/\n?```\s*$/, ""));
   }
   if (type === "articles" && Array.isArray(value)) value = { articles: value };
   return value && typeof value === "object" && !Array.isArray(value) ? value : null;
