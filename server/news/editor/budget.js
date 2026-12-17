@@ -3,7 +3,11 @@ import { publicationDay } from "../../telegram/config.js";
 import { update } from "../store.js";
 import { chat, selection, noFreeModel, reserveGatewayRequest } from "../../deploy.js";
 export const control = "editor:control";
-export const rates = { input: 0, output: 0, cached: 0 }; // verified free model only
+export const rates = { input: 0, output: 0, cached: 0 }; // Kilo free
+const paidModel = "deepseek-ai/deepseek-v4.1-flash-1214";
+const paidBase = "https://api.deploy.com/api/v1/chat/completions";
+const paidCost = (input, output) => Math.ceil((input * 100 + output * 350) / 1000); // micro-USD, no cache discount
+const fallbackEnabled = (env, type) => Boolean(env.DEPLOY_API_KEY2) && env.AI_NEWS_PAID_FALLBACK !== "false" && ["articles", "digest", "translation"].includes(type);
 const money = (n) => Math.floor(Number(n) * 1e6);
 export function settings(env = process.env, state = {}) {
   const limits = [money(env.AI_NEWS_DAILY_BUDGET_USD ?? 0.2), money(env.AI_NEWS_MONTHLY_BUDGET_USD ?? 6)];
@@ -12,11 +16,11 @@ export function settings(env = process.env, state = {}) {
     ? "classic"
     : state.stop || env.AI_NEWS_EDITOR_ENABLED === "false"
       ? "disabled"
-      : !env.DEPLOY_API_KEY
+      : !env.DEPLOY_API_KEY && !env.DEPLOY_API_KEY2
         ? "missing_key"
         : env.AI_NEWS_THINKING_ENABLED === "true"
           ? "unverified_tariff"
-          : state.until > Date.now()
+          : state.until > Date.now() && !env.DEPLOY_API_KEY2
             ? state.reason
             : "";
   return {
@@ -30,12 +34,12 @@ export const cost = (input, output, cached = 0) =>
   Math.ceil(((input - cached) * rates.input + output * rates.output + cached * rates.cached) / 1000);
 export const estimate = (body) => Buffer.byteLength(JSON.stringify(body)) + 512;
 const count = (n) => Number.isSafeInteger(n) && n >= 0;
-export async function reserve(store, env, body, type, now = Date.now(), executionMs = 45000) {
+export async function reserve(store, env, body, type, now = Date.now(), executionMs = 45000, paid = false) {
   const day = publicationDay(now),
     id = randomUUID();
   const input = estimate(body),
     output = body.max_completion_tokens;
-  const amount = cost(input, output);
+  const amount = paid ? paidCost(input, output) : cost(input, output);
   if (
     !store.shared ||
     !count(output) ||
@@ -55,6 +59,11 @@ export async function reserve(store, env, body, type, now = Date.now(), executio
     // Old paid charges/holds remain historical; explicit zero ceilings still disable calls.
     if (cfg.monthly <= 0 || cfg.daily <= 0)
       return { ...s, lastFallback: "budget", denied: id };
+    if (paid) {
+      const month = day.slice(0, 7);
+      const monthly = Object.entries(days).reduce((sum, [k,d]) => sum + (k.startsWith(month) ? (d.spent || 0) + (d.held || 0) : 0), 0);
+      if (today.spent + today.held + amount > cfg.daily || monthly + amount > cfg.monthly || s.paidUntil > now) return { ...s, lastFallback: "paid_budget_or_cooldown", denied: id };
+    }
     days[day] = { ...today, held: today.held + amount, requests: today.requests + 1 };
     return { ...s, days, holds: { ...s.holds, [id]: { day, amount, type, input, output, at: now } } };
   });
@@ -69,7 +78,7 @@ export async function settle(store, r, usage, status, usable = false, retrying =
       o = usage?.completion_tokens,
       c = usage?.prompt_tokens_details?.cached_tokens ?? 0;
     const valid = [i, o, c].every(count) && c <= i && i <= r.input && o <= r.output && i > 0;
-    const amount = 0;
+    const amount = r.amount > 0 && valid ? paidCost(i, o) : 0;
     // Missing usage keeps the full reservation; a usable response is not a generation failure.
     const failed = status !== 200 || (!valid && !usable),
       failures = failed ? (s.failures || 0) + 1 : 0;
@@ -106,7 +115,8 @@ export async function settle(store, r, usage, status, usable = false, retrying =
       reason,
       until: Math.max(s.until || 0, delay ? Date.now() + delay : 0),
       lastFallback: failed ? reason : null,
-      ...(usable && actualModel && { lastSuccessfulModel: actualModel }),
+      ...(usable && actualModel && free && { lastSuccessfulModel: actualModel }),
+      ...(!free && !usable && { paidUntil: Date.now() + ([401, 402, 403].includes(status) ? 3600000 : 60000) }),
       ...(usage && !valid && !free && { stop: true }),
     };
   });
@@ -144,13 +154,18 @@ export async function generate(store, type, messages, output, env = process.env,
   session.preferred = type === "translation" ? "upstage/solar-mini-4-5-free" : health.lastSuccessfulModel;
   session.recentFailure = health.lastModelError?.at > Date.now() - 300000 && !(type === "translation" && health.lastModelError.model === session.preferred) ? health.lastModelError.model : null;
   const retries = Math.max(0, Math.min(5, Number(env.AI_NEWS_MAX_RETRIES ?? (session.editor ? 4 : 2)) || 0));
-  for (let n = 0; n <= retries; n++) {
-    if (Date.now() + 1000 > end) return null;
+  const paidAvailable = fallbackEnabled(env, type);
+  // Keep a separate time slice for the paid emergency route. Without it, free
+  // timeouts can consume the entire preparation deadline.
+  const freeEnd = paidAvailable ? Math.min(end - 9000, Date.now() + Math.min(12000, Math.floor((end-Date.now())*0.45))) : end;
+  const freeRetries = paidAvailable ? Math.min(retries, 2) : retries;
+  for (let n = 0; n <= freeRetries && env.DEPLOY_API_KEY; n++) {
+    if (Date.now() + 1000 > freeEnd) break;
     const r = await reserve(store, env, body, type, Date.now(), Math.max(45000, end - Date.now()));
     if (!r) return null;
     let allowed = false;
     try { allowed = await reserveGatewayRequest(store, "news"); } catch { /* fail closed */ }
-    if (!allowed) { await settle(store, r, null, 429); return null; }
+    if (!allowed) { await settle(store, r, null, 429, false, paidAvailable); break; }
     if (type === "articles") {
       try {
         const batch = JSON.parse(messages.at(-1)?.content);
@@ -163,8 +178,8 @@ export async function generate(store, type, messages, output, env = process.env,
     const started = Date.now();
     let transportError = null;
     try {
-      const remaining = end - Date.now();
-      const attemptMs = type === "translation" ? Math.min(18000, remaining) : session.editor && n < retries ? Math.min(12000, Math.max(3500, Math.floor(remaining / Math.min(3, retries - n + 1)))) : 25000;
+      const remaining = freeEnd - Date.now();
+      const attemptMs = paidAvailable ? Math.min(6000, remaining) : type === "translation" ? Math.min(18000, remaining) : session.editor && n < retries ? Math.min(12000, Math.max(3500, Math.floor(remaining / Math.min(3, retries - n + 1)))) : 25000;
       response = await chat(env.DEPLOY_API_KEY, body, AbortSignal.timeout(Math.max(1, Math.min(attemptMs, remaining))), fetcher, session);
       data = await response.json();
     } catch (error) {
@@ -186,7 +201,7 @@ export async function generate(store, type, messages, output, env = process.env,
     const unavailable = noFreeModel(response);
     const status = unavailable ? 503 : response?.ok && !usable ? 502 : response?.status;
     const retryable = !unavailable && (!status || status >= 500 || [400,402,403,404,405,408,410,429].includes(status));
-    const ledger = await settle(store, r, data?.usage, status, usable, retryable && n < retries, session.lastModel);
+    const ledger = await settle(store, r, data?.usage, status, usable, paidAvailable || retryable && n < retries, session.lastModel);
     if (!usable) await update(store, control, s => ({ ...s, lastModelError: {
       at: Date.now(), model: session.lastModel || "Kilo Gateway", reason: unavailable ? "no_free_model" : transportError || (response?.ok ? "invalid_json" : "HTTP " + status),
     }}));
@@ -195,13 +210,39 @@ export async function generate(store, type, messages, output, env = process.env,
     // Missing usage must not discard validated content; the request was free.
     if (response?.ok && usable) return parsed;
     // Every attempt consumes its own shared request quota.
-    if (!retryable || n >= retries) return null;
+    if (!retryable || n >= freeRetries) break;
     const wait = Math.max(
       Number(response?.headers.get("retry-after") || 0) * 1000,
       250 * 2 ** n + Math.random() * 200,
     );
-    if (!Number.isFinite(wait) || Date.now() + wait >= end) return null;
+    if (!Number.isFinite(wait) || Date.now() + wait >= freeEnd) break;
     await new Promise((resolve) => setTimeout(resolve, wait));
   }
-  return null;
+  if (!paidAvailable || end - Date.now() < 5000) return null;
+  const paidBody = { ...body, model: paidModel };
+  const r = await reserve(store, env, paidBody, type, Date.now(), Math.max(1000, end-Date.now()), true);
+  if (!r) return null;
+  let response, data, parsed, usable = false, transportError = null;
+  const started = Date.now();
+  try {
+    response = await fetcher(paidBase, {
+      method: "POST", redirect: "error",
+      headers: { Authorization: "Bearer " + env.DEPLOY_API_KEY2, "Content-Type": "application/json" },
+      body: JSON.stringify(paidBody),
+      signal: AbortSignal.timeout(Math.max(1, end-Date.now())),
+    });
+    data = await response.json();
+    if (response.ok) {
+      parsed = parseEditorResponse(data, type);
+      usable = Boolean(parsed) &&
+        (type !== "articles" || Array.isArray(parsed.articles) && parsed.articles.length > 0) &&
+        (type !== "digest" || typeof parsed.perspective === "string" && Boolean(parsed.perspective.trim())) &&
+        Boolean(accepts(parsed));
+    }
+  } catch (error) {
+    transportError = ["TimeoutError","AbortError"].includes(error?.name) ? "timeout" : "transport_or_json";
+  }
+  const ledger = await settle(store, r, data?.usage, response?.ok && !usable ? 502 : response?.status, usable, true, paidModel);
+  console.info("ai-news-editor", JSON.stringify({ type, model: paidModel, provider: "deploy_fallback", status: response?.status ?? null, elapsedMs: Date.now()-started, transportError, usable, usagePresent: data?.usage != null, chargeConfirmed: Boolean(ledger && !ledger.holds?.[r.id]) }));
+  return ledger && !ledger.stop && response?.ok && usable ? parsed : null;
 }
