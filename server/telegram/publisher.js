@@ -139,13 +139,13 @@ export function createPublisher({
                 const end = Math.min(deadline - 3000, now() + maxMs);
                 let queue = readyQueue(state, config, now(), {});
                 const tried = new Set();
-                let single = false;
+                let single = true;
                 while (queue.filter(localizedReady).length < target && end - now() > 5000) {
                     const batch = queue.filter(e => isPrepared(e) && !validRussianNews(e.localized) && !tried.has(e.hash)).slice(0, Math.min(single ? 1 : 2, target - queue.filter(localizedReady).length));
                     if (!batch.length) break;
-                    const translated = await composeRussianNews(store, batch, { deadline: Date.now() + Math.min(34000, end - now()) }).catch(() => []);
+                    const translated = await composeRussianNews(store, batch, { deadline: Date.now() + Math.min(42000, end - now()) }).catch(() => []);
                     const changes = new Map(batch.flatMap((e,i) => translated[i] ? [[e.hash, translated[i]]] : []));
-                    if (!changes.size) { log("translation_pending", { language: "ru", requested: batch.length }); if (!single && batch.length > 1 && end - now() > 12000) { single = true; continue; } break; }
+                    if (!changes.size) { log("translation_pending", { language: "ru", requested: batch.length }); for(const e of batch) tried.add(e.hash); if(end-now()>16000)continue; break; }
                     for (const e of batch) tried.add(e.hash);
                     state = await repository.change(owner, now(), latest => ({ ...latest, entries: latest.entries.map(e => changes.has(e.hash) ? { ...e, localized: changes.get(e.hash) } : e) }));
                     if (!state) throw Error("translation_lease");
@@ -154,8 +154,8 @@ export function createPublisher({
                 }
                 ready = queue;
             }
-            if (russian && !gate && !prepareOnly && edition.format === "breaking" && ready.filter(localizedReady).length === 0) await localizeReserve(36000, batchSize);
-            if (russian && prepareOnly) await localizeReserve(45000);
+            if (russian && !gate && !prepareOnly && ready.filter(localizedReady).length === 0) await localizeReserve(47000, batchSize);
+            if (russian && prepareOnly) await localizeReserve(75000);
             if (live && prepareOnly) {
                 state = await repository.change(owner, now(), latest => ({ ...latest, lastPrepareWorkerAt: now() }));
                 if (!state) return finish("storage_unavailable", { stage: "reserve_heartbeat" });
@@ -219,11 +219,15 @@ export function createPublisher({
                     }
                 }
                 try {
+                    // Prioritize Russian copies over producing more untranslated English reserve.
+                    if (russian && ready.filter(isPrepared).length >= 5 && ready.filter(localizedReady).length < (config.reserveTarget || 12)) {
+                        await localizeReserve(Math.min(65000, deadline-now()-45000));
+                    }
                     // Cold recovery leaves time to deliver the newly validated reserve.
                     const recoverSlot = !prepareOnly && !gate && edition.format === "breaking" &&
                         !publishedIds.length && (result.reason === "editor_pending" || config.editorialFallback && result.reason?.startsWith("editor_"));
                     state = await prepareBatch({ state, repository, store, config, now,
-                        deadline: recoverSlot ? deadline - 50000 : deadline, log, overflow });
+                        deadline: russian ? Math.min(deadline - 50000, now() + 30000) : recoverSlot ? deadline - 50000 : deadline, log, overflow });
                 } catch (error) {
                     log("preparation_failed", { level: "error", reason: error.name });
                     // Completed deliveries already have durable receipts. Leave the
@@ -271,7 +275,7 @@ export function createPublisher({
             // Do not wait another half hour if an empty ordinary slot has acquired
             // ready items. Never retry an ambiguous send or a completed slot.
             if (!prepareOnly && !publishOnly && strictEditor && !gate && !stats.preparationFailed &&
-                edition.format === "breaking" && !publishedIds.length && (result.reason === "editor_pending" || result.reason === "translation_pending" || config.editorialFallback && result.reason?.startsWith("editor_")) &&
+                (edition.format === "breaking" || russian) && !publishedIds.length && (result.reason === "editor_pending" || result.reason === "translation_pending" || config.editorialFallback && result.reason?.startsWith("editor_")) &&
                 utcSlot(now(), config.strictBatchInterval) === edition.slot && deadline - now() > 35000 &&
                 state.leaseUntil - now() > 45000 && !publicationGate(state, now(), gateConfig)) {
                 ready = readyQueue(state, config, now(), {});
@@ -619,7 +623,7 @@ export function createPublisher({
                 let queued = eligible.length;
 
                 for (const candidate of eligible) {
-                    if (publishedIds.length >= ordinaryLimit || live && (recovery ? now() - stageStarted > 35000 || deadline - now() < 15000 : now() - started > (deferredEdition ? 11000 : deliveryCutoff))) break;
+                    if (publishedIds.length >= ordinaryLimit || live && (recovery ? now() - stageStarted > 35000 || deadline - now() < 15000 : now() - started > (deferredEdition ? 11000 : russian ? 120000 : deliveryCutoff))) break;
                     stage = "candidate_history";
                     if(candidate.eventKey&&state.entries.some(e=>e.eventKey===candidate.eventKey&&["published","uncertain"].includes(e.status))){duplicates.add(candidate.hash);continue}
                     const known = await repository.known(candidate,now());

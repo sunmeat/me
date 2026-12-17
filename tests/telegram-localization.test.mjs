@@ -52,3 +52,15 @@ test("old Russian cache is not new editorial copy",async()=>{
     const {validRussianNews}=await import("../server/telegram/localization.js");
     assert.equal(validRussianNews({language:"ru",version:1,message:{text:"Старая новость"}}),false);
 });
+
+test("single story accepts flat JSON and common aliases", async()=>{
+    const {composeRussianNews,validRussianNews}=await import("../server/telegram/localization.js");
+    const [out]=await composeRussianNews({},[{article:{title:"OpenAI launches GPT-5",excerpt:"A new model improves coding.",originalUrl:"https://openai.com/news/"},edited:message}],{run:async()=>({title:"OpenAI представила GPT-5",description:"Компания сообщила об улучшении возможностей модели в задачах программирования.",why:"Это может помочь автоматизировать часть работы с кодом.",who:"Программистам и небольшим командам разработчиков.",take:"Ой, я бы таки посмотрел, как она работает на живом проекте."})});
+    assert.ok(validRussianNews(out));
+});
+test("facts-only recovery preserves format without invented facts",async()=>{
+    const {composeRussianNews,validRussianNews}=await import("../server/telegram/localization.js");
+    let calls=0;
+    const [out]=await composeRussianNews({},[{article:{title:"OpenAI launches GPT-5",excerpt:"A new model improves coding.",originalUrl:"https://openai.com/news/"},edited:message}],{run:async()=>++calls===1?null:{headline:"OpenAI представила GPT-5",summary:"Компания сообщила об улучшении возможностей модели в задачах программирования."}});
+    assert.ok(validRussianNews(out));assert.equal(out.editorMode,"translated_facts");
+});

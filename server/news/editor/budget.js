@@ -124,7 +124,7 @@ export function parseEditorResponse(data, type) {
   if (typeof value === "string") {
     value = JSON.parse(value.trim().replace(/^```(?:json)?\s*\n?/i, "").replace(/\n?```\s*$/, ""));
   }
-  if (type === "articles" && Array.isArray(value)) value = { articles: value };
+  if (["articles","translation"].includes(type) && Array.isArray(value)) value = { articles: value };
   return value && typeof value === "object" && !Array.isArray(value) ? value : null;
 }
 export async function generate(store, type, messages, output, env = process.env, fetcher = fetch, deadline = Date.now() + 42000, accepts = () => true) {
@@ -141,8 +141,8 @@ export async function generate(store, type, messages, output, env = process.env,
   const session = selection();
   session.editor = ["articles", "digest", "author", "translation"].includes(type);
   const health = (await store.read(control)).value || {};
-  session.preferred = health.lastSuccessfulModel;
-  session.recentFailure = health.lastModelError?.at > Date.now() - 300000 ? health.lastModelError.model : null;
+  session.preferred = type === "translation" ? "upstage/solar-mini-4-5-free" : health.lastSuccessfulModel;
+  session.recentFailure = health.lastModelError?.at > Date.now() - 300000 && !(type === "translation" && health.lastModelError.model === session.preferred) ? health.lastModelError.model : null;
   const retries = Math.max(0, Math.min(5, Number(env.AI_NEWS_MAX_RETRIES ?? (session.editor ? 4 : 2)) || 0));
   for (let n = 0; n <= retries; n++) {
     if (Date.now() + 1000 > end) return null;
