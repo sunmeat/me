@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memoryStore, update } from "../server/news/store.js";
-import { editorModel as model } from "../server/deploy.js";
-import { settings, cost, control, reserve, generate, settle, estimate } from "../server/news/editor/budget.js";
+import { editorModel as model, chat, gatewayBase, reserveGatewayRequest } from "../server/deploy.js";
+import { settings, cost, control, reserve, generate as rawGenerate, settle, estimate } from "../server/news/editor/budget.js";
 import { validate, formatPost, importance, allowed } from "../server/news/editor/policy.js";
-import { edit, normalizeArticleRow } from "../server/news/editor/engine.js";
+import { edit as rawEdit, normalizeArticleRow } from "../server/news/editor/engine.js";
 import { archive, brief } from "../server/news/editor/archive.js";
 import { cleanup, day } from "../server/news/editor/retention.js";
 import { saveDraft, approve, queueKey } from "../server/news/editor/desk.js";
@@ -14,6 +14,12 @@ import { telegramConfig } from "../server/telegram/config.js";
 const store = () => ({ ...memoryStore(), shared: true });
 const env = { DEPLOY_API_KEY: "fake", AI_NEWS_VERIFIED_MODEL: model };
 const body = { messages: [], max_completion_tokens: 400 };
+const catalogEntry = { id:model, isFree:true, pricing:{prompt:"0",completion:"0"}, architecture:{output_modalities:["text"]}, supported_parameters:["max_tokens"] };
+const mockGateway = handler => (url, opt) => url === gatewayBase + "/models"
+  ? new Response(JSON.stringify({data:[catalogEntry]}))
+  : handler(url,opt);
+const generate = (s,type,m,o,e,f,...rest) => rawGenerate(s,type,m,o,e,mockGateway(f),...rest);
+const edit = (s,a,e,f,...rest) => rawEdit(s,a,e,mockGateway(f),...rest);
 const usage = { prompt_tokens: 100, completion_tokens: 50, prompt_tokens_details: { cached_tokens: 50 } };
 const articles = Array.from({ length: 5 }, (_, i) => ({
   id: "id" + i,
@@ -48,21 +54,39 @@ const row = (a) => ({
 });
 const api = (data) =>
   new Response(JSON.stringify({ usage, choices: [{ message: { content: JSON.stringify(data) } }] }));
-test("atomic day and month ceilings, lost response stays reserved", async () => {
-  for (const limit of ["AI_NEWS_DAILY_BUDGET_USD", "AI_NEWS_MONTHLY_BUDGET_USD"]) {
-    const s = store(),
-      amount = cost(estimate(body), 400);
-    const jobs = await Promise.all(
-      Array.from({ length: 7 }, () => reserve(s, { ...env, [limit]: (amount + 1) / 1e6 }, body, "test")),
-    );
-    assert.equal(jobs.filter(Boolean).length, 1);
-    const r = jobs.find(Boolean);
-    const state = await settle(s, r, null, 500);
-    assert.equal(state.days[r.day].held, amount);
-    assert.equal(state.holds[r.id].unknown, true);
-    assert.equal((await settle(s, r, usage, 200)).days[r.day].spent, cost(100, 50, 50));
-    assert.equal(await settle(s, r, usage, 200), null);
-  }
+test("free requests have zero monetary cost and release holds even on transport failure", async () => {
+  const s=store();
+  const r=await reserve(s,env,body,"test");
+  assert.equal(r.amount,0);
+  const state=await settle(s,r,null,500);
+  assert.equal(state.days[r.day].held,0);
+  assert.equal(state.days[r.day].spent,0);
+  assert.equal(state.holds[r.id],undefined);
+  assert.equal(cost(100,50,50),0);
+  assert.equal(await settle(s,r,usage,200),null);
+});
+test("shared gateway quota reserves separate capacities and resets after one hour", async () => {
+  const s=store(), now=Date.now();
+  for(let i=0;i<120;i++) assert.equal(await reserveGatewayRequest(s,"news",now),true);
+  assert.equal(await reserveGatewayRequest(s,"news",now),false);
+  for(let i=0;i<60;i++) assert.equal(await reserveGatewayRequest(s,"advisor",now),true);
+  assert.equal(await reserveGatewayRequest(s,"advisor",now),false);
+  assert.equal(await reserveGatewayRequest(s,"news",now+3600001),true);
+});
+test("gateway sends key only to free inference, rejects paid or missing catalog", async () => {
+  let posts=0;
+  const request={model,messages:[],max_completion_tokens:400,reasoning_effort:"none"};
+  const send=entry=>async(url,opt)=>{
+    if(url.endsWith("/models")){assert.equal(opt.headers,undefined);return new Response(JSON.stringify({data:entry?[entry]:[]}));}
+    posts++;assert.equal(url,gatewayBase+"/chat/completions");
+    assert.equal(opt.headers.Authorization,"Bearer fake");
+    assert.equal(JSON.parse(opt.body).max_tokens,400);
+    return new Response("{}");
+  };
+  assert.equal((await chat("fake",request,undefined,send({...catalogEntry,pricing:{prompt:"0.01",completion:"0"}}))).status,403);
+  assert.equal((await chat("fake",request,undefined,send(null))).status,403);
+  assert.equal((await chat("fake",request,undefined,send(catalogEntry))).status,200);
+  assert.equal(posts,1);
 });
 test("classic, missing key, disabled AI and exhausted budget cannot call Deploy", async () => {
   let calls = 0;
@@ -78,7 +102,7 @@ test("classic, missing key, disabled AI and exhausted budget cannot call Deploy"
   assert.equal(settings(env, { until: Date.now() + 10000, reason: "balance" }).reason, "balance");
   assert.equal(settings(env, { until: 1 }).reason, "");
 });
-test("retry is separately charged, preceding uncertainty retained", async () => {
+test("retry consumes another request quota without a monetary hold", async () => {
   const s = store();
   let n = 0;
   assert.deepEqual(
@@ -89,7 +113,7 @@ test("retry is separately charged, preceding uncertainty retained", async () => 
   );
   const state = (await s.read(control)).value;
   assert.equal(Object.values(state.days)[0].requests, 2);
-  assert.equal(Object.keys(state.holds).length, 1);
+  assert.equal(Object.keys(state.holds).length, 0);
 });
 test("strict five item batch keeps four valid items and avoids repeated requests", async () => {
   const s = store(),
@@ -98,9 +122,9 @@ test("strict five item batch keeps four valid items and avoids repeated requests
   let calls = 0;
   const invoke = (_url, opt) => {
     calls++;
-    assert.equal(JSON.parse(opt.body).reasoning_effort, "none");
-    assert.ok(JSON.parse(opt.body).max_completion_tokens >= 4000);
-    assert.equal(JSON.parse(opt.body).model, "deepseek-ai/deepseek-v4.1-flash-1214");
+    assert.equal(JSON.parse(opt.body).reasoning.effort, "none");
+    assert.ok(JSON.parse(opt.body).max_tokens >= 4000);
+    assert.equal(JSON.parse(opt.body).model, model);
     return api({ articles: rows });
   };
   for (let i = 0; i < 2; i++) assert.equal(Object.keys(await edit(s, articles, env, invoke)).length, 4);
@@ -239,7 +263,7 @@ test("old tariff pin does not authorize the new editor model",()=>{
 });
 
 
-test("valid editor JSON without usage remains usable while the full hold enforces budget", async () => {
+test("valid editor JSON without usage remains usable at zero cost", async () => {
   const s = store();
   const payload = { articles: [row(articles[0])] };
   let calls = 0;
@@ -253,13 +277,13 @@ test("valid editor JSON without usage remains usable while the full hold enforce
   assert.equal(d.spent, 0);
   assert.equal(d.articles, 1);
   assert.equal(d.requests, 1);
-  assert.ok(d.held > 0);
-  assert.equal(Object.values(state.holds)[0].unknown, true);
+  assert.equal(d.held, 0);
+  assert.equal(Object.keys(state.holds).length, 0);
   assert.equal(settings(env, state).reason, "");
-  assert.equal(await generate(s, "test", [], 400, { ...env, AI_NEWS_DAILY_BUDGET_USD: d.held / 1e6 }, () => { calls++; }), null);
+  assert.equal(await generate(s, "test", [], 400, { ...env, AI_NEWS_DAILY_BUDGET_USD: 0 }, () => { calls++; }), null);
   assert.equal(calls, 1);
 });
-test("invalid provider usage retains hold and stops new requests without discarding valid JSON", async () => {
+test("invalid usage does not create a charge or discard valid JSON", async () => {
   const s = store();
   const result = await generate(s, "test", [], 400, env, () =>
     new Response(JSON.stringify({
@@ -268,9 +292,9 @@ test("invalid provider usage retains hold and stops new requests without discard
     })));
   assert.deepEqual(result, { ok: true });
   const state = (await s.read(control)).value;
-  assert.equal(state.stop, true);
-  assert.equal(settings(env, state).reason, "disabled");
-  assert.equal(Object.values(state.holds)[0].unknown, true);
+  assert.notEqual(state.stop, true);
+  assert.equal(settings(env, state).reason, "");
+  assert.equal(Object.keys(state.holds).length, 0);
 });
 test("editor accepts fenced JSON but rejects malformed content", async () => {
   const s = store();
@@ -296,7 +320,7 @@ test("DeepSeek headline aliases and unused metadata are normalized without weake
 });
 
 import { siteLoader } from "../api/news.js";
-test("unavailable primary retries on 1017 with the same prompt and separate reservations", async () => {
+test("unavailable primary retries only the same verified free model", async () => {
   for (const failure of [() => new Response("{}", {status:500}),
       () => {throw new DOMException("deadline","TimeoutError");},
       () => new Response("invalid")]) {
@@ -306,11 +330,11 @@ test("unavailable primary retries on 1017 with the same prompt and separate rese
       return requests.length === 1 ? failure() : api({perspective:"ready"});
     });
     assert.equal(result?.perspective,"ready");
-    assert.deepEqual(requests.map(r => r.model),[model,"deepseek-ai/deepseek-v4.1-flash-1017"]);
+    assert.deepEqual(requests.map(r => r.model),[model,model]);
     assert.deepEqual(requests[0].messages,requests[1].messages);
     const ledger = (await s.read(control)).value;
     assert.equal(Object.values(ledger.days)[0].requests,2);
-    assert.equal(Object.keys(ledger.holds).length,1);
+    assert.equal(Object.keys(ledger.holds).length,0);
     assert.equal(ledger.lastModelError.model,model);
   }
 });

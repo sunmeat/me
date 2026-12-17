@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { publicationDay } from "../../telegram/config.js";
 import { update } from "../store.js";
-import { editorModel as model, model as backup, chat } from "../../deploy.js";
+import { editorModel as model, chat, reserveGatewayRequest } from "../../deploy.js";
 export const control = "editor:control";
-export const rates = { input: 100, output: 350, cached: 3 }; // nano-USD per token
+export const rates = { input: 0, output: 0, cached: 0 }; // verified free model only
 const money = (n) => Math.floor(Number(n) * 1e6);
 export function settings(env = process.env, state = {}) {
   const limits = [money(env.AI_NEWS_DAILY_BUDGET_USD ?? 0.2), money(env.AI_NEWS_MONTHLY_BUDGET_USD ?? 6)];
@@ -14,7 +14,7 @@ export function settings(env = process.env, state = {}) {
       ? "disabled"
       : !env.DEPLOY_API_KEY
         ? "missing_key"
-        : env.AI_NEWS_VERIFIED_MODEL !== model || env.AI_NEWS_THINKING_ENABLED === "true"
+        : (env.AI_NEWS_VERIFIED_MODEL && ![model, "deepseek-ai/deepseek-v4.1-flash-1214"].includes(env.AI_NEWS_VERIFIED_MODEL)) || env.AI_NEWS_THINKING_ENABLED === "true"
           ? "unverified_tariff"
           : state.until > Date.now()
             ? state.reason
@@ -32,7 +32,6 @@ export const estimate = (body) => Buffer.byteLength(JSON.stringify(body)) + 512;
 const count = (n) => Number.isSafeInteger(n) && n >= 0;
 export async function reserve(store, env, body, type, now = Date.now(), executionMs = 45000) {
   const day = publicationDay(now),
-    month = day.slice(0, 7),
     id = randomUUID();
   const input = estimate(body),
     output = body.max_completion_tokens;
@@ -42,7 +41,6 @@ export async function reserve(store, env, body, type, now = Date.now(), executio
     !count(output) ||
     !output ||
     !count(amount) ||
-    !amount ||
     publicationDay(now + executionMs) !== day
   )
     return null;
@@ -54,11 +52,8 @@ export async function reserve(store, env, body, type, now = Date.now(), executio
       Object.entries(s.days || {}).filter(([k]) => k >= publicationDay(now - 62 * 86400000)),
     );
     const today = days[day] || { spent: 0, held: 0, requests: 0, input: 0, output: 0, cached: 0, operations: {} };
-    const monthly = Object.entries(days).reduce(
-      (sum, [k, d]) => sum + (k.startsWith(month) ? d.spent + d.held : 0),
-      0,
-    );
-    if (monthly + amount > cfg.monthly || today.spent + today.held + amount > cfg.daily)
+    // Old paid charges/holds remain historical; explicit zero ceilings still disable calls.
+    if (cfg.monthly <= 0 || cfg.daily <= 0)
       return { ...s, lastFallback: "budget", denied: id };
     days[day] = { ...today, held: today.held + amount, requests: today.requests + 1 };
     return { ...s, days, holds: { ...s.holds, [id]: { day, amount, type, input, output, at: now } } };
@@ -74,14 +69,16 @@ export async function settle(store, r, usage, status, usable = false) {
       o = usage?.completion_tokens,
       c = usage?.prompt_tokens_details?.cached_tokens ?? 0;
     const valid = [i, o, c].every(count) && c <= i && i <= r.input && o <= r.output && i > 0;
-    const amount = valid ? cost(i, o, c) : 0;
+    const amount = 0;
     // Missing usage keeps the full reservation; a usable response is not a generation failure.
     const failed = status !== 200 || (!valid && !usable),
       failures = failed ? (s.failures || 0) + 1 : 0;
-    if (valid) delete holds[r.id];
+    // The request is free even if usage metadata is absent; never retain a zero-cost hold.
+    const free = r.amount === 0;
+    if (valid || free) delete holds[r.id];
     else holds[r.id] = { ...holds[r.id], unknown: true };
     const reason =
-      status === 402 ? "balance" : status === 429 ? "rate_limit" : !valid ? "unknown_charge" : "provider";
+      status === 402 ? "balance" : status === 429 ? "rate_limit" : "provider";
     const delay = [401, 402, 403].includes(status)
       ? 3600000
       : failures >= 3 || (status === 200 && !valid && !usable)
@@ -94,7 +91,7 @@ export async function settle(store, r, usage, status, usable = false) {
         ...d,
         spent: d.spent + amount,
         articles: (d.articles || 0) + articles,
-        held: d.held - (valid ? r.amount : 0),
+        held: d.held - (valid || free ? r.amount : 0),
         input: d.input + (valid ? i : 0),
         output: d.output + (valid ? o : 0),
         cached: d.cached + (valid ? c : 0),
@@ -109,7 +106,7 @@ export async function settle(store, r, usage, status, usable = false) {
       reason,
       until: Math.max(s.until || 0, delay ? Date.now() + delay : 0),
       lastFallback: failed ? reason : null,
-      ...(usage && !valid && { stop: true }),
+      ...(usage && !valid && !free && { stop: true }),
     };
   });
 }
@@ -126,9 +123,12 @@ export async function generate(store, type, messages, output, env = process.env,
   const end = Math.min(deadline, Date.now() + 75000);
   for (let n = 0; n <= Math.min(2, Number(env.AI_NEWS_MAX_RETRIES ?? 2)); n++) {
     if (Date.now() + 1000 > end) return null;
-    body.model = n ? backup : model;
+    body.model = model;
     const r = await reserve(store, env, body, type, Date.now(), Math.max(45000, end - Date.now()));
     if (!r) return null;
+    let allowed = false;
+    try { allowed = await reserveGatewayRequest(store, "news"); } catch { /* fail closed */ }
+    if (!allowed) { await settle(store, r, null, 429); return null; }
     if (type === "articles") {
       try {
         const batch = JSON.parse(messages.at(-1)?.content);
@@ -144,7 +144,7 @@ export async function generate(store, type, messages, output, env = process.env,
       response = await chat(env.DEPLOY_API_KEY, body, AbortSignal.timeout(Math.max(1, Math.min(35000, end - Date.now()))), fetcher);
       data = await response.json();
     } catch (error) {
-      /* A lost response may still be billable. */
+      /* An interrupted free request still consumes a request quota. */
       transportError = error?.name === "TimeoutError" || error?.name === "AbortError" ? "timeout" : "transport_or_json";
     }
     if (response?.ok) {
@@ -165,10 +165,9 @@ export async function generate(store, type, messages, output, env = process.env,
     }}));
     console.info("ai-news-editor", JSON.stringify({ type, model: body.model, status: response?.status ?? null, elapsedMs: Date.now() - started, transportError, usable, usagePresent: data?.usage != null, chargeConfirmed: !!ledger && !ledger.holds?.[r.id] }));
     if (!ledger || ledger.stop && !usable) return null;
-    // A missing/invalid usage record must never discard valid content. The hold
-    // remains charged against both limits; an out-of-bounds usage still trips stop.
+    // Missing usage must not discard validated content; the request was free.
     if (response?.ok && usable) return parsed;
-    // Every attempt has its own reservation, including lost responses.
+    // Every attempt consumes its own shared request quota.
     if (status && ![404,408,429].includes(status) && status < 500) return null;
     if (n >= Math.min(2, Number(env.AI_NEWS_MAX_RETRIES ?? 2))) return null;
     const wait = Math.max(

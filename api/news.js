@@ -25,7 +25,7 @@ export function siteLoader(saved, refresh) {
 const getNews = siteLoader(cachedNewsLoader(store), createAggregator({ store }));
 let nextCopyRead=0, published
 function publishedCopies(){
-    if(!store||!process.env.AI_NEWS_VERIFIED_MODEL)return null
+    if(!store)return null
     if(Date.now()>=nextCopyRead){
         nextCopyRead=Date.now()+30000
         published=store.read(publicKey).then(r=>r.value).catch(()=>null)
