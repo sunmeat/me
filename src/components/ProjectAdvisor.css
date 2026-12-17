@@ -115,3 +115,30 @@
  .advisor-result { padding:15px; }
 }
 @media(prefers-reduced-motion:reduce) { .advisor-dots i { animation:none; } }
+
+
+/* Floating consultation CTA: separate controls for navigation and minimization. */
+.advisor-header { scroll-margin-top: 88px; }
+.advisor-header:focus-visible { outline:2px solid var(--accent); outline-offset:-3px; }
+.advisor-shortcut { position:fixed; left:max(18px,env(safe-area-inset-left)); bottom:calc(18px + env(safe-area-inset-bottom,0px)); z-index:35; display:flex; align-items:center; gap:3px; max-width:min(360px,calc(100vw - 36px)); padding:5px; border:1px solid var(--accent); border-radius:999px; background:var(--surface); color:var(--text); box-shadow:0 8px 28px rgba(0,0,0,.28),0 0 18px var(--accent-dim); }
+.advisor-shortcut button { font:inherit; border:0; cursor:pointer; color:inherit; background:transparent; border-radius:999px; }
+.advisor-shortcut button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.advisor-shortcut__action { min-width:0; display:flex; align-items:center; gap:9px; padding:4px 8px 4px 4px; text-align:start; min-height:48px; }
+.advisor-shortcut__symbol,.advisor-shortcut__restore { display:grid; place-items:center; flex:none; width:44px; height:44px; color:var(--accent); border-radius:50%; background:var(--accent-dim); }
+.advisor-shortcut svg { width:24px; height:24px; }
+.advisor-shortcut__copy { display:grid; gap:2px; min-width:0; line-height:1.2; }
+.advisor-shortcut__copy strong { font-family:var(--font-display); font-size:.91rem; font-weight:700; overflow-wrap:anywhere; }
+.advisor-shortcut__copy small { color:var(--text-muted); font-size:.7rem; }
+.advisor-shortcut__close { flex:none; display:grid; place-items:center; width:44px; height:44px; }
+.advisor-shortcut__close svg { width:17px;height:17px; }
+.advisor-shortcut .advisor-shortcut__restore { color:var(--accent); background:var(--accent-dim); }
+.advisor-shortcut.is-minimized { padding:2px; border-color:var(--border); box-shadow:0 4px 14px rgba(0,0,0,.2); }
+@media(hover:hover) { .advisor-shortcut__action:hover,.advisor-shortcut__close:hover,.advisor-shortcut .advisor-shortcut__restore:hover { background:var(--accent-dim); color:var(--accent); } }
+@media(max-width:600px) {
+ .advisor-shortcut { left:max(10px,env(safe-area-inset-left)); bottom:calc(12px + env(safe-area-inset-bottom,0px)); max-width:calc(100vw - 118px); padding:3px; }
+ .advisor-shortcut__action { gap:5px; padding-inline:2px 4px; }
+ .advisor-shortcut__copy strong { font-size:.8rem; }
+ .advisor-shortcut__copy small { font-size:.65rem; }
+ .advisor-shortcut__symbol { width:36px;height:36px; }
+ .advisor-shortcut__symbol svg { width:21px;height:21px; }
+}

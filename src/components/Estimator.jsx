@@ -33,6 +33,65 @@ function ChatMessage({message,labels}){
   {long&&<button type="button" className="advisor-text-action" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?labels.short:labels.full}</button>}
  </div>;
 }
+
+const FLOATING_ADVISOR_LABELS = {
+ en:["Discuss your project","Minimize assistant shortcut","Show assistant shortcut"],
+ uk:["Обговорити проєкт","Згорнути кнопку асистента","Показати кнопку асистента"],
+ ru:["Обсудить проект","Свернуть кнопку ассистента","Показать кнопку ассистента"],
+ fr:["Parlons de votre projet","Réduire le raccourci","Afficher le raccourci"],
+ it:["Parliamo del progetto","Riduci il collegamento","Mostra il collegamento"],
+ es:["Hablemos de tu proyecto","Minimizar el acceso al asistente","Mostrar el acceso al asistente"],
+ "pt-BR":["Vamos falar do seu projeto","Minimizar atalho do assistente","Mostrar atalho do assistente"],
+ de:["Projekt besprechen","Assistenten-Schaltfläche minimieren","Assistenten-Schaltfläche anzeigen"],
+ ja:["プロジェクトを相談する","アシスタントボタンを最小化","アシスタントボタンを表示"],
+ zh:["聊聊你的项目","收起助手快捷按钮","显示助手快捷按钮"],
+ "ko-KP":["프로그람 개발 상담","상담 단추 접기","상담 단추 펼치기"],
+ ar:["ناقش مشروعك","تصغير اختصار المساعد","إظهار اختصار المساعد"],
+ sa:["परियोजनां चर्चयामः","सहायकसूचकं सङ्कोचय","सहायकसूचकं दर्शय"],
+ hv:["Sunmeat AI","Minimize assistant shortcut","Show assistant shortcut"],
+ qya:["Sunmeat AI","Minimize assistant shortcut","Show assistant shortcut"],
+ od:["Таки обсудим ваш проект","Свернуть кнопку","Вернуть кнопку"]
+};
+const FLOATING_ADVISOR_KEY="sunmeat.advisor.shortcut.minimized";
+function AdvisorShortcut({language}){
+ const [minimized,setMinimized]=useState(()=>{try{return localStorage.getItem(FLOATING_ADVISOR_KEY)==="1";}catch{return false;}});
+ const [chatVisible,setChatVisible]=useState(false);
+ const actionRef=useRef(null);
+ const moveFocus=useRef(false);
+ const [label,collapseLabel,restoreLabel]=FLOATING_ADVISOR_LABELS[language]||FLOATING_ADVISOR_LABELS.en;
+ useEffect(()=>{
+  const chat=document.querySelector("#project-advisor .advisor-chat");
+  if(!chat||typeof IntersectionObserver==="undefined")return;
+  const observer=new IntersectionObserver(([entry])=>setChatVisible(entry.isIntersecting),{rootMargin:"-72px 0px -72px 0px"});
+  observer.observe(chat);
+  return()=>observer.disconnect();
+ },[]);
+ useEffect(()=>{
+  if(moveFocus.current){moveFocus.current=false;actionRef.current?.focus({preventScroll:true});}
+ },[minimized]);
+ function toggle(next){
+  moveFocus.current=true;
+  setMinimized(next);
+  try{localStorage.setItem(FLOATING_ADVISOR_KEY,next?"1":"0");}catch{/* Storage can be unavailable. */}
+ }
+ function openChat(){
+  const target=document.querySelector("#project-advisor .advisor-header");
+  if(!target)return;
+  target.focus({preventScroll:true});
+  target.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth",block:"start"});
+ }
+ if(chatVisible)return null;
+ const symbol=<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.5-4A7.5 7.5 0 1 1 20 11.5Z"/><path d="M10 11.5h5m-2.5-2.5v5"/></svg>;
+ return <div className={"advisor-shortcut"+(minimized?" is-minimized":"")} translate="no">
+  {minimized?<button type="button" ref={actionRef} className="advisor-shortcut__restore" onClick={()=>toggle(false)} aria-label={restoreLabel} title={restoreLabel}>{symbol}</button>:<>
+   <button type="button" ref={actionRef} className="advisor-shortcut__action" onClick={openChat} aria-controls="project-advisor">
+    <span className="advisor-shortcut__symbol">{symbol}</span><span className="advisor-shortcut__copy"><strong>{label}</strong><small>Sunmeat AI</small></span>
+   </button>
+   <button type="button" className="advisor-shortcut__close" onClick={()=>toggle(true)} aria-label={collapseLabel} title={collapseLabel}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+  </>}
+ </div>;
+}
+
 export default function ProjectAdvisor(){
  const {language}=useLanguage();const t=COPY[language]||COPY.en; const x=EXTRA[language]||EXTRA.en; const a=ACTIONS[language]||ACTIONS.en;
  const [messages,setMessages]=useState([]),[draft,setDraft]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(false),[estimate,setEstimate]=useState(null),[closed,setClosed]=useState(false),[estimateStale,setEstimateStale]=useState(false);
@@ -85,7 +144,8 @@ export default function ProjectAdvisor(){
   window.open("https://t.me/sunmeat","_blank","noopener,noreferrer");
  }
 
- return (
+ return (<>
+ <AdvisorShortcut language={language}/>
  <section className="section section--alt project-advisor" id="project-advisor">
   <span id="estimate" aria-hidden="true"/>
   <div className="section__inner">
@@ -95,7 +155,7 @@ export default function ProjectAdvisor(){
    </div>
    <div className="advisor-layout" translate="no">
     <div className="advisor-panel advisor-chat">
-     <header className="advisor-header"><div className="advisor-identity"><span className="advisor-avatar" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M16 3l3.5 9.5L29 16l-9.5 3.5L16 29l-3.5-9.5L3 16l9.5-3.5L16 3Z" stroke="currentColor" strokeWidth="1.5"/><circle cx="16" cy="16" r="3" fill="currentColor"/></svg></span><div><strong>Sunmeat AI</strong><small><span className="advisor-model-dot" aria-hidden="true"/> {x[1]}</small></div></div><button type="button" className="btn btn--ghost advisor-reset" disabled={busy} onClick={reset}><span aria-hidden="true">↻</span> {t[5]}</button></header>
+     <header className="advisor-header" tabIndex={-1}><div className="advisor-identity"><span className="advisor-avatar" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M16 3l3.5 9.5L29 16l-9.5 3.5L16 29l-3.5-9.5L3 16l9.5-3.5L16 3Z" stroke="currentColor" strokeWidth="1.5"/><circle cx="16" cy="16" r="3" fill="currentColor"/></svg></span><div><strong>Sunmeat AI</strong><small><span className="advisor-model-dot" aria-hidden="true"/> {x[1]}</small></div></div><button type="button" className="btn btn--ghost advisor-reset" disabled={busy} onClick={reset}><span aria-hidden="true">↻</span> {t[5]}</button></header>
      <div className="advisor-log" role="log" aria-live="polite" aria-label={t[0]}>
       <div className="advisor-message assistant"><span className="advisor-message-name">Sunmeat AI</span>{greeting}</div>
       {hiddenCount>0&&<button type="button" className="advisor-history-toggle" aria-expanded={showHistory} onClick={()=>setShowHistory(v=>!v)}><span aria-hidden="true">{showHistory?"↑":"↓"}</span> {showHistory?labels.hide:labels.history+" ("+hiddenCount+")"}</button>}
@@ -141,6 +201,6 @@ export default function ProjectAdvisor(){
    </div>
   </div>
  </section>
- );
+ </>);
 }
 
