@@ -91,3 +91,36 @@ test("editorial profile is topical, final author block preserves reserve compati
     assert.doesNotMatch(out.message.text,/Мой кот/);
     assert.match(out.message.text,/<b>✍️ Что я об этом думаю<\/b>\nЯ вас умоляю/);
 });
+
+test("editorial style library has forty examples, fifty turns and twenty techniques",async()=>{
+    const {examplesByTheme,odessaPhrases,ironyTechniques,voiceHints}=await import("../server/telegram/editorial-voice.js");
+    assert.equal(examplesByTheme.flat().length,40);
+    assert.equal(new Set(odessaPhrases).size,50);
+    assert.equal(ironyTechniques.length,20);
+    const hint=voiceHints("medicine",6,[]);
+    assert.equal(hint.phrases.length,0);assert.equal(hint.examples.length,2);
+});
+test("rolling opinion history deduplicates receipts and retains exactly fifty",async()=>{
+    const {opinionHistory,extractOpinion,opinionHeading,isRepeatedOpinion,refreshRepeatedOpinion}=await import("../server/telegram/editorial-voice.js");
+    let history=[];
+    for(let n=1;n<=55;n++)history=opinionHistory(history,n,{text:"<b>Новость</b>\n\n"+opinionHeading+"Начало комментария номер "+n+" с полезным смыслом."});
+    assert.equal(history.length,50);assert.equal(history[0].messageId,6);
+    const message={text:"<b>Новость</b>\n\n"+opinionHeading+"Я вас умоляю, новый инструмент надо проверять на реальной задаче."};
+    history=opinionHistory(history,56,message);
+    assert.equal(opinionHistory(history,56,message).length,50);
+    assert.ok(isRepeatedOpinion(extractOpinion(message),history));
+    const changed=refreshRepeatedOpinion(message,"coding",2,history);
+    assert.notEqual(changed.text,message.text);
+    assert.ok(changed.text.startsWith("<b>Новость</b>\n\n"+opinionHeading));
+    assert.ok(!isRepeatedOpinion(extractOpinion(changed),history));
+});
+test("long author commentary fits Telegram without truncating facts",async()=>{
+    const {renderRussianNews}=await import("../server/telegram/localization.js");
+    const {captionFits}=await import("../server/telegram/digest-formatter.js");
+    const input={id:"0",title:"New coding tool",excerpt:"A tool for coding",verifiedCopy:"",links:[]};
+    const summary="Компания сообщает о новом инструменте для разработчиков. "+"Пользователям предстоит оценить его возможности. ".repeat(8);
+    const opinion="Ну шо, разработчикам стоит оценить работу инструмента на реальной задаче. "+"Важен результат работы, а не число обещаний. ".repeat(5);
+    const row={id:"0",headline:"Новый инструмент для разработки",summary:summary.trim(),importance:"Разработчикам важно проверить применимость инструмента к существующему процессу.",beneficiaries:"Командам, которые оценивают инструменты программирования.",opinion:opinion.trim()};
+    const out=renderRussianNews(input,row);
+    assert.ok(out);assert.ok(captionFits(out.message.text));assert.ok(out.message.text.includes(row.summary));assert.match(out.message.text,/Что я об этом думаю/);
+});

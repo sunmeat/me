@@ -12,6 +12,7 @@ import { hash } from "../news/editor/policy.js";
 import { allowed } from "../news/editor/policy.js";
 import { readyQueue } from "./prefetch.js";
 import { composeRussianNews, validRussianNews } from "./localization.js";
+import { extractOpinion } from "./editorial-voice.js";
 
 export const isPrepared = e => e.status === "ready" && e.editorReady && e.edited?.text &&
     e.photoUrl && e.photoUrl === e.article?.imageUrl;
@@ -149,6 +150,7 @@ export async function prepareReserve({ state, repository, store, config, now, de
                 if (deadline - now() < 10000) { deferred.add(row.hash); continue; }
                 const localized = (await composeRussianNews(store, [row], {
                     deadline: Date.now() + Math.min(42000, deadline - now() - 4000),
+                    opinionHistory: [...(state.editorialOpinionHistory || []),...ready.map(e=>extractOpinion(e.localized?.message)).filter(Boolean),...results.map(e=>extractOpinion(e.localized?.message)).filter(Boolean)].slice(-50),
                 }).catch(() => []))[0];
                 if (validRussianNews(localized)) {
                     results.push({ ...row, localized });

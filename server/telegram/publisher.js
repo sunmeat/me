@@ -9,7 +9,8 @@ import { TOPICS } from "../../src/shared/news-topics.js";
 import { publicationDay } from "./config.js";
 import { formatPublication } from "./message-formatter.js";
 import { captionFits } from "./digest-formatter.js";
-import { localizeMessages, validLocalized, digestFromLocalized, validRussianNews, composeRussianNews } from "./localization.js";
+import { localizeMessages, validLocalized, digestFromLocalized, validRussianNews, composeRussianNews, refreshRussianOpinion } from "./localization.js";
+import { opinionHistory } from "./editorial-voice.js";
 import { eventIdentity, publicationRepository } from "./publication-repository.js";
 import { kyivClock, publicationSchedule, publicationGate, utcSlot } from "./publication-scheduler.js";
 import { prepareDigest, readTopicCache } from "./digest-publisher.js";
@@ -148,7 +149,7 @@ export function createPublisher({
                 while (queue.filter(localizedReady).length < target && end - now() > 5000) {
                     const batch = queue.filter(e => isPrepared(e) && !validRussianNews(e.localized) && !tried.has(e.hash)).slice(0, Math.min(single ? 1 : 2, target - queue.filter(localizedReady).length));
                     if (!batch.length) break;
-                    const translated = await composeRussianNews(store, batch, { deadline: Date.now() + Math.min(42000, end - now()) }).catch(() => []);
+                    const translated = await composeRussianNews(store, batch, { deadline: Date.now() + Math.min(42000, end - now()), opinionHistory: state.editorialOpinionHistory || [] }).catch(() => []);
                     const changes = new Map(batch.flatMap((e,i) => translated[i] ? [[e.hash, translated[i]]] : []));
                     if (!changes.size) { log("translation_pending", { language: "ru", requested: batch.length }); for(const e of batch) tried.add(e.hash); if(end-now()>16000)continue; break; }
                     for (const e of batch) tried.add(e.hash);
@@ -669,7 +670,7 @@ export function createPublisher({
                     let message = candidate.manual?candidate.message:candidate.review?formatPost(candidate.review,candidate.review.url):candidate.edited||(!strictEditor?formatPublication(candidate.article, at, channel):null);
                     if (russian && !candidate.manual) {
                         const localized = validRussianNews(candidate.localized) ? candidate.localized :
-                            (!publishOnly && message && (await composeRussianNews(store, [{ ...candidate, edited: message }], { deadline: Date.now() + Math.min(30000, Math.max(1000, deadline - now() - 20000)) }).catch(() => []))[0]);
+                            (!publishOnly && message && (await composeRussianNews(store, [{ ...candidate, edited: message }], { deadline: Date.now() + Math.min(30000, Math.max(1000, deadline - now() - 20000)), opinionHistory: state.editorialOpinionHistory || [] }).catch(() => []))[0]);
                         if (!localized) { log("translation_pending", { language: "ru", articleId: candidate.id }); continue; }
                         message = localized.message;
                     }
@@ -696,6 +697,7 @@ export function createPublisher({
                     if (beforeSend.owner !== owner || beforeSend.leaseUntil - now() < 30000) {
                         return resultOf("storage_unavailable", { stage, queued });
                     }
+                    if (russian && !candidate.manual) message = refreshRussianOpinion(message,candidate.article,beforeSend.editorialOpinionHistory || []);
                     stage = "send";
                     attempted = true;
                     /** @type {{status:string,blocked?:boolean,retryMs?:number,messageId?:number,error?:string}} */
@@ -714,7 +716,7 @@ export function createPublisher({
                     if (!await repository.writeOutcome(outcome)) return resultOf("uncertain", { stage, message_id: messageId, queued });
                     stage = "persist_queue";
                     const persisted = await repository.change(owner, now(), latest => ({
-                        ...latest, channel, entries: replace(latest.entries, outcome.status === "pending" ? { ...outcome, status: isPrepared(candidate) ? "ready" : "pending" } : compact(outcome)),
+                        ...latest, channel, ...(messageId && russian && !candidate.manual && { editorialOpinionHistory: opinionHistory(latest.editorialOpinionHistory,messageId,message) }), entries: replace(latest.entries, outcome.status === "pending" ? { ...outcome, status: isPrepared(candidate) ? "ready" : "pending" } : compact(outcome)),
                         retryAt: outcome.nextAttemptAt,
                         dailyCount: ["published", "uncertain"].includes(outcome.status) ? latest.dailyCount : latest.dailyCount - 1,
                         lastAttemptAt: config.strictBatchInterval && !["published", "uncertain"].includes(outcome.status) && !publishedIds.length && !attemptedInSlot ? state.lastAttemptAt || 0 : now(),
