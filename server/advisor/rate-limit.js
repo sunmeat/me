@@ -1,6 +1,6 @@
 // A rolling one-hour quota shared by all Vercel instances through the existing
 // server-only Firestore store. A failed quota reservation must not call the AI.
-export const HOURLY_LIMIT = 15;
+export const HOURLY_LIMIT = 50;
 export const HOUR_MS = 60 * 60 * 1000;
 
 export async function reserveAdvisorMessage(store, ip, now = Date.now()) {

@@ -15,3 +15,16 @@ test("advisor accepts Russian replies with technical terms and rejects clearly f
   assert.equal(hasRussianReply("どのようなサイトが必要ですか？"), false);
   assert.equal(hasRussianReply(""), false);
 });
+
+import { ADVISOR_GREETING, advisorMeal, advisorFallback } from "../src/advisor/odesa-copy.js";
+test("local Odesa greeting and time-based outage messages work without a model",()=>{
+ assert.match(ADVISOR_GREETING,/шо будем делать/);
+ for(const [hour,meal] of [[6,"завтрак"],[12,"обед"],[18,"ужин"]]){
+   const date=new Date("2026-12-17T"+String(hour-2).padStart(2,"0")+":00:00Z");
+   assert.equal(advisorMeal(date),meal);
+   assert.match(advisorFallback("PROVIDER_UNAVAILABLE",[{role:"user"}],date),new RegExp(meal));
+ }
+ assert.doesNotMatch(advisorFallback("TIMEOUT",[{role:"assistant"}]),/у меня сейчас/);
+ assert.match(advisorFallback("HOURLY_LIMIT"),/50 сообщений/);
+ assert.equal(hasRussianReply("Конечно!"),true);
+});

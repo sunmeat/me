@@ -22,16 +22,16 @@ function mockQuota(){
  const records=new Map();
  return {shared:true,async read(key){return records.get(key)||{value:null,version:null}},async write(key,value,version){const old=records.get(key);if((old?.version??null)!==version)return false;records.set(key,{value,version:(version||0)+1});return true;}};
 }
-test("15 messages per IP in a rolling hour, no reset loophole",async()=>{
+test("50 messages per IP in a rolling hour, no reset loophole",async()=>{
  const store=mockQuota(), now=100000000;
- for(let i=0;i<15;i++)assert.equal((await reserveAdvisorMessage(store,"ip-a",now+i)).allowed,true);
+ for(let i=0;i<50;i++)assert.equal((await reserveAdvisorMessage(store,"ip-a",now+i)).allowed,true);
  assert.deepEqual(await reserveAdvisorMessage(store,"ip-a",now+1000),{allowed:false,retryAfter:3599});
  assert.equal((await reserveAdvisorMessage(store,"ip-b",now+1000)).allowed,true);
  assert.equal((await reserveAdvisorMessage(store,"ip-a",now+HOUR_MS)).allowed,true);
 });
 test("concurrent reservations cannot exceed limit",async()=>{
  const store=mockQuota(),now=100000000;
- for(let i=0;i<14;i++)await reserveAdvisorMessage(store,"ip-a",now);
+ for(let i=0;i<49;i++)await reserveAdvisorMessage(store,"ip-a",now);
  const outcomes=await Promise.all([reserveAdvisorMessage(store,"ip-a",now),reserveAdvisorMessage(store,"ip-a",now)]);
  assert.equal(outcomes.filter(x=>x.allowed).length,1);
 });
