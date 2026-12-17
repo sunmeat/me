@@ -1,52 +1,33 @@
-// The site advisor should not turn a consultation into an interrogation.
-const QUESTION_STARTERS = [
- "Таки уточните одну вещь:",
- "А теперь имею к вам маленькую просьбу:",
- "Скажите мне за",
- "Давайте разберёмся вот с чем:",
- "Тут есть один нюанс:",
- "Шоб не гадать на кофейной гуще, скажите:",
- "А как вы себе представляете",
- "Мне бы только понять",
- "Тут надо договориться за",
- "Давайте сразу определимся:",
- "Есть смысл выяснить",
- "Шоб потом не переделывать, уточните:",
- "Я бы для начала разобрался с тем,",
- "Вот что нам ещё пригодится:",
- "Если знаете, расскажите за"
+const QUESTION_STARTERS=[
+ "Скажите, пожалуйста:","А вот что ещё интересно:","Есть одна деталь, которую стоит выяснить:",
+ "Тут надо договориться:","Как насчёт такого варианта:","Шоб потом не переделывать, уточните:",
+ "Давайте определимся вот с чем:","Мне бы понять одну вещь:","А как будет удобнее:",
+ "Тут можно пойти двумя путями:","С этим связан ещё один момент:","Чтобы не делать лишней работы, скажите:",
+ "Давайте сразу разберёмся:","Если не секрет:","Вот что нам ещё пригодится:"
 ];
-const VOICE = [
- "Таки давайте по делу.",
- "Ой, тут есть за шо поговорить.",
- "Вот это уже разговор!",
- "Давайте без лишнего шума и пыли.",
- "Шоб не строить лишнего, предлагаю вот что.",
- "Смотрите, какая получается история.",
- "Не будем делать из маленькой задачи большой ремонт.",
- "Таки можно сделать с умом.",
- "Давайте устроим делу порядок, а не наоборот.",
- "Вот шо я вам предложу.",
- "Тут главное — не перепутать аппетит с объёмом работ.",
- "Давайте сэкономим себе лишние приключения.",
- "Имеем дело не с чудом, а с нормальной разработкой.",
- "Ой, тут надо сделать красиво, а не дорого ради дорогого.",
- "Таки есть разумный вариант."
-];
-const marker = /(?:^|[^а-яё])(?:таки|шо|шоб|ой|ви|имею|за дело)(?:$|[^а-яё])/iu;
-const questionLabel = /(?:^|[.!?]\s+|\n+)\s*(?:один\s+(?:вопрос|момент)|(?:ещ[её]|последний|следующий)\s+вопрос|уточняющий\s+вопрос|вопрос(?:\s+к\s+вам)?)\s*[:—-]\s*/giu;
-export function consultationPolicy(messages) {
+const label=/(^|[.!?]\s+|\n+)(?:один\s+(?:вопрос|момент)|(?:ещ[её]|последний|следующий|уточняющий)\s+вопрос|вопрос(?:\s+к\s+вам)?)\s*[:—-]\s*/giu;
+export function consultationPolicy(messages){
+ const assistants=messages.filter(m=>m.role==="assistant");
  const turn=messages.filter(m=>m.role==="user").length;
- return {turn, prompt:"Visitor message "+turn+". Continue the actual conversation. Clarify useful requirements, propose concrete options, and vary the Odesa phrasing. Questions are welcome. An estimate may be null; never sacrifice a helpful reply just to produce an estimate."};
+ const questions=assistants.reduce((n,m)=>n+(m.content.match(/\?/g)||[]).length,0);
+ const alreadyClosed=assistants.some(m=>/t\.me\/sunmeat|@sunmeat|написать Олександру|напишите Олександру/i.test(m.content));
+ const closing=alreadyClosed||questions>=7||turn>=10;
+ return {turn,questions,closing,alreadyClosed,prompt:closing
+  ?"Завершай консультацию: подытожь согласованное, дай актуальную предварительную оценку, если можешь, и предложи написать Олександру в Telegram @sunmeat. Не задавай новых вопросов. Если клиент продолжает по своей инициативе, ответь на последнее пожелание и обнови расчёт, не начинай новый опрос."
+  :"Продолжай разговор по существу. Уже было "+questions+" вопросов. Задай один или два полезных уточнения, если нужно; не повторяй известное. Обновляй смету при новых требованиях, но отсутствие сметы не должно мешать ответу."};
 }
-function pick(items,turn){return items[(Math.max(1,turn)-1)%items.length]}
-export function shapeAdvisorReply(reply,{turn=1}={}){
- let text=String(reply||"").trim();
- text=text.replace(questionLabel,(match)=>{
-  const boundary=/^[.!?]/.test(match)?match[0]+" ":"";
-  return boundary+pick(QUESTION_STARTERS,turn)+" ";
- });
- if(!marker.test(text))text=pick(VOICE,turn)+" "+text;
+export function shapeAdvisorReply(reply,{turn=1,closing=false,alreadyClosed=false,estimate=null}={}){
+ let text=String(reply||"").trim().replace(/(^|[^а-яё])ви(?=$|[^а-яё])/giu,(all,boundary)=>boundary+(all.slice(boundary.length)==="ВИ"?"ВЫ":all.slice(boundary.length)==="Ви"?"Вы":"вы"));
+ text=text.replace(label,(_,boundary)=>boundary+QUESTION_STARTERS[(Math.max(1,turn)-1)%QUESTION_STARTERS.length]+" ");
+ if(closing){
+   text=text.replace(/(^|[.!?]\s+|\n+)[^.!?\n]*\?/gu,(_,boundary)=>boundary.trim()?boundary[0]+" ":"").trim();
+   if(!alreadyClosed){
+     const scope=estimate?.tasks?.map(t=>t.name).filter(n=>!/тестир|выпуск|проектирован|дизайн/i.test(n)).slice(0,8).join(", ");
+     if(scope)text+=(text?"\n\n":"")+"По работам: "+scope+".";
+   }
+   if(!text)text="Договорились за основные вещи. Остальное можно обсудить уже без анкеты.";
+   if(!alreadyClosed&&!/@sunmeat|t\.me\/sunmeat/i.test(text))text+="\n\nЕсли всё устраивает, напишите Олександру в Telegram @sunmeat. А если захотите что-то добавить, спокойно обсудим и пересчитаем.";
+ }
  return text.trim();
 }
 // Recover a complete reply string when only the optional estimate is missing or

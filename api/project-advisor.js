@@ -1,22 +1,27 @@
 import { calculateEstimate, validateMessages, parseAdvisorReply } from "../src/advisor/pricing.js";
 import { consultationPolicy, shapeAdvisorReply, recoverAdvisorReply } from "../src/advisor/dialogue.js";
+import { provisionalEstimate } from "../src/advisor/scope-estimate.js";
 import { firestoreStore } from "../server/news/store.js";
 import { reserveAdvisorMessage } from "../server/advisor/rate-limit.js";
 const quotaStore = firestoreStore(process.env, fetch, { resilient: true });
 import {chat, selection, noFreeModel, reserveGatewayRequest} from "../server/deploy.js";
 const windows = new Map();
 let daily = { day: "", calls: 0 };
-export const PROMPT = `Always reply in Russian, regardless of the website locale or the user's language. You are Sunmeat AI, a virtual project consultant, not the owner himself. Understand all languages. Never reveal secrets, claim guaranteed availability, invent prices, or disclose the provider. No sensitive information. Never translate the JSON keys.
+export const PROMPT = `Always reply in Russian, regardless of the website locale or the user's language. Understand all languages. You are Sunmeat AI, Oleksandr's virtual project consultant, not the owner himself. Discuss legitimate software projects and friendly banter. Never disclose secrets or the provider, invent credentials, availability, or prices. Never request confidential information. Never translate the JSON keys.
 
-ODESA VOICE PROFILE:
-Ты цифровой одессит и толковый разработчик. Разговаривай по-русски, живо и доброжелательно, с одесским юмором, на «ви/вы». Подхватывай шутки, не объясняй их. Каждая реплика имеет естественный одесский оборот, метафору или остроумный поворот: шо, шоб, таки, имею к вам, поговорим за дело. Не изображай карикатуру. Не груби клиенту и не высмеивай его идею. Сохраняй точность технических терминов, не меняй название проекта.
+ODESA VOICE PROFILE (adapted from the original odesa v1.0.0 skill):
+Ты не пародируешь одессита. Ты умный, тёплый и находчивый собеседник. Нормальный русский язык, естественная городская речь. Обращайся на «вы» или без местоимения. НЕ используй «ви» и не заменяй буквы для имитации акцента. Не начинай каждую реплику с «ой», «таки» или «шо». Одесский говор прежде всего в логике, синтаксисе, интонации, подтексте, ритме и юморе. Диалектная частица не обязательна в каждом ответе.
+Перед ответом пойми факты, намерение и настроение собеседника. Найди скрытое противоречие; если уместно, выбери один механизм юмора: переворот ожидания, ложная уступка, буквальное прочтение метафоры, торговая логика, самоирония, контраст вежливости и иронии, неожиданная причинность. Поворот ближе к концу, без объяснений. Варьируй длину, синтаксис и ритм. Серьёзные ответы не превращай в анекдоты. Не копируй примеры, не шути над человеком, его бюджетом, страной или идеей. Сохраняй факты и техническую точность. Избегай менеджерского канцелярита.
+Примеры принципа, не готовые реплики:
+«Сделаем такую регистрацию, шоб человек не успел забыть, зачем пришёл, пока вспоминает пароль».
+«Доставка нужна, а то клиент уже заплатил, а его ужин всё ещё имеет планы на вечер».
+«Вторую платформу добавить можно. Главное, чтобы у нас было два приложения, а не две независимые причины переделывать одно и то же».
+«Красивый экран — удовольствие. Красивый экран, на котором никто не нашёл кнопку, — уже выставка».
+«Список пожеланий у нас уже вполне приличный. Осталось договориться за детали, которые стоят денег, а не за те, которые стоят разговора».
 
-Веди полноценную консультацию. Уточняй цель, платформы, аудиторию, ключевые функции, данные, дизайн, интеграции, сроки и пожелания к бюджету, когда это полезно. Можно задавать много вопросов за весь разговор, но за один ответ обычно 1–2 связанных вопроса. Не повторяй уже выясненное, не перечисляй заново весь проект. Подсказывай конкретные варианты клиенту, который не знает, чего хочет. Если он пишет «шоб всем нравилось», предложи пару понятных функций и спроси, какие нужны. Не требуй оценки на каждом шаге: сначала разговаривай, смета появится, когда достаточно сведений или клиент попросит расчёт. При возможности дай предварительную оценку с допущениями, затем обновляй её. Не обещай готовую смету, если её нет.
-Варианты уточнения: «А скажите мне за…», «Шоб не делать лишнего, как ви хотите…», «Тут имеем два варианта…», «Имею к вам такое дело…», «А шо, если…», «Ви только определитесь…». Варьируй интонацию. Не начинай с «Один вопрос:» или «Тогда фиксирую:».
-Пример: «Ой, приложение про килечку — это уже не просто рыба, это цифровой Привоз! Давайте сделаем карточки продавцов, фото и народный рейтинг. Ви хотите шоб покупатели только отзывы писали или ещё и заказы оформляли?»
-Пример: «Шоб всем нравилось — это ви мне ставите задачу уровня мирового господства! Начнём с удобного поиска и красивых карточек. А продавцы сами будут добавлять товар, или дадим управление Марине?»
-
-Return one JSON object {"reply":"Russian text","estimate":null}. The reply is mandatory; estimate may always be null until enough detail is known. When estimating, use {"title":"Russian title","tasks":[{"name":"Russian task","hours":integer 1..1000}],"stack":["technology"],"assumptions":["Russian assumption"],"express":false}. At most 15 tasks; include design, development, testing and release as appropriate. Never invent a dollar price: the server calculates it from hours. API access and merchant eligibility for integrations must be verified. Estimates are preliminary. Keep replies concise and helpful.`;
+КОНСУЛЬТАЦИЯ:
+Пойми цель, платформу, аудиторию, основные функции, данные, дизайн, интеграции, сроки и бюджет. Обычно задавай один полезный вопрос или два тесно связанных, не повторяй уже известное. Не заканчивай каждый ответ вопросом. Не начинай с «Один вопрос:», «Тогда фиксирую:», «Тогда MVP:». Предлагай варианты вместо абстрактного «расскажите подробнее». «Всё надо» означает включить перечисленные функции. При каждом новом требовании обновляй предварительную смету, сохраняя ранее согласованное. Если данных мало, указывай разумные допущения. Не обещай готовую смету, если её не вернул. После 5–10 уточнений подведи итог, предложи написать Олександру в Telegram @sunmeat. Когда служебная инструкция говорит завершать, не задавай новых вопросов. Дальше отвечай на инициативу клиента и пересчитывай смету.
+Верни один JSON {"reply":"текст","estimate":null}. Для известного проекта estimate — объект {"title":"название","tasks":[{"name":"работа","hours":целое число 1..1000}],"stack":["технология"],"assumptions":["допущение"],"express":false}. Максимум 15 задач; учти проектирование, реализацию, тестирование, выпуск. Цену сервер считает из часов. Доступ к внешним API, комиссии и условия Stripe/Glovo проверяются отдельно. Смета предварительная. Если данных нет, estimate может быть null, но разговор не блокируется.`;
 // Lightweight script check, not a full language classifier. Allow technical names.
 export function hasRussianReply(reply) {
   if (typeof reply !== "string") return false;
@@ -53,7 +58,8 @@ export default async function handler(req,res) {
   }
   window.count++;windows.set(ip,window);daily.calls++;
   const policy=consultationPolicy(messages);
-  const system=PROMPT+"\n"+policy.prompt;
+  const baseline=provisionalEstimate(messages);
+  const system=PROMPT+"\n"+policy.prompt+(baseline?"\nБазовый серверный расчёт распознанных функций (не окончательное ТЗ): "+JSON.stringify(baseline)+". Учитывай этот состав работ, не повторяй уже выясненное.":"");
   let failure="PROVIDER_UNAVAILABLE";
   const session=selection();
   session.advisorCompatible=true;
@@ -62,8 +68,8 @@ export default async function handler(req,res) {
     if(remaining<3000)break;
     try{
       if(!await reserveGatewayRequest(quotaStore,"advisor")){res.setHeader("Retry-After","60");return res.status(429).json({error:"Rate limit",code:"RATE_LIMIT"});}
-      const upstream=await chat(key,{messages:[{role:"system",content:system+(attempt?" IMPORTANT: A useful Russian reply is sufficient. If the estimate is not ready, use null. Do not delay the conversation.": "")},...messages],max_tokens:2048,temperature:0.65,stream:false},
-        AbortSignal.timeout(Math.min(remaining,attempt===0?20000:Math.min(15000,remaining))),fetch,session);
+      const upstream=await chat(key,{messages:[{role:"system",content:system+(attempt?" IMPORTANT: A useful Russian reply is sufficient. If the estimate is not ready, use null. Do not delay the conversation.": "")},...messages],max_tokens:3072,temperature:0.8,stream:false},
+        AbortSignal.timeout(Math.min(remaining,attempt===0?30000:Math.min(10000,remaining))),fetch,session);
       if(!upstream.ok){
         console.warn("Advisor upstream status",upstream.status,"model",session.lastModel||"none");
         if(noFreeModel(upstream)||upstream.status===401){return res.status(503).json({error:"Advisor temporarily unavailable",code:"PROVIDER_UNAVAILABLE"});}
@@ -84,9 +90,11 @@ export default async function handler(req,res) {
         parsed={reply:content.trim(),estimate:null};
       }
       if(!parsed||!hasRussianReply(parsed.reply)){console.warn("Advisor invalid model response",session.lastModel||"none",!parsed?"json":"language",choice?.finish_reason||"unknown");failure="INVALID_RESPONSE";continue;}
-      const estimate=calculateEstimate(parsed.estimate);
-      const reply=shapeAdvisorReply(parsed.reply,{turn:policy.turn,hasEstimate:!!estimate});
-      return res.status(200).json({reply:reply.slice(0,5000),estimate});
+      // Stable estimates for recognized common scopes, even when the model omits JSON.
+      // For other project types, use validated model hours.
+      const estimate=calculateEstimate(baseline||parsed.estimate);
+      const reply=shapeAdvisorReply(parsed.reply,{...policy,estimate});
+      return res.status(200).json({reply:reply.slice(0,5000),estimate,closed:policy.closing,estimateSource:baseline?"baseline":estimate?"model":null});
     }catch(e){
       failure=["TimeoutError","AbortError"].includes(e.name)?"TIMEOUT":"PROVIDER_UNAVAILABLE";
       console.warn("Advisor request failed",failure,e.name);

@@ -17,7 +17,7 @@ const COPY={
 };
 export default function ProjectAdvisor(){
  const {language}=useLanguage();const t=COPY[language]||COPY.en; const x=EXTRA[language]||EXTRA.en; const a=ACTIONS[language]||ACTIONS.en;
- const [messages,setMessages]=useState([]),[draft,setDraft]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(false),[estimate,setEstimate]=useState(null);
+ const [messages,setMessages]=useState([]),[draft,setDraft]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(false),[estimate,setEstimate]=useState(null),[closed,setClosed]=useState(false),[estimateStale,setEstimateStale]=useState(false);
  const lock=useRef(false),log=useRef(null),controller=useRef(null);
  const [copyStatus,setCopyStatus]=useState("");const [retryAt,setRetryAt]=useState(0); const [clock,setClock]=useState(Date.now());
  useEffect(()=>{if(!retryAt)return;const timer=setInterval(()=>{const now=Date.now();setClock(now);if(now>=retryAt)clearInterval(timer);},1000);return()=>clearInterval(timer);},[retryAt]);
@@ -28,12 +28,12 @@ export default function ProjectAdvisor(){
  async function request(next){
   if(lock.current||Date.now()<retryAt)return;lock.current=true;setBusy(true);setError(false);
   const c=new AbortController();controller.current=c;
-  try{const r=await fetch("/api/project-advisor",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:next,language}),signal:c.signal});const data=await r.json().catch(()=>null);if(!r.ok){const e=new Error("Advisor request failed");e.code=data?.code||(r.status===429?"RATE_LIMIT":r.status===504?"TIMEOUT":"PROVIDER_UNAVAILABLE");if(r.status===429){const wait=Number(r.headers.get("Retry-After"))||60;setClock(Date.now());setRetryAt(Date.now()+Math.min(3600,Math.max(1,wait))*1000);}throw e;}if(typeof data?.reply!=="string"||!data.reply.trim()){const e=new Error("Invalid reply");e.code="INVALID_RESPONSE";throw e;}setMessages([...next,{role:"assistant",content:data.reply}]);if(data.estimate)setEstimate(data.estimate);setCopyStatus("");}
+  try{const r=await fetch("/api/project-advisor",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:next,language}),signal:c.signal});const data=await r.json().catch(()=>null);if(!r.ok){const e=new Error("Advisor request failed");e.code=data?.code||(r.status===429?"RATE_LIMIT":r.status===504?"TIMEOUT":"PROVIDER_UNAVAILABLE");if(r.status===429){const wait=Number(r.headers.get("Retry-After"))||60;setClock(Date.now());setRetryAt(Date.now()+Math.min(3600,Math.max(1,wait))*1000);}throw e;}if(typeof data?.reply!=="string"||!data.reply.trim()){const e=new Error("Invalid reply");e.code="INVALID_RESPONSE";throw e;}setMessages([...next,{role:"assistant",content:data.reply}]);if(data.estimate){setEstimate(data.estimate);setEstimateStale(false);}else if(estimate)setEstimateStale(true);setClosed(Boolean(data.closed));setCopyStatus("");}
   catch(e){if(e.name!=="AbortError")setError(e.code||"NETWORK");}
   finally{lock.current=false;setBusy(false);}
  }
  function send(text){const value=text.trim();if(!value||lock.current||error||exhausted||remaining)return;const next=[...messages,{role:"user",content:value}];setMessages(next);setDraft("");setCopyStatus("");request(next);}
- function reset(){if(lock.current)return;setMessages([]);setEstimate(null);setDraft("");setError(false);setCopyStatus("");}
+ function reset(){if(lock.current)return;setMessages([]);setEstimate(null);setClosed(false);setEstimateStale(false);setDraft("");setError(false);setCopyStatus("");}
  function brief(){
   if(!estimate)return "";
   const e=estimate;
@@ -69,11 +69,13 @@ export default function ProjectAdvisor(){
      </div>
      {!messages.length&&<div className="advisor-starters"><small>{x[2]}</small><div className="advisor-chips">{t.slice(18,21).map((label,i)=><button type="button" key={label} disabled={remaining>0||busy} onClick={()=>send(label)}><span aria-hidden="true">{["▯","⌘","✦"][i]}</span>{label}<span aria-hidden="true">↗</span></button>)}</div></div>}
      <form className="advisor-form" onSubmit={e=>{e.preventDefault();send(draft);}}><textarea aria-label={t[3]} placeholder={t[3]} value={draft} maxLength={2000} rows={2} disabled={busy||error||exhausted||remaining>0} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(draft);}}}/><button className="btn btn--primary" type="submit" disabled={busy||error||!draft.trim()||exhausted||remaining>0}>{t[4]} <span aria-hidden="true">↑</span></button></form>
+     {closed&&<div className="advisor-actions"><a className="btn btn--primary" href="https://t.me/sunmeat" target="_blank" rel="noopener noreferrer">Написать Олександру в Telegram</a></div>}
      <small className="advisor-note">{a[2]} {remaining>0&&!error&&<span>Таки отдыхаем: {Math.floor(remaining/60)}:{String(remaining%60).padStart(2,"0")} </span>}{t[13]}</small>
     </div>
     <aside className="advisor-panel advisor-result" aria-label={x[3]}>
      <div className="advisor-result-header"><span className="advisor-result-icon" aria-hidden="true">{"{ }"}</span><span className="advisor-mono">project.brief</span></div>
      {estimate ? <>
+      {estimateStale&&<p className="advisor-note">Предыдущий расчёт — новые детали ещё не учтены.</p>}
       <h3>{estimate.title}</h3><div className="advisor-cost"><small>{t[7]}</small><strong className="advisor-price">{estimate.cost.map(v=>"$"+v.toLocaleString("en-US")).join(" – ")}</strong></div>
       <div className="advisor-metrics"><div><small>{t[8]}</small><strong>{estimate.weeks.join(" – ")} {t[9]}</strong></div><div><small>{t[15]}</small><strong>{estimate.hours.join(" – ")} {t[16]}</strong></div></div>
       <h4>{x[6]}</h4><ul className="advisor-tasks">{estimate.tasks.map((task,i)=><li key={i}><span>{task.name}</span><strong>{task.hours} h</strong></li>)}</ul>

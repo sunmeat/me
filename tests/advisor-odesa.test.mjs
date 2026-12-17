@@ -32,7 +32,7 @@ test("local Odesa greeting and time-based outage messages work without a model",
 import { consultationPolicy, shapeAdvisorReply, recoverAdvisorReply } from "../src/advisor/dialogue.js";
 test("questions survive with or without an estimate and repeated labels vary",()=>{
  const messages=[{role:"user",content:"ой вей"},{role:"assistant",content:"Расскажите за дело"},{role:"user",content:"Приложение под Android 16"}];
- assert.match(consultationPolicy(messages).prompt,/estimate may be null/);
+ assert.match(consultationPolicy(messages).prompt,/отсутствие сметы не должно мешать/);
  const a=shapeAdvisorReply("Один вопрос: нужна ли доставка?",{turn:1,hasEstimate:false});
  const b=shapeAdvisorReply("Один вопрос: нужна ли доставка?",{turn:2,hasEstimate:true});
  assert.notEqual(a,b);
@@ -44,4 +44,27 @@ test("recover useful reply even if optional estimate is omitted or truncated",()
  assert.deepEqual(recoverAdvisorReply('{"reply":"Ой, шо будем делать?"}'),{reply:"Ой, шо будем делать?",estimate:null});
  assert.deepEqual(recoverAdvisorReply('{"reply":"Таки начнём с Android. Нужны отзывы?","estimate":{'),{reply:"Таки начнём с Android. Нужны отзывы?",estimate:null});
  assert.equal(recoverAdvisorReply('{"reply":"unfinished'),null);
+});
+
+import { provisionalEstimate } from "../src/advisor/scope-estimate.js";
+import { calculateEstimate } from "../src/advisor/pricing.js";
+test("scope changes recalculate server hours, weeks and cost without a model estimate",()=>{
+ const m=[{role:"user",content:'Приложение Android 16 «Лучшая килечка»'}];
+ const first=calculateEstimate(provisionalEstimate(m));
+ const more=[...m,{role:"assistant",content:"Нужны отзывы?"},{role:"user",content:"да"},{role:"assistant",content:"Что ещё?"},{role:"user",content:"Stripe, доставка Glovo, админка, iOS"}];
+ const next=calculateEstimate(provisionalEstimate(more));
+ assert.ok(next.cost[0]>first.cost[0]);
+ assert.ok(next.hours[0]>first.hours[0]);
+ assert.ok(next.weeks[0]>first.weeks[0]);
+ for(const feature of ["Отзывы","Платежи","Доставка","Панель управления"])assert.ok(next.tasks.some(t=>t.name.includes(feature)));
+ assert.equal(provisionalEstimate([{role:"user",content:"Привет"}]),null);
+});
+test("handoff after seven questions; no artificial dialect prefix",()=>{
+ const messages=Array.from({length:7},()=>[{role:"user",content:"Да"},{role:"assistant",content:"Нужна эта функция?"}]).flat().concat({role:"user",content:"Да"});
+ const p=consultationPolicy(messages);
+ assert.equal(p.closing,true);
+ const answer=shapeAdvisorReply("Ви всё решили. Нужны ещё роли?",p);
+ assert.doesNotMatch(answer,/Ви|Нужны ещё роли|\?/u);
+ assert.match(answer,/@sunmeat/);
+ assert.equal(shapeAdvisorReply("Сделаем аккуратно."),"Сделаем аккуратно.");
 });
