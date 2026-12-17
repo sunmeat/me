@@ -1,6 +1,10 @@
 name: Telegram AI news
 on:
   workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/telegram-news.yml'
 
 permissions: {}
 concurrency:
@@ -30,4 +34,4 @@ jobs:
           run_id=$(jq -r '.runId // "-"' "$response")
           message_id=$(jq -r '.message_id // "-"' "$response")
           printf 'Telegram run: %s (HTTP %s, run_id=%s, message_id=%s).\n' "$result" "$status" "$run_id" "$message_id"
-          [ "$status" = 200 ]
+          [ "$status" = 200 ] || [ "$status" = 202 ]
