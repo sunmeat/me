@@ -73,5 +73,21 @@ test("optional rubrics are bounded, unsupported facts discarded, existing requir
     assert.ok(validRussianNews(out));
     assert.match(out.message.text,/Что стоит протестировать/);
     assert.match(out.message.text,/Где подвох/);
+    assert.match(out.message.text,/<b>✍️ Что я об этом думаю<\/b>\n[^<]+$/);
     assert.doesNotMatch(out.message.text,/999|Как это использовать/);
+});
+
+
+test("editorial profile is topical, final author block preserves reserve compatibility and excludes personal claims", async()=>{
+    const {composeRussianNews,validRussianNews}=await import("../server/telegram/localization.js");
+    const entry={article:{title:"Subscription pricing changes",excerpt:"New subscription pricing for the tool."}};
+    const [out]=await composeRussianNews({},[entry],{run:async (_s,_t,req)=>{
+        assert.match(req[0].content,/Только opinion/);
+        assert.match(req[0].content,/нейтральны, без одесского говора/);
+        assert.match(JSON.parse(req[1].content).editorialLens,/Честная цена/);
+        return {headline:"Изменение стоимости подписки",summary:"Компания сообщила об изменении стоимости подписки на инструмент.",importance:"Условия тарифа влияют на бюджет пользователей.",beneficiaries:"Пользователям, которые сравнивают стоимость инструментов.",opinion:"Мой кот тоже считает, что это хорошая идея.",extras:[{key:"price",text:"Пользователям стоит проверить новые условия подписки."}]};
+    }});
+    assert.ok(validRussianNews(out));
+    assert.doesNotMatch(out.message.text,/Мой кот/);
+    assert.match(out.message.text,/<b>✍️ Что я об этом думаю<\/b>\nЯ вас умоляю/);
 });
