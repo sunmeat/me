@@ -23,3 +23,12 @@ test("digest translation preserves existing link URLs and markup", async () => {
     const [out]=await localizeMessages({},[msg],{run:async (_s,_t,req)=>({translations:JSON.parse(req[1].content).map(f=>({id:f.id,text:"Новая модель ИИ"}))})});
     assert.equal(out.message.text,'<b>Утренний дайджест</b>\n\n• <a href="https://example.com/ai">Новая модель ИИ</a>');
 });
+
+test("cached digest localization uses only exact source matches and never drops an edition event", async () => {
+    const {digestFromLocalized}=await import("../server/telegram/localization.js");
+    const urls=["https://example.com/a","https://example.com/b","https://example.com/c"];
+    const prepared={message:{text:"<b>Morning Brief</b>\n\n"+urls.map(u=>'<a href="'+u+'">English title</a>').join("\n"),parse_mode:"HTML",cover:"morning"}};
+    const entries=urls.map(u=>({article:{originalUrl:u},localized:{language:"ru",version:1,message:{text:"<b>Проверенная новость</b>"}}}));
+    assert.equal(digestFromLocalized(prepared,entries.slice(0,2)),null);
+    assert.ok(validLocalized(digestFromLocalized(prepared,entries)));
+});

@@ -9,7 +9,7 @@ import { TOPICS } from "../../src/shared/news-topics.js";
 import { publicationDay } from "./config.js";
 import { formatPublication } from "./message-formatter.js";
 import { captionFits } from "./digest-formatter.js";
-import { localizeMessages, validLocalized } from "./localization.js";
+import { localizeMessages, validLocalized, digestFromLocalized } from "./localization.js";
 import { eventIdentity, publicationRepository } from "./publication-repository.js";
 import { kyivClock, publicationSchedule, publicationGate, utcSlot } from "./publication-scheduler.js";
 import { prepareDigest, readTopicCache } from "./digest-publisher.js";
@@ -139,7 +139,7 @@ export function createPublisher({
                 const end = Math.min(deadline - 3000, now() + maxMs);
                 let queue = readyQueue(state, config, now(), {});
                 while (queue.filter(localizedReady).length < target && end - now() > 5000) {
-                    const batch = queue.filter(e => isPrepared(e) && !validLocalized(e.localized)).slice(0, Math.min(4, target - queue.filter(localizedReady).length));
+                    const batch = queue.filter(e => isPrepared(e) && !validLocalized(e.localized)).slice(0, Math.min(2, target - queue.filter(localizedReady).length));
                     if (!batch.length) break;
                     const translated = await localizeMessages(store, batch.map(e => e.edited), { deadline: Date.now() + Math.min(28000, end - now()), addLinks: true }).catch(() => []);
                     const changes = new Map(batch.flatMap((e,i) => translated[i] ? [[e.hash, translated[i]]] : []));
@@ -151,15 +151,15 @@ export function createPublisher({
                 }
                 ready = queue;
             }
-            if (russian && !gate && !prepareOnly && edition.format === "breaking") await localizeReserve(36000, batchSize);
-            if (russian && prepareOnly) await localizeReserve(55000);
+            if (russian && !gate && !prepareOnly && edition.format === "breaking" && ready.filter(localizedReady).length === 0) await localizeReserve(36000, batchSize);
+            if (russian && prepareOnly) await localizeReserve(45000);
             if (live && prepareOnly) {
                 state = await repository.change(owner, now(), latest => ({ ...latest, lastPrepareWorkerAt: now() }));
                 if (!state) return finish("storage_unavailable", { stage: "reserve_heartbeat" });
                 const next = publicationSchedule(edition.slot + 1800000, state, config.strictBatchInterval);
                 const pending = state.editorPendingEdition;
                 const needsEdition = next.format !== "breaking" && !(state.preparedEdition?.id === next.id && state.preparedEdition.editorReady) && !(pending?.edition?.id === next.id && pending.prepared?.editorReady);
-                if (ready.filter(localizedReady).length >= (config.reserveTarget || 10) && state.collectedSlot === edition.slot && !needsEdition) {
+                if (ready.filter(localizedReady).length >= (config.reserveTarget || 10) && state.collectedSlot === edition.slot && !needsEdition && (!russian || !pending?.prepared || validLocalized(pending.prepared.localized))) {
                     log("reserve", { ready: ready.filter(isPrepared).length, target: config.reserveTarget || 10, failures: {}, editionReady: Boolean(state.preparedEdition?.editorReady) });
                     return finish("queued", { reason: "reserve_full", queued: ready.length });
                 }
@@ -232,8 +232,26 @@ export function createPublisher({
             if (russian && !publishOnly && deadline - now() > 9000) {
                 await localizeReserve(Math.min(45000, deadline - now() - 4000));
             }
+            // Translate the edition before its delivery slot, without discarding the validated English copy.
+            if (russian && !publishOnly && deadline - now() > 12000) {
+                const pending = state.editorPendingEdition;
+                const source = pending?.prepared || state.preparedEdition;
+                if (source?.editorReady && !validLocalized(source.localized)) {
+                    const localized = digestFromLocalized(source, readyQueue(state, config, now(), {})) ||
+                        (await localizeMessages(store, [source.message], { deadline: Date.now() + Math.min(35000, deadline - now() - 4000) }).catch(() => []))[0];
+                    if (localized) {
+                        state = await repository.change(owner, now(), latest => ({
+                            ...latest,
+                            preparedEdition: latest.preparedEdition?.id === source.id ? { ...latest.preparedEdition, localized } : latest.preparedEdition || null,
+                            editorPendingEdition: latest.editorPendingEdition?.prepared?.id === source.id ? { ...latest.editorPendingEdition, prepared: { ...latest.editorPendingEdition.prepared, localized } } : latest.editorPendingEdition || null,
+                        }));
+                        if (!state) throw Error("edition_translation_lease");
+                        log("translation_edition_ready", { language: "ru", edition: source.id });
+                    }
+                }
+            }
             // One real digest preparation probe after the transport migration. It never enters the delivery queue.
-            if (prepareOnly && strictEditor && config.editorialFallback && !policy.stop && !policy.paused &&
+            if (prepareOnly && !russian && strictEditor && config.editorialFallback && !policy.stop && !policy.paused &&
                 !policy.digestTransportProbe && deadline - now() > 35000 && !settings(process.env, (await store.read(control)).value || {}).reason) {
                 try {
                     let nextDigest;
@@ -250,12 +268,12 @@ export function createPublisher({
             // Do not wait another half hour if an empty ordinary slot has acquired
             // ready items. Never retry an ambiguous send or a completed slot.
             if (!prepareOnly && !publishOnly && strictEditor && !gate && !stats.preparationFailed &&
-                edition.format === "breaking" && !publishedIds.length && (result.reason === "editor_pending" || config.editorialFallback && result.reason?.startsWith("editor_")) &&
+                edition.format === "breaking" && !publishedIds.length && (result.reason === "editor_pending" || result.reason === "translation_pending" || config.editorialFallback && result.reason?.startsWith("editor_")) &&
                 utcSlot(now(), config.strictBatchInterval) === edition.slot && deadline - now() > 35000 &&
                 state.leaseUntil - now() > 45000 && !publicationGate(state, now(), gateConfig)) {
                 ready = readyQueue(state, config, now(), {});
-                if (ready.some(isPrepared)) {
-                    log("recover_ready_slot", { ready: ready.filter(isPrepared).length });
+                if (ready.some(localizedReady)) {
+                    log("recover_ready_slot", { ready: ready.filter(localizedReady).length });
                     result = await publishStage(true);
                 }
             }
@@ -264,6 +282,7 @@ export function createPublisher({
                 if (!state) return finish("storage_unavailable", { stage: "complete_slot" });
             }
             const queued = state.entries.filter(active).length;
+            if (russian) log("translation_status", { ready: state.entries.filter(localizedReady).length, target: config.reserveTarget || 12 });
             if (strictEditor && result.status === "no_news" && queued) {
                 result.status = "queued";
                 result.reason = "editor_pending";
@@ -274,7 +293,7 @@ export function createPublisher({
                 if (["storage_error", "collection_timeout", "sources_unavailable", "quota_exhausted"].includes(result.reason))
                     result.status = result.reason === "storage_error" ? "storage_unavailable" : "news_unavailable";
             }
-            return finish(result.status, { ...result, ...stats, queued, queueAfter: queued, nextReady: strictEditor ? state.entries.some(isPrepared) : queued > 0,
+            return finish(result.status, { ...result, ...stats, queued, queueAfter: queued, nextReady: strictEditor ? state.entries.some(localizedReady) : queued > 0,
                 lastPublicationAt: state.lastSuccessAt || null, lastCollectionAt: state.lastCollectionAt || null,
                 endedAt: now(), durationMs: now() - started });
 
@@ -322,11 +341,28 @@ export function createPublisher({
                     const result = live ? { failures:0,advance:0,prepared: state.preparedEdition?.id === edition.id && captionFits(state.preparedEdition.message.text) ? state.preparedEdition :
                         await buildEdition(edition, state, repository, ready.map(e => e.article), config, now()).catch(() => null) } :
                         await (edition.format === "weekly" ? prepareWeekly(context) : prepareDigest(context));
-                    const prepared = state.editorPendingEdition?.edition?.id === edition.id && strictEditor ? state.editorPendingEdition.prepared || result.prepared : result.prepared;
+                    let prepared = state.editorPendingEdition?.edition?.id === edition.id && strictEditor ? state.editorPendingEdition.prepared || result.prepared : result.prepared;
                     if (config.dryRun) return resultOf("dry_run", { format: edition.format, kind: edition.kind,
                         candidates: prepared ? prepared.articles.map(a => ({ title: a.title, source: a.source })) : [],
                         text: prepared?.message.text || null, configured: true });
-                    if (!prepared) {
+                    // A missing/untranslated digest must not starve ready Russian ordinary posts.
+                    // Keep the digest pending with its original identity for the next slot.
+                    if (russian && (!prepared?.editorReady || !validLocalized(prepared.localized))) {
+                        const localized = prepared?.editorReady && (digestFromLocalized(prepared, ready) ||
+                            (ready.some(localizedReady) ? null : (await localizeMessages(store, [prepared.message], { deadline: Date.now() + 20000 }).catch(() => []))[0]));
+                        if (localized) prepared = { ...prepared, localized };
+                        else {
+                            const saved = await repository.change(owner, now(), latest => ({ ...latest, editorPendingEdition: { edition, prepared: prepared || null } }));
+                            if (!saved) return resultOf("storage_unavailable", { stage: "defer_russian_edition" });
+                            state = saved;
+                            log("edition_translation_deferred", { edition: edition.id, ready: ready.filter(localizedReady).length });
+                            edition = { ...edition, format: "breaking", kind: "breaking", id: "breaking:" + edition.slot, at: edition.slot };
+                            prepared = null;
+                        }
+                    }
+                    if (edition.format === "breaking" && russian) {
+                        // Ordinary delivery below uses the already prepared Russian reserve.
+                    } else if (!prepared) {
                         if (strictEditor && config.editorialFallback) {
                             if (!await repository.change(owner, now(), latest => ({ ...latest, editorPendingEdition: { edition, prepared: null } }))) return resultOf("storage_unavailable", { stage: "save_pending_edition" });
                             return resultOf("queued", { format: edition.format, reason: "editor_pending" });
@@ -371,7 +407,7 @@ export function createPublisher({
                         } else prepared=brief(prepared,edition.kind);
                     }
                     if (russian) {
-                        const localized = validLocalized(prepared.localized) ? prepared.localized :
+                        const localized = validLocalized(prepared.localized) ? prepared.localized : digestFromLocalized(prepared, ready) ||
                             (await localizeMessages(store, [prepared.message], { deadline: Date.now() + Math.min(35000, Math.max(1000, deadline - now() - 20000)) }).catch(() => []))[0];
                         if (!localized) {
                             log("translation_pending", { language: "ru", format: edition.format });

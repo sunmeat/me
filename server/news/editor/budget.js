@@ -164,7 +164,7 @@ export async function generate(store, type, messages, output, env = process.env,
     let transportError = null;
     try {
       const remaining = end - Date.now();
-      const attemptMs = session.editor && n < retries ? Math.min(12000, Math.max(3500, Math.floor(remaining / Math.min(3, retries - n + 1)))) : 25000;
+      const attemptMs = type === "translation" ? Math.min(18000, remaining) : session.editor && n < retries ? Math.min(12000, Math.max(3500, Math.floor(remaining / Math.min(3, retries - n + 1)))) : 25000;
       response = await chat(env.DEPLOY_API_KEY, body, AbortSignal.timeout(Math.max(1, Math.min(attemptMs, remaining))), fetcher, session);
       data = await response.json();
     } catch (error) {

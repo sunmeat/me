@@ -84,3 +84,29 @@ export async function localizeMessages(store, messages, { deadline = Date.now()+
     const data = await run(store, "translation", request, Math.min(3500, Math.max(500, Math.ceil(fields.reduce((n,f)=>n+f.text.length,0)*0.9+fields.length*25))), process.env, fetch, deadline, accepts);
     return plans.map(p => renderTranslation(p, Array.isArray(data?.translations) ? data.translations : [], addLinks));
 }
+
+
+// Reuse only exact source matches from already validated Russian posts.
+// A digest fallback may omit untranslated headlines but never invent them or change the source set.
+export function digestFromLocalized(prepared, queue) {
+    const links = [...prepared.message.text.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)];
+    const translated = [];
+    for (const [,escapedUrl, originalTitle] of links) {
+        const url = decode(escapedUrl);
+        const story = queue.find(e => validLocalized(e.localized) &&
+            [e.article?.canonicalUrl, e.article?.originalUrl].includes(url));
+        if (!story) continue;
+        const titles = [...story.localized.message.text.matchAll(/<b>([^<]+)<\/b>/g)];
+        const headline = titles[0]?.[1];
+        if (!headline || !russian(decode(headline))) continue;
+        translated.push({url, headline, originalTitle});
+    }
+    if (translated.length < 3) return null;
+    const heading = labels[decode(prepared.message.text.match(/<b>([^<]+)<\/b>/)?.[1] || "")];
+    if (!heading) return null;
+    const text = "<b>" + html(heading) + "</b>\n\n" + translated.map(e => '• <a href="' + html(e.url) + '">' + e.headline + "</a>").join("\n");
+    // All original edition events must remain represented, otherwise the receipt
+    // would incorrectly mark omitted stories as published. Use only complete matches.
+    if (translated.length !== links.length || !captionFits(text) || text.length > 4096) return null;
+    return { language:"ru", version, message:{ ...prepared.message, text } };
+}
