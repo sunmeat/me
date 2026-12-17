@@ -52,7 +52,7 @@ export function createPublisher({
         const started = now();
         const longEditor = live && config.newsEditor;
         const sendDeadline = longEditor ? 100000 : 45000;
-        const deadline = started + (prepareOnly ? 145000 : longEditor ? 260000 : 46000);
+        const deadline = prepareOnly ? Math.min(started + 235000, started - started % 1800000 + 1680000) : started + (longEditor ? 260000 : 46000);
         const deliveryCutoff = longEditor ? 85000 : 30000;
         const transportConfig = live ? { ...config, deadline: Date.now() + sendDeadline } : config;
         const log = (stage, fields = {}) => logger({ service: "telegram_publish", runId, stage,
@@ -77,7 +77,7 @@ export function createPublisher({
         if (!store?.shared) return finish("storage_unavailable");
         if (prepareOnly && live && config.publicationLanguage === "ru") {
             const elapsed = started % 1800000;
-            if (elapsed < 120000 || elapsed > 1650000) return finish("queued", { reason:"publication_priority" });
+            if (elapsed < 120000 || elapsed > 1560000) return finish("queued", { reason:"publication_priority" });
         }
 
         const repository = publicationRepository(store);
@@ -87,7 +87,7 @@ export function createPublisher({
         let access;
         let stage = "acquire";
         try {
-            let state = config.dryRun ? await repository.state() : await repository.acquire(started, publicationDay(utcSlot(started, config.strictBatchInterval)), prepareOnly ? 180000 : longEditor ? 315000 : 90000);
+            let state = config.dryRun ? await repository.state() : await repository.acquire(started, publicationDay(utcSlot(started, config.strictBatchInterval)), prepareOnly ? Math.max(60000, deadline - started + 35000) : longEditor ? 315000 : 90000);
             if (!state) {
                 const latest = await repository.state();
                 log("lease_skipped", { activeLease: latest.leaseUntil > started, cooldown: latest.lastRunAt + 60000 > started });
@@ -158,8 +158,8 @@ export function createPublisher({
                 }
                 ready = queue;
             }
-            if (russian && !gate && !prepareOnly && ready.filter(localizedReady).length === 0) await localizeReserve(47000, batchSize);
-            if (russian && prepareOnly) await localizeReserve(75000);
+            if (russian && !gate && !prepareOnly && !publishOnly && ready.filter(localizedReady).length === 0) await localizeReserve(47000, batchSize);
+            if (russian && prepareOnly) await localizeReserve(45000);
             if (live && prepareOnly) {
                 state = await repository.change(owner, now(), latest => ({ ...latest, lastPrepareWorkerAt: now() }));
                 if (!state) return finish("storage_unavailable", { stage: "reserve_heartbeat" });
@@ -231,7 +231,7 @@ export function createPublisher({
                     const recoverSlot = !prepareOnly && !gate && edition.format === "breaking" &&
                         !publishedIds.length && (result.reason === "editor_pending" || config.editorialFallback && result.reason?.startsWith("editor_"));
                     state = await prepareBatch({ state, repository, store, config, now,
-                        deadline: russian ? Math.min(deadline - 50000, now() + 45000) : recoverSlot ? deadline - 50000 : deadline, log, overflow });
+                        deadline: russian ? Math.min(deadline - 50000, now() + (prepareOnly ? 110000 : 45000)) : recoverSlot ? deadline - 50000 : deadline, log, overflow });
                 } catch (error) {
                     log("preparation_failed", { level: "error", reason: error.name });
                     // Completed deliveries already have durable receipts. Leave the
@@ -361,7 +361,7 @@ export function createPublisher({
                     // Keep the digest pending with its original identity for the next slot.
                     if (russian && (!prepared?.editorReady || !validLocalized(prepared.localized))) {
                         const localized = prepared?.editorReady && (digestFromLocalized(prepared, ready) ||
-                            (ready.some(localizedReady) ? null : (await localizeMessages(store, [prepared.message], { deadline: Date.now() + 20000 }).catch(() => []))[0]));
+                            (publishOnly || ready.some(localizedReady) ? null : (await localizeMessages(store, [prepared.message], { deadline: Date.now() + 20000 }).catch(() => []))[0]));
                         if (localized) prepared = { ...prepared, localized };
                         else {
                             const saved = await repository.change(owner, now(), latest => ({ ...latest, editorPendingEdition: { edition, prepared: prepared || null } }));
@@ -427,7 +427,7 @@ export function createPublisher({
                     }
                     if (russian) {
                         const localized = validLocalized(prepared.localized) ? prepared.localized : digestFromLocalized(prepared, ready) ||
-                            (await localizeMessages(store, [prepared.message], { deadline: Date.now() + Math.min(35000, Math.max(1000, deadline - now() - 20000)) }).catch(() => []))[0];
+                            (!publishOnly ? (await localizeMessages(store, [prepared.message], { deadline: Date.now() + Math.min(35000, Math.max(1000, deadline - now() - 20000)) }).catch(() => []))[0] : null);
                         if (!localized) {
                             log("translation_pending", { language: "ru", format: edition.format });
                             return resultOf("queued", { format: edition.format, reason: "translation_pending" });
@@ -666,7 +666,7 @@ export function createPublisher({
                     let message = candidate.manual?candidate.message:candidate.review?formatPost(candidate.review,candidate.review.url):candidate.edited||(!strictEditor?formatPublication(candidate.article, at, channel):null);
                     if (russian && !candidate.manual) {
                         const localized = validRussianNews(candidate.localized) ? candidate.localized :
-                            (message && (await composeRussianNews(store, [{ ...candidate, edited: message }], { deadline: Date.now() + Math.min(30000, Math.max(1000, deadline - now() - 20000)) }).catch(() => []))[0]);
+                            (!publishOnly && message && (await composeRussianNews(store, [{ ...candidate, edited: message }], { deadline: Date.now() + Math.min(30000, Math.max(1000, deadline - now() - 20000)) }).catch(() => []))[0]);
                         if (!localized) { log("translation_pending", { language: "ru", articleId: candidate.id }); continue; }
                         message = localized.message;
                     }
