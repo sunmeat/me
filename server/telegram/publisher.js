@@ -75,6 +75,10 @@ export function createPublisher({
         if (!config.enabled && !config.dryRun) return finish("disabled");
         if (!config.configured) return finish("unconfigured");
         if (!store?.shared) return finish("storage_unavailable");
+        if (prepareOnly && live && config.publicationLanguage === "ru") {
+            const elapsed = started % 1800000;
+            if (elapsed < 120000 || elapsed > 1650000) return finish("queued", { reason:"publication_priority" });
+        }
 
         const repository = publicationRepository(store);
         let owner;
@@ -227,7 +231,7 @@ export function createPublisher({
                     const recoverSlot = !prepareOnly && !gate && edition.format === "breaking" &&
                         !publishedIds.length && (result.reason === "editor_pending" || config.editorialFallback && result.reason?.startsWith("editor_"));
                     state = await prepareBatch({ state, repository, store, config, now,
-                        deadline: russian ? Math.min(deadline - 50000, now() + 30000) : recoverSlot ? deadline - 50000 : deadline, log, overflow });
+                        deadline: russian ? Math.min(deadline - 50000, now() + 45000) : recoverSlot ? deadline - 50000 : deadline, log, overflow });
                 } catch (error) {
                     log("preparation_failed", { level: "error", reason: error.name });
                     // Completed deliveries already have durable receipts. Leave the
@@ -328,6 +332,7 @@ export function createPublisher({
 
                 let fallback = null;
                 let deferredEdition;
+                let deliveredEdition = null;
                 const scheduledEdition = edition.format !== "breaking";
                 if (!strictEditor && scheduledEdition && live && !collected && !ready.length && state.preparedEdition?.id !== edition.id) {
                     const archived = await buildEdition(edition, state, repository, [], config, now()).catch(() => null);
@@ -389,7 +394,14 @@ export function createPublisher({
                     } else if (live) {
                         deferredEdition = prepared;
                         ordinaryLimit = Math.min(ordinaryLimit, batchSize - 1, dailyLimit - state.dailyCount - 1);
-                        if (desk || state.preparedEdition?.id === edition.id) {
+                        if (russian) {
+                            const digestResult = await deliverEdition(prepared);
+                            if (digestResult.status !== "published") return digestResult;
+                            deliveredEdition = digestResult;
+                            // The loop counts all delivered IDs, including the digest.
+                            ordinaryLimit = Math.min(batchSize, dailyLimit-state.dailyCount);
+                            state = await repository.state();
+                        } else if (desk || state.preparedEdition?.id === edition.id) {
                             // The prepared edition owns this slot's first delivery. A small queue
                             // must not prevent it or cause a second copy of a featured story.
                             return await deliverEdition(prepared);
@@ -623,7 +635,7 @@ export function createPublisher({
                 let queued = eligible.length;
 
                 for (const candidate of eligible) {
-                    if (publishedIds.length >= ordinaryLimit || live && (recovery ? now() - stageStarted > 35000 || deadline - now() < 15000 : now() - started > (deferredEdition ? 11000 : russian ? 120000 : deliveryCutoff))) break;
+                    if (publishedIds.length >= ordinaryLimit || live && (recovery ? now() - stageStarted > 35000 || deadline - now() < 15000 : now() - started > (russian ? 120000 : deferredEdition ? 11000 : deliveryCutoff))) break;
                     stage = "candidate_history";
                     if(candidate.eventKey&&state.entries.some(e=>e.eventKey===candidate.eventKey&&["published","uncertain"].includes(e.status))){duplicates.add(candidate.hash);continue}
                     const known = await repository.known(candidate,now());
@@ -731,6 +743,7 @@ export function createPublisher({
                 }
                 if (!publishedIds.length && duplicates.size && !deferredEdition && !queued && live)
                     return resultOf("filtered", { reason: "all_duplicates", queued });
+                if (deliveredEdition) return resultOf("published", { format: deliveredEdition.format, kind: deliveredEdition.kind, articles: deliveredEdition.articles, queued });
                 if (deferredEdition) return await deliverEdition(deferredEdition, queued);
                 if (publishedIds.length) return resultOf("published", { format: "breaking", queued,
                     ...(scheduledEdition && { edition: edition.kind, reason: deferredEdition ? "insufficient_ordinary_news" : "insufficient_edition_material" }),

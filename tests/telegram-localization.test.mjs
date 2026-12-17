@@ -64,3 +64,14 @@ test("facts-only recovery preserves format without invented facts",async()=>{
     const [out]=await composeRussianNews({},[{article:{title:"OpenAI launches GPT-5",excerpt:"A new model improves coding.",originalUrl:"https://openai.com/news/"},edited:message}],{run:async()=>++calls===1?null:{headline:"OpenAI представила GPT-5",summary:"Компания сообщила об улучшении возможностей модели в задачах программирования."}});
     assert.ok(validRussianNews(out));assert.equal(out.editorMode,"translated_facts");
 });
+
+test("optional rubrics are bounded, unsupported facts discarded, existing required sections retained", async()=>{
+    const {renderRussianNews,validRussianNews}=await import("../server/telegram/localization.js");
+    const input={id:"0",title:"OpenAI launches GPT-5",excerpt:"A new model improves coding.",verifiedCopy:"",links:[]};
+    const row={id:"0",headline:"OpenAI представила GPT-5",summary:"Компания сообщила об улучшении возможностей модели в задачах программирования.",importance:"Это может помочь автоматизировать часть работы с кодом.",beneficiaries:"Программистам и небольшим командам разработчиков.",opinion:"Ой, я бы таки посмотрел, как она работает на живом проекте.",extras:[{key:"price",text:"Стоит 999 долларов."},{key:"test",text:"Стоит проверить исправление ошибок на знакомом репозитории."},{key:"caveat",text:"Результаты нужно оценивать на собственных задачах."},{key:"use",text:"Можно попробовать для рутинного программирования."}]};
+    const out=renderRussianNews(input,row);
+    assert.ok(validRussianNews(out));
+    assert.match(out.message.text,/Что стоит протестировать/);
+    assert.match(out.message.text,/Где подвох/);
+    assert.doesNotMatch(out.message.text,/999|Как это использовать/);
+});
