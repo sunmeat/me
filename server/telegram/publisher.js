@@ -126,7 +126,8 @@ export function createPublisher({
                         !e.attempts && !e.messageId && !e.sentAt && Date.parse(e.publishedAt) + config.maxAge > now())) }));
                 if (!state) return finish("storage_unavailable", { stage: "reopen_provider_pending" });
             }
-            let edition = publicationSchedule(started, state, config.strictBatchInterval);
+            const scheduleFor = (at, snapshot) => publicationSchedule(at, config.publicationLanguage === "ru" && snapshot.editorPendingEdition?.edition?.at < utcSlot(at, config.strictBatchInterval) ? { ...snapshot, editorPendingEdition: null } : snapshot, config.strictBatchInterval);
+            let edition = scheduleFor(started, state);
             log("schedule", { format: edition.format, kind: edition.kind, slot: edition.slot,
                 kyiv: kyivClock(started), previousSuccessAt: state.lastSuccessAt || state.entries.filter(e => e.sentAt).reduce((m,e) => Math.max(m,e.sentAt), 0) || null });
             const gate = !config.dryRun && publicationGate(state, started, gateConfig);
@@ -163,7 +164,7 @@ export function createPublisher({
             if (live && prepareOnly) {
                 state = await repository.change(owner, now(), latest => ({ ...latest, lastPrepareWorkerAt: now() }));
                 if (!state) return finish("storage_unavailable", { stage: "reserve_heartbeat" });
-                const next = publicationSchedule(edition.slot + 1800000, state, config.strictBatchInterval);
+                const next = scheduleFor(edition.slot + 1800000, state);
                 const pending = state.editorPendingEdition;
                 const needsEdition = next.format !== "breaking" && !(state.preparedEdition?.id === next.id && state.preparedEdition.editorReady) && !(pending?.edition?.id === next.id && pending.prepared?.editorReady);
                 if (ready.filter(localizedReady).length >= (config.reserveTarget || 10) && state.collectedSlot === edition.slot && !needsEdition && (!russian || !pending?.prepared || validLocalized(pending.prepared.localized))) {
@@ -209,7 +210,7 @@ export function createPublisher({
             if (!publishOnly && strictEditor && (!editorConfig.reason || config.editorialFallback && !policy.stop && editorConfig.reason !== "disabled") && now() < deadline) {
                 stage = "prepare_next";
                 const pending = state.editorPendingEdition;
-                const next = pending?.edition && !pending.prepared?.editorReady && pending.edition.at <= edition.slot && edition.slot - pending.edition.at < (pending.edition.kind === "weekly" ? 24 : 6) * hour ? pending.edition : publicationSchedule(edition.slot + 1800000, state, config.strictBatchInterval);
+                const next = pending?.edition && !pending.prepared?.editorReady && pending.edition.at <= edition.slot && (russian ? pending.edition.at === edition.slot : edition.slot - pending.edition.at < (pending.edition.kind === "weekly" ? 24 : 6) * hour) ? pending.edition : scheduleFor(edition.slot + 1800000, state);
                 const source = pending?.edition?.id === next.id && pending.prepared ? pending.prepared : state.preparedEdition;
                 if (source && source.id === next.id && !source.editorReady && deadline - now() > 15000) {
                     const prepared = await prepareDigestCopy(store, next, source, now(), {
@@ -231,7 +232,7 @@ export function createPublisher({
                     const recoverSlot = !prepareOnly && !gate && edition.format === "breaking" &&
                         !publishedIds.length && (result.reason === "editor_pending" || config.editorialFallback && result.reason?.startsWith("editor_"));
                     state = await prepareBatch({ state, repository, store, config, now,
-                        deadline: russian ? Math.min(deadline - 50000, now() + (prepareOnly ? 110000 : 45000)) : recoverSlot ? deadline - 50000 : deadline, log, overflow });
+                        deadline: russian ? Math.min(deadline - 50000, now() + (prepareOnly ? 175000 : 125000)) : recoverSlot ? deadline - 50000 : deadline, log, overflow });
                 } catch (error) {
                     log("preparation_failed", { level: "error", reason: error.name });
                     // Completed deliveries already have durable receipts. Leave the
@@ -285,6 +286,8 @@ export function createPublisher({
                 ready = readyQueue(state, config, now(), {});
                 if (ready.some(localizedReady)) {
                     log("recover_ready_slot", { ready: ready.filter(localizedReady).length });
+                    // Delivery transport budget begins when recovered material is actually ready.
+                    transportConfig.deadline = Date.now() + Math.min(sendDeadline, deadline - now() - 5000);
                     result = await publishStage(true);
                 }
             }
