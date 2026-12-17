@@ -45,7 +45,7 @@ export async function chat(key, body, signal, fetcher = fetch, session = selecti
   const maxTokens = body.max_tokens ?? body.max_completion_tokens;
   const candidates = list.data.filter(entry => isFreeModel(entry) && !session.blocked.has(entry.id) &&
     (!entry.top_provider?.max_completion_tokens || entry.top_provider.max_completion_tokens >= maxTokens))
-    .sort((a, b) => (session.editor ? Number(b.id === session.preferred) - Number(a.id === session.preferred) || Number(b.supported_parameters.includes("response_format")) - Number(a.supported_parameters.includes("response_format")) : 0) ||
+    .sort((a, b) => (session.editor ? Number(a.id === session.recentFailure) - Number(b.id === session.recentFailure) || Number(b.id === session.preferred) - Number(a.id === session.preferred) || Number(b.supported_parameters.includes("response_format")) - Number(a.supported_parameters.includes("response_format")) : 0) ||
       Number(b.id === model) - Number(a.id === model) ||
       Number(b.supported_parameters.includes("response_format")) - Number(a.supported_parameters.includes("response_format")) ||
       (a.preferredIndex ?? Infinity) - (b.preferredIndex ?? Infinity));

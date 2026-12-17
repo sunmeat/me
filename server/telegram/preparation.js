@@ -81,7 +81,7 @@ export async function prepareReserve({ state, repository, store, config, now, de
     candidates.push(...overflow.filter(e => config.editorialFallback || e.article.imageUrl || mayEnrich(e.article)));
     const reserveTarget = config.reserveTarget || 10;
     const limit = Math.min(5, Math.max(1, Number(process.env.AI_NEWS_BATCH_SIZE) || 5));
-    let priorDenial;
+    let priorDenial, transportUnavailable = false;
     while (ready.length < reserveTarget && candidates.length && deadline - now() > 15000) {
         const policy = (await store.read(control)).value || {};
         const cfg = settings(process.env, policy);
@@ -134,7 +134,9 @@ export async function prepareReserve({ state, repository, store, config, now, de
             if (!group.length) continue;
             if (deadline - now() < 10000) { group.forEach(e => deferred.add(e.hash)); continue; }
             try {
-                const edited = cfg.reason ? group : await edit(store, group, { deadline: Date.now() + Math.min(30000, deadline - now() - 5000) });
+                const attemptedEditor = !cfg.reason && !transportUnavailable;
+                const edited = attemptedEditor ? await edit(store, group, { deadline: Date.now() + Math.min(30000, deadline - now() - 5000) }) : group;
+                if (config.editorialFallback && attemptedEditor && edited.length === group.length && edited.every(row => !row.editorReady && !row.editorRejection)) transportUnavailable = true;
                 results.push(...edited.map(row => {
                     // An explicit model rejection (omitted row or evidence rejection) is never overridden.
                     if (!config.editorialFallback || row.editorReady || row.editorRejection) return row;
@@ -143,6 +145,7 @@ export async function prepareReserve({ state, repository, store, config, now, de
                     return fallback || row;
                 }));
             } catch {
+                if (config.editorialFallback) transportUnavailable = true;
                 results.push(...group.map(row => config.editorialFallback ? sourceOnlyEntry(row, config, now()) || row : row));
                 log("editor_error", { level: "error" });
             }

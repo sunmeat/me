@@ -140,7 +140,9 @@ export async function generate(store, type, messages, output, env = process.env,
   const end = Math.min(deadline, Date.now() + 75000);
   const session = selection();
   session.editor = ["articles", "digest", "author"].includes(type);
-  session.preferred = (await store.read(control)).value?.lastSuccessfulModel;
+  const health = (await store.read(control)).value || {};
+  session.preferred = health.lastSuccessfulModel;
+  session.recentFailure = health.lastModelError?.at > Date.now() - 300000 ? health.lastModelError.model : null;
   const retries = Math.max(0, Math.min(5, Number(env.AI_NEWS_MAX_RETRIES ?? (session.editor ? 4 : 2)) || 0));
   for (let n = 0; n <= retries; n++) {
     if (Date.now() + 1000 > end) return null;
@@ -161,7 +163,9 @@ export async function generate(store, type, messages, output, env = process.env,
     const started = Date.now();
     let transportError = null;
     try {
-      response = await chat(env.DEPLOY_API_KEY, body, AbortSignal.timeout(Math.max(1, Math.min(25000, end - Date.now()))), fetcher, session);
+      const remaining = end - Date.now();
+      const attemptMs = session.editor && n < retries ? Math.min(12000, Math.max(3500, Math.floor(remaining / Math.min(3, retries - n + 1)))) : 25000;
+      response = await chat(env.DEPLOY_API_KEY, body, AbortSignal.timeout(Math.max(1, Math.min(attemptMs, remaining))), fetcher, session);
       data = await response.json();
     } catch (error) {
       /* An interrupted free request still consumes a request quota. */
