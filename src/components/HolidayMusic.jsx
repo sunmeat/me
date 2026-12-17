@@ -1,3 +1,4 @@
+import MusicToggle from "./MusicToggle.jsx";
 import {useEffect, useRef, useState} from "react";
 import {useLanguage} from "../i18n.jsx";
 import {showHolidayMusic, SNOW_END} from "../seasonal-snow.js";
@@ -103,12 +104,9 @@ function HolidayPlayer({language, track}) {
             onTimeUpdate={() => savePosition(audioRef.current, positionKey)}
             onPause={() => setPlaying(false)} onPlay={() => setPlaying(true)}
             onError={() => setPlaying(false)}/>
-        <button type="button" onClick={toggle} onPointerDown={event => event.stopPropagation()}
-            onKeyDown={event => { if (event.key === "Enter" || event.key === " ") event.stopPropagation(); }}
-            aria-label={label} aria-pressed={playing} title={label}
-            style={{position:"fixed", right:20, bottom:20, zIndex:1000, border:"1px solid currentColor", borderRadius:999, padding:"10px 14px", background:"#151515", color:"#fff", cursor:"pointer"}}>
-            {playing ? "♫ " : "♪ "}{label}
-        </button>
+        <MusicToggle playing={playing} label={label} onClick={toggle}
+            onPointerDown={event => event.stopPropagation()}
+            onKeyDown={event => { if (event.key === "Enter" || event.key === " ") event.stopPropagation(); }}/>
     </>;
 }
 
