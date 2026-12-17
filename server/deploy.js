@@ -1,6 +1,6 @@
 // Kilo Gateway; legacy filename and DEPLOY_API_KEY retained for migration.
-// Use a concrete free model, not the auto router (which can select trial-only endpoints).
-export const model = process.env.KILO_FREE_MODEL?.trim() || "upstage/solar-mini-4-5-free";
+// Preferred while free, never a pin. Legacy environment overrides are ignored.
+export const model = "upstage/solar-mini-4-5-free";
 export const editorModel = model;
 export const gatewayBase = "https://ai-gateway.kilo.ai/api/v1";
 export const quotaKey = "gateway:kilo:hourly";
@@ -17,28 +17,49 @@ export async function reserveGatewayRequest(store, purpose, now = Date.now()) {
   }
   return false;
 }
-export function isFreeModel(entry) {
-  const p = entry?.pricing;
-  return entry?.id === model && /(?::free|-free)$/.test(model) && !model.startsWith("nvidia/") &&
-    entry.isFree === true && p && p.prompt != null && p.completion != null &&
+export function isFreeModel(entry, now = Date.now()) {
+  const p = entry?.pricing, id = entry?.id;
+  if (typeof id !== "string" || !/^[\w.-]+\/[\w.:-]+(?:-free|:free)$/i.test(id)) return false;
+  if (/^(?:nvidia|kilo-auto)\//i.test(id) || entry.autoRouting ||
+      entry.inference_provider_ids?.some?.(provider => /nvidia/i.test(provider)) ||
+      entry.productionAllowed === false || entry.production_allowed === false ||
+      entry.trialOnly === true || entry.trial_only === true ||
+      /trial[ -]+(?:use[ -]+)?only|not\s+(?:suitable|intended|allowed|permitted)\s+for\s+production|not\s+for\s+production|non[- ]production|production\s+(?:use\s+)?(?:is\s+)?prohibited|research\s+only/i.test(entry.description || "")) return false;
+  if (entry.expiration_date != null && !(Date.parse(entry.expiration_date) > now)) return false;
+  return entry.isFree === true && p && p.prompt != null && p.completion != null &&
     Object.values(p).every(v => (typeof v === "string" && v.trim() !== "" || typeof v === "number") && Number(v) === 0) &&
     entry.architecture?.output_modalities?.includes("text") &&
+    (!entry.architecture?.input_modalities || entry.architecture.input_modalities.includes("text")) &&
     entry.supported_parameters?.includes("max_tokens");
 }
-export async function chat(key, body, signal, fetcher = fetch) {
-  if (!key || body.model !== model) return new Response("{}", { status: 403 });
-  // Public catalog is checked before each authenticated inference call. No key is sent to the catalog.
-  const catalog = await fetcher(gatewayBase + "/models", { method: "GET", redirect: "error", signal });
+export const selection = () => ({ attempted: new Set(), blocked: new Set(), lastModel: null });
+export const noFreeModel = response => response?.headers.get("x-kilo-no-free-model") === "1";
+export async function chat(key, body, signal, fetcher = fetch, session = selection()) {
+  if (!key) return new Response("{}", { status: 401 });
+  session.lastModel = null;
+  // Check public catalog before each inference; never trust stale prices or auto routing.
+  const catalog = await fetcher(gatewayBase + "/models", { method: "GET", redirect: "error", cache: "no-store", signal });
   if (!catalog.ok) return new Response("{}", { status: 503 });
   const list = await catalog.json();
-  if (!Array.isArray(list?.data) || !list.data.some(isFreeModel)) return new Response("{}", { status: 403 });
-  const { max_completion_tokens, reasoning_effort, ...rest } = body;
-  const request = { ...rest, max_tokens: body.max_tokens ?? max_completion_tokens, reasoning: { enabled: false, effort: "none" } };
-  return fetcher(gatewayBase + "/chat/completions", {
-    method: "POST",
-    redirect: "error",
-    headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-    body: JSON.stringify(request),
-    signal,
+  if (!Array.isArray(list?.data)) return new Response("{}", { status: 503 });
+  const maxTokens = body.max_tokens ?? body.max_completion_tokens;
+  const candidates = list.data.filter(entry => isFreeModel(entry) && !session.blocked.has(entry.id) &&
+    (!entry.top_provider?.max_completion_tokens || entry.top_provider.max_completion_tokens >= maxTokens))
+    .sort((a, b) => Number(b.id === model) - Number(a.id === model) ||
+      Number(b.supported_parameters.includes("response_format")) - Number(a.supported_parameters.includes("response_format")) ||
+      (a.preferredIndex ?? Infinity) - (b.preferredIndex ?? Infinity));
+  const chosen = candidates.find(entry => !session.attempted.has(entry.id)) || candidates[0];
+  if (!chosen) return new Response("{}", { status: 403, headers: { "x-kilo-no-free-model": "1" } });
+  session.lastModel = chosen.id;
+  session.attempted.add(chosen.id);
+  const { model: ignored, max_completion_tokens, reasoning_effort, reasoning, temperature, ...rest } = body;
+  const request = { ...rest, model: chosen.id, max_tokens: maxTokens };
+  if (chosen.supported_parameters.includes("reasoning")) Object.assign(request, { reasoning: { enabled: false, effort: "none" } });
+  if (temperature != null && chosen.supported_parameters.includes("temperature")) Object.assign(request, { temperature });
+  const response = await fetcher(gatewayBase + "/chat/completions", {
+    method: "POST", redirect: "error", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+    body: JSON.stringify(request), signal,
   });
+  if ([400, 402, 403, 404, 405, 410].includes(response.status)) session.blocked.add(chosen.id);
+  return response;
 }

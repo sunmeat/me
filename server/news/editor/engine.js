@@ -111,6 +111,10 @@ export async function edit(store, articles, env = process.env, fetcher = fetch, 
     env,
     fetcher,
     deadline,
+    data => jobs.some(({a}) => {
+      const rows = data.articles.filter(row => row?.articleId === a.id);
+      return rows.length === 1 && schema.safeParse(normalizeArticleRow(rows[0], a)).success;
+    }),
   );
   if (!Array.isArray(data?.articles)) {
     console.warn("ai-news-editor-contract", JSON.stringify({ stage: "batch_shape", expected: jobs.length, responseKind: data === null ? "null" : typeof data }));
@@ -156,7 +160,7 @@ export async function edit(store, articles, env = process.env, fetcher = fetch, 
     }
   }
   if (jobs.some(({a}) => !results[a.id])) await update(store, control, s => ({ ...s,
-    lastModelError: { at: Date.now(), model: "DeepSeek", reason: "invalid_article" },
+    lastModelError: { at: Date.now(), model: s.lastSuccessfulModel || "Kilo Gateway", reason: "invalid_article" },
   }));
   return results;
 }

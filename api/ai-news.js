@@ -7,7 +7,6 @@ import { extractMetadata } from "../server/news/metadata.js";
 import { feedCatalog } from "../server/news/feed-catalog.js";
 import { publicationDay } from "../server/telegram/config.js";
 import { utcSlot, HALF_HOUR } from "../server/telegram/publication-scheduler.js";
-import { editorModel } from "../server/deploy.js";
 import { settings, control, generate } from "../server/news/editor/budget.js";
 import { messages, profile, edit } from "../server/news/editor/engine.js";
 import { draft, saveDraft, approve, decide, queueKey, reasons } from "../server/news/editor/desk.js";
@@ -57,7 +56,7 @@ async function overview(store) {
   const articles = Object.values(days).reduce((n, d) => n + (d.articles || 0), 0);
   const spent = Object.values(days).reduce((n, d) => n + (d.operations?.articles || 0), 0);
   return {
-    settings: { ...cfg, effectiveMode: cfg.reason && cfg.mode !== "classic" ? "waiting" : cfg.mode, model: editorModel, lastFallback: state.lastFallback || null, stop: !!state.stop, paused: !!state.paused },
+    settings: { ...cfg, effectiveMode: cfg.reason && cfg.mode !== "classic" ? "waiting" : cfg.mode, model: state.lastSuccessfulModel || "Kilo Gateway (dynamic free)", lastFallback: state.lastFallback || null, stop: !!state.stop, paused: !!state.paused },
     budget: {
       averageArticleUSD: articles ? spent / articles / 1e6 : null,
       perThousandUSD: articles ? spent / articles / 1000 : null,

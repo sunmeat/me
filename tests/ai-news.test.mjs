@@ -14,7 +14,7 @@ import { telegramConfig } from "../server/telegram/config.js";
 const store = () => ({ ...memoryStore(), shared: true });
 const env = { DEPLOY_API_KEY: "fake", AI_NEWS_VERIFIED_MODEL: model };
 const body = { messages: [], max_completion_tokens: 400 };
-const catalogEntry = { id:model, isFree:true, pricing:{prompt:"0",completion:"0"}, architecture:{output_modalities:["text"]}, supported_parameters:["max_tokens"] };
+const catalogEntry = { id:model, isFree:true, pricing:{prompt:"0",completion:"0"}, architecture:{output_modalities:["text"]}, supported_parameters:["max_tokens","reasoning","temperature"] };
 const mockGateway = handler => (url, opt) => url === gatewayBase + "/models"
   ? new Response(JSON.stringify({data:[catalogEntry]}))
   : handler(url,opt);
@@ -257,8 +257,8 @@ test("only approved revision can be scheduled and sent once across mode switches
   assert.equal((await s.read(queueKey)).value.entries[0].messageId, 42);
 });
 
-test("old tariff pin does not authorize the new editor model",()=>{
- assert.equal(settings({...env,AI_NEWS_VERIFIED_MODEL:"deepseek-ai/deepseek-v4.1-flash-1017"}).reason,"unverified_tariff");
+test("legacy tariff pins are ignored; live catalog determines eligibility",()=>{
+ assert.equal(settings({...env,AI_NEWS_VERIFIED_MODEL:"deepseek-ai/deepseek-v4.1-flash-1017"}).reason,"");
  assert.equal(settings(env).reason,"");
 });
 
@@ -411,4 +411,44 @@ test("repair cannot bypass missing evidence or invented references", async () =>
   });
   assert.equal(calls,2);
   assert.equal(result[a.id].publicationType,"REJECTED");
+});
+
+test("Kilo rotates on model errors and malformed output, keeping the existing quota", async () => {
+  const backup = {...catalogEntry,id:"example/backup:free"};
+  for (const fail of [() => new Response("{}",{status:402}), () => new Response("{}",{status:403}), () => api({wrong:true})]) {
+    const s=store(), sent=[];
+    const result=await rawGenerate(s,"digest",[],400,{...env,AI_NEWS_VERIFIED_MODEL:"old-paid"},async(url,opt)=>{
+      if(url.endsWith("/models"))return new Response(JSON.stringify({data:[catalogEntry,backup]}));
+      sent.push(JSON.parse(opt.body).model);
+      return sent.length===1?fail():api({perspective:"ready"});
+    });
+    assert.deepEqual(result,{perspective:"ready"});
+    assert.deepEqual(sent,[model,backup.id]);
+    const state=(await s.read(control)).value;
+    assert.equal(state.lastSuccessfulModel,backup.id);
+    assert.equal(Object.values(state.days)[0].requests,2);
+    assert.equal(Object.keys(state.holds).length,0);
+  }
+});
+test("promotion ending pauses safely; a later free model resumes without env changes", async () => {
+  const s=store(), sent=[];
+  let available=false;
+  const backup={...catalogEntry,id:"example/new:free"};
+  const catalog=[
+    {...catalogEntry,pricing:{prompt:"0.01",completion:"0"}},
+    {...backup,id:"nvidia/trial:free"},
+    {...backup,id:"kilo-auto/free"},
+    {...backup,id:"example/trial:free",description:"Trial use only"},
+    {...backup,id:"example/expired:free",expiration_date:"2020-01-01"},
+    {...backup,id:"example/paid:free",pricing:{prompt:"0",completion:"0",request:"0.01"}},
+  ];
+  const fetcher=async(url,opt)=>{
+    if(url.endsWith("/models"))return new Response(JSON.stringify({data:available?[...catalog,backup]:catalog}));
+    sent.push(JSON.parse(opt.body).model);return api({perspective:"ready"});
+  };
+  assert.equal(await rawGenerate(s,"digest",[],400,env,fetcher),null);
+  assert.deepEqual(sent,[]);
+  available=true;
+  assert.deepEqual(await rawGenerate(s,"digest",[],400,env,fetcher),{perspective:"ready"});
+  assert.deepEqual(sent,[backup.id]);
 });
