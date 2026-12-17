@@ -29,22 +29,19 @@ test("local Odesa greeting and time-based outage messages work without a model",
  assert.equal(hasRussianReply("Конечно!"),true);
 });
 
-import { consultationPolicy, shapeAdvisorReply } from "../src/advisor/dialogue.js";
-test("project conversation prefers early estimate and stops repeating questions",()=>{
- const messages=[{role:"user",content:"проект поиск вкусной килечки на Привозе"},{role:"assistant",content:"Таки давайте!"},{role:"user",content:"iOS и Android, отзывы покупателей"}];
- assert.equal(consultationPolicy(messages).preferEstimate,true);
- assert.match(consultationPolicy(messages).prompt,/non-null preliminary estimate now/);
- const output=shapeAdvisorReply("Добавил отзывы и мобильное приложение. Один вопрос: нужна ли доставка?",{turn:2,hasEstimate:true});
- assert.doesNotMatch(output,/Один вопрос|нужна ли доставка/);
- assert.match(output,/Добавил отзывы/);
- assert.doesNotMatch(output,/\?$/);
- const next=shapeAdvisorReply("Смета обновлена. Нужна ли админка?",{turn:3,hasEstimate:true});
- assert.doesNotMatch(next,/Нужна ли админка/);
-});
-test("unpriced clarification varies phrasing, casual chat is not forced into a quote",()=>{
- const a=shapeAdvisorReply("Один вопрос: нужен ли сайт?",{turn:1});
- const b=shapeAdvisorReply("Один вопрос: нужен ли сайт?",{turn:2});
+import { consultationPolicy, shapeAdvisorReply, recoverAdvisorReply } from "../src/advisor/dialogue.js";
+test("questions survive with or without an estimate and repeated labels vary",()=>{
+ const messages=[{role:"user",content:"ой вей"},{role:"assistant",content:"Расскажите за дело"},{role:"user",content:"Приложение под Android 16"}];
+ assert.match(consultationPolicy(messages).prompt,/estimate may be null/);
+ const a=shapeAdvisorReply("Один вопрос: нужна ли доставка?",{turn:1,hasEstimate:false});
+ const b=shapeAdvisorReply("Один вопрос: нужна ли доставка?",{turn:2,hasEstimate:true});
  assert.notEqual(a,b);
  assert.doesNotMatch(a,/Один вопрос/);
- assert.equal(consultationPolicy([{role:"user",content:"Привет"}]).preferEstimate,false);
+ assert.match(b,/нужна ли доставка\?/);
+ assert.match(shapeAdvisorReply("Добавил отзывы. Нужна ли админка?",{turn:3,hasEstimate:true}),/Нужна ли админка\?/);
+});
+test("recover useful reply even if optional estimate is omitted or truncated",()=>{
+ assert.deepEqual(recoverAdvisorReply('{"reply":"Ой, шо будем делать?"}'),{reply:"Ой, шо будем делать?",estimate:null});
+ assert.deepEqual(recoverAdvisorReply('{"reply":"Таки начнём с Android. Нужны отзывы?","estimate":{'),{reply:"Таки начнём с Android. Нужны отзывы?",estimate:null});
+ assert.equal(recoverAdvisorReply('{"reply":"unfinished'),null);
 });

@@ -54,8 +54,8 @@ export async function chat(key, body, signal, fetcher = fetch, session = selecti
   session.attempted.add(chosen.id);
   const { model: ignored, max_completion_tokens, reasoning_effort, reasoning, temperature, response_format, ...rest } = body;
   const request = { ...rest, model: chosen.id, max_tokens: maxTokens };
-  if (chosen.supported_parameters.includes("reasoning")) Object.assign(request, { reasoning: { enabled: false, effort: "none" } });
-  if (temperature != null && chosen.supported_parameters.includes("temperature")) Object.assign(request, { temperature });
+  if ((!session.advisorCompatible || chosen.id === model) && chosen.supported_parameters.includes("reasoning")) Object.assign(request, { reasoning: { enabled: false, effort: "none" } });
+  if ((!session.advisorCompatible || chosen.id === model) && temperature != null && chosen.supported_parameters.includes("temperature")) Object.assign(request, { temperature });
   if (response_format && chosen.supported_parameters.includes("response_format")) Object.assign(request, { response_format });
   const response = await fetcher(gatewayBase + "/chat/completions", {
     method: "POST", redirect: "error", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
