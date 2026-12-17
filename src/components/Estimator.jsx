@@ -15,16 +15,50 @@ const COPY={
  ru:["ИИ-консультант проектов","Расскажите об идее — получите предварительную оценку разработки.","Привет! Я Sunmeat AI. Что вы хотите создать?","Опишите ваш проект…","Отправить","Новый чат","Анализирую…","Ориентировочная стоимость","Сроки","нед.","Рекомендуемый стек","Копировать текст ТЗ","Отправить ТЗ в Telegram","Предварительная оценка, не оферта. Поставщик ИИ может сохранять сообщения. Не отправляйте персональные или конфиденциальные данные.","Повторить","Трудозатраты","ч.","Допущения","Мобильное приложение","Веб-сайт","Интеграция ИИ"],
  fr:["Conseiller IA","Décrivez votre idée pour obtenir une estimation.","Bonjour ! Que souhaitez-vous créer ?","Décrivez votre projet…","Envoyer","Nouvelle discussion","Analyse…","Coût estimé","Délai","semaines","Technologies","Copier le brief","Envoyer le brief sur Telegram","Estimation indicative. Le fournisseur IA peut enregistrer les messages. Ne partagez pas de données personnelles ou confidentielles.","Réessayer","Effort estimé","heures","Hypothèses","Application mobile","Site web","Intégration IA"],
 };
+// A document-style composer: normal page scrolling, an expandable draft, and
+// bounded visible history. Hidden messages still go to the API unchanged.
+const CHAT_UI={
+ en:{expand:"Expand editor",collapse:"Compact editor",history:"Earlier messages",hide:"Hide earlier messages",full:"Read full message",short:"Collapse message",keyboard:"Enter: new line · Ctrl/⌘ + Enter: send",contact:"Message Oleksandr",handoff:"Ready to discuss the details?",telegram:"Telegram",limit:"characters"},
+ uk:{expand:"Розгорнути редактор",collapse:"Згорнути редактор",history:"Попередні повідомлення",hide:"Приховати попередні",full:"Читати повністю",short:"Згорнути повідомлення",keyboard:"Enter — новий рядок · Ctrl/⌘ + Enter — надіслати",contact:"Написати Олександру",handoff:"Готові обговорити деталі?",telegram:"Telegram",limit:"символів"},
+ ru:{expand:"Развернуть редактор",collapse:"Свернуть редактор",history:"Предыдущие сообщения",hide:"Скрыть предыдущие",full:"Читать полностью",short:"Свернуть сообщение",keyboard:"Enter — новая строка · Ctrl/⌘ + Enter — отправить",contact:"Написать Олександру",handoff:"Готовы обсудить детали?",telegram:"Telegram",limit:"символов"},
+ fr:{expand:"Agrandir l’éditeur",collapse:"Réduire l’éditeur",history:"Messages précédents",hide:"Masquer les précédents",full:"Lire la suite",short:"Réduire le message",keyboard:"Entrée : nouvelle ligne · Ctrl/⌘ + Entrée : envoyer",contact:"Écrire à Oleksandr",handoff:"Prêt à discuter des détails ?",telegram:"Telegram",limit:"caractères"}
+};
+const RECENT_MESSAGES=4, MAX_MESSAGE=5000, MAX_CONTEXT=24000;
+function ChatMessage({message,labels}){
+ const [expanded,setExpanded]=useState(false);
+ const long=message.role==="user"&&message.content.length>800;
+ return <div className={"advisor-message "+message.role}>
+  {message.role==="assistant"&&<span className="advisor-message-name">Sunmeat AI</span>}
+  <div className="advisor-message-text">{long&&!expanded?message.content.slice(0,800)+"…":message.content}</div>
+  {long&&<button type="button" className="advisor-text-action" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?labels.short:labels.full}</button>}
+ </div>;
+}
 export default function ProjectAdvisor(){
  const {language}=useLanguage();const t=COPY[language]||COPY.en; const x=EXTRA[language]||EXTRA.en; const a=ACTIONS[language]||ACTIONS.en;
  const [messages,setMessages]=useState([]),[draft,setDraft]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(false),[estimate,setEstimate]=useState(null),[closed,setClosed]=useState(false),[estimateStale,setEstimateStale]=useState(false);
- const lock=useRef(false),log=useRef(null),controller=useRef(null);
+ const lock=useRef(false),controller=useRef(null),editor=useRef(null);
+ const labels=CHAT_UI[language]||CHAT_UI.en;
+ const [editorExpanded,setEditorExpanded]=useState(false),[showHistory,setShowHistory]=useState(false);
  const [copyStatus,setCopyStatus]=useState("");const [retryAt,setRetryAt]=useState(0); const [clock,setClock]=useState(Date.now());
  useEffect(()=>{if(!retryAt)return;const timer=setInterval(()=>{const now=Date.now();setClock(now);if(now>=retryAt)clearInterval(timer);},1000);return()=>clearInterval(timer);},[retryAt]);
  const remaining=Math.max(0,Math.ceil((retryAt-clock)/1000));
- const exhausted=messages.length>=28||messages.reduce((n,m)=>n+m.content.length,0)>=22000;
+ const contextSize=messages.reduce((n,m)=>n+m.content.length,0);
+ const maxDraft=Math.max(0,Math.min(MAX_MESSAGE,MAX_CONTEXT-contextSize));
+ const exhausted=messages.length>=28||maxDraft===0;
+ const hiddenCount=Math.max(0,messages.length-RECENT_MESSAGES);
+ const firstVisible=showHistory?0:hiddenCount;
  useEffect(()=>()=>controller.current?.abort(),[]);
- useEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight;},[messages,busy,error]);
+ useEffect(()=>{
+  const el=editor.current;if(!el)return;
+  function fit(){
+   el.style.height="0px";
+   el.style.height=Math.max(editorExpanded?260:104,el.scrollHeight)+"px";
+  }
+  fit();
+  // Resize on viewport changes (rotation/mobile keyboard) without intercepting scroll.
+  window.addEventListener("resize",fit);
+  return()=>window.removeEventListener("resize",fit);
+ },[draft,editorExpanded]);
  async function request(next){
   if(lock.current||Date.now()<retryAt)return;lock.current=true;setBusy(true);setError(false);
   const c=new AbortController();controller.current=c;
@@ -32,8 +66,8 @@ export default function ProjectAdvisor(){
   catch(e){if(e.name!=="AbortError")setError(e.code||"NETWORK");}
   finally{lock.current=false;setBusy(false);}
  }
- function send(text){const value=text.trim();if(!value||lock.current||error||exhausted||remaining)return;const next=[...messages,{role:"user",content:value}];setMessages(next);setDraft("");setCopyStatus("");request(next);}
- function reset(){if(lock.current)return;setMessages([]);setEstimate(null);setClosed(false);setEstimateStale(false);setDraft("");setError(false);setCopyStatus("");}
+ function send(text){const value=text.trim();if(!value||value.length>maxDraft||lock.current||error||exhausted||remaining)return;const next=[...messages,{role:"user",content:value}];setMessages(next);setDraft("");setEditorExpanded(false);setShowHistory(false);setCopyStatus("");request(next);}
+ function reset(){if(lock.current)return;setMessages([]);setShowHistory(false);setEditorExpanded(false);setEstimate(null);setClosed(false);setEstimateStale(false);setDraft("");setError(false);setCopyStatus("");}
  function brief(){
   if(!estimate)return "";
   const e=estimate;
@@ -60,16 +94,30 @@ export default function ProjectAdvisor(){
    <div className="advisor-layout" translate="no">
     <div className="advisor-panel advisor-chat">
      <header className="advisor-header"><div className="advisor-identity"><span className="advisor-avatar" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M16 3l3.5 9.5L29 16l-9.5 3.5L16 29l-3.5-9.5L3 16l9.5-3.5L16 3Z" stroke="currentColor" strokeWidth="1.5"/><circle cx="16" cy="16" r="3" fill="currentColor"/></svg></span><div><strong>Sunmeat AI</strong><small><span className="advisor-model-dot" aria-hidden="true"/> {x[1]}</small></div></div><button type="button" className="btn btn--ghost advisor-reset" disabled={busy} onClick={reset}><span aria-hidden="true">↻</span> {t[5]}</button></header>
-     <div className="advisor-log" ref={log} role="log" aria-live="polite" aria-label={t[0]}>
+     <div className="advisor-log" role="log" aria-live="polite" aria-label={t[0]}>
       <div className="advisor-message assistant"><span className="advisor-message-name">Sunmeat AI</span>{ADVISOR_GREETING}</div>
-      {messages.map((m,i)=><div key={i} className={"advisor-message "+m.role}>{m.role==="assistant"&&<span className="advisor-message-name">Sunmeat AI</span>}{m.content}</div>)}
+      {hiddenCount>0&&<button type="button" className="advisor-history-toggle" aria-expanded={showHistory} onClick={()=>setShowHistory(v=>!v)}><span aria-hidden="true">{showHistory?"↑":"↓"}</span> {showHistory?labels.hide:labels.history+" ("+hiddenCount+")"}</button>}
+      {messages.slice(firstVisible).map((m,i)=><ChatMessage key={firstVisible+i} message={m} labels={labels}/> )}
       {busy&&<div className="advisor-message assistant advisor-thinking"><span className="advisor-dots" aria-hidden="true"><i/><i/><i/></span>{ADVISOR_THINKING}</div>}
       {error&&<div className="advisor-message assistant" role="alert"><span className="advisor-message-name">Sunmeat AI</span>{advisorFallback(error,messages)} {remaining>0&&<span>{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,"0")}</span>} {error==="CONVERSATION_LIMIT"?<button type="button" className="btn btn--ghost" onClick={reset}>Начнём с чистого листа</button>:<button type="button" className="btn btn--ghost" disabled={remaining>0} onClick={()=>request(messages)}>Ну шо, ещё раз?</button>}</div>}
       {exhausted&&!error&&!busy&&<p className="advisor-note">{ADVISOR_EXHAUSTED}</p>}
      </div>
      {!messages.length&&<div className="advisor-starters"><small>{x[2]}</small><div className="advisor-chips">{t.slice(18,21).map((label,i)=><button type="button" key={label} disabled={remaining>0||busy} onClick={()=>send(label)}><span aria-hidden="true">{["▯","⌘","✦"][i]}</span>{label}<span aria-hidden="true">↗</span></button>)}</div></div>}
-     <form className="advisor-form" onSubmit={e=>{e.preventDefault();send(draft);}}><textarea aria-label={t[3]} placeholder={t[3]} value={draft} maxLength={2000} rows={2} disabled={busy||error||exhausted||remaining>0} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(draft);}}}/><button className="btn btn--primary" type="submit" disabled={busy||error||!draft.trim()||exhausted||remaining>0}>{t[4]} <span aria-hidden="true">↑</span></button></form>
-     {closed&&<div className="advisor-actions"><a className="btn btn--primary" href="https://t.me/sunmeat" target="_blank" rel="noopener noreferrer">Написать Олександру в Telegram</a></div>}
+     <div className="advisor-composer">
+      <form className={"advisor-form"+(editorExpanded?" is-expanded":"")} onSubmit={e=>{e.preventDefault();send(draft);}}>
+       <textarea id="advisor-draft" ref={editor} aria-label={t[3]} placeholder={t[3]} value={draft} maxLength={maxDraft} rows={4} disabled={exhausted} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)&&!e.nativeEvent.isComposing){e.preventDefault();send(draft);}}}/>
+       <div className="advisor-composer-toolbar">
+        <button type="button" className="advisor-expand" aria-controls="advisor-draft" aria-expanded={editorExpanded} onClick={()=>setEditorExpanded(v=>!v)} title={editorExpanded?labels.collapse:labels.expand}>
+         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{editorExpanded?<path d="M4 10h6V4m10 10h-6v6M10 10 4 4m10 10 6 6"/>:<path d="M10 4H4v6m10 10h6v-6M4 4l6 6m10 10-6-6"/>}</svg>
+         <span>{editorExpanded?labels.collapse:labels.expand}</span>
+        </button>
+        <span className="advisor-char-count" aria-label={draft.length+" / "+maxDraft+" "+labels.limit}>{draft.length.toLocaleString()} / {maxDraft.toLocaleString()}</span>
+        <button className="btn btn--primary advisor-send" type="submit" disabled={busy||error||!draft.trim()||draft.trim().length>maxDraft||exhausted||remaining>0}><span>{t[4]}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button>
+       </div>
+      </form>
+      <small className="advisor-keyboard-hint">{labels.keyboard}</small>
+     </div>
+     {closed&&<div className="advisor-handoff"><div className="advisor-handoff-copy"><strong>{labels.handoff}</strong><small>@sunmeat · {labels.telegram}</small></div><a className="btn btn--ghost advisor-contact-link" href="https://t.me/sunmeat" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 4 3 11.5l6.5 2.2L21 4ZM21 4l-5.3 16-6.2-6.3"/></svg><span>{labels.contact}</span></a></div>}
      <small className="advisor-note">{a[2]} {remaining>0&&!error&&<span>Таки отдыхаем: {Math.floor(remaining/60)}:{String(remaining%60).padStart(2,"0")} </span>}{t[13]}</small>
     </div>
     <aside className="advisor-panel advisor-result" aria-label={x[3]}>
