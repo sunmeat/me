@@ -349,6 +349,40 @@ test("AI publishes only previous drafts then restores ten, even after cold start
     assert.equal(events.length,7);
 });
 
+test("AI delivery scales to the prepared reserve independently of the refill target", async t => {
+    t.mock.method(globalThis, "fetch", async () => { throw Error("unexpected network"); });
+    const previous = process.env;
+    process.env = { ...previous, DEPLOY_API_KEY:"fake" };
+    t.after(() => { process.env = previous; });
+    for (const [stock, expected] of [[0,0],[1,1],[4,1],[5,2],[11,2],[12,5]]) {
+        const store = storeOf();
+        let at = ms("2026-12-12T07:00Z"), sends = 0;
+        const items = Array.from({length:19}, (_,i) => article(i,at));
+        const worker = fixture(store, () => at, {
+            config:config({newsEditor:true,limitPerDay:240,reserveTarget:25}),
+            collect:async () => items,
+            prepareBatch:ctx => stock ? prepareReserve({...ctx,
+                config:{...ctx.config,reserveTarget:stock},
+                photo:async a => ({...a,imageUrl:"https://example.org/photo.jpg"}),
+                edit:async (_,batch) => batch.map(e => ({...e,editorReady:true,edited:{text:"edited " + e.id},eventKey:e.id})),
+            }) : ctx.state,
+            send:async (a,m) => {
+                assert.equal(m.text,"edited " + a.id);
+                return {status:"published",messageId:++sends};
+            },
+        });
+        const first = await worker();
+        assert.equal(first.posts,0,JSON.stringify(first));
+        assert.equal(first.readyReserve,stock,JSON.stringify(first));
+        at += HALF_HOUR;
+        const next = await worker(undefined,{publishOnly:true});
+        assert.equal(next.posts,expected,JSON.stringify(next));
+        assert.equal(sends,expected);
+        assert.equal(next.readyReserve,stock-expected,JSON.stringify(next));
+        assert.equal(next.reserveTarget,25);
+    }
+});
+
 test("daily and weekly synthesis runs in the preceding slot", async t => {
     const previous = process.env;
     process.env = { ...previous, AI_NEWS_VERIFIED_MODEL:editorModel, DEPLOY_API_KEY:"fake" };
