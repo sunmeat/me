@@ -102,6 +102,23 @@ test("classic, missing key, disabled AI and exhausted budget cannot call Deploy"
   assert.equal(settings(env, { until: Date.now() + 10000, reason: "balance" }).reason, "balance");
   assert.equal(settings(env, { until: 1 }).reason, "");
 });
+test("legacy paid fallback cannot run even with the old key and flag enabled", async () => {
+  const s = store();
+  const cfg = { ...env, DEPLOY_API_KEY2: "legacy-paid", AI_NEWS_PAID_FALLBACK: "true", AI_NEWS_MAX_RETRIES: "0" };
+  assert.equal(settings({ DEPLOY_API_KEY2: "legacy-paid" }).reason, "missing_key");
+  assert.equal(await reserve(s, cfg, body, "articles", Date.now(), 45000, true), null);
+  const urls = [];
+  const result = await rawGenerate(s, "digest", [], 400, cfg, async (url, opt) => {
+    urls.push(url);
+    if (url === gatewayBase + "/models") return new Response(JSON.stringify({data:[catalogEntry]}));
+    assert.equal(url, gatewayBase + "/chat/completions");
+    assert.equal(opt.headers.Authorization, "Bearer fake");
+    return new Response("{}", { status: 429 });
+  });
+  assert.equal(result, null);
+  assert.deepEqual(urls, [gatewayBase + "/models", gatewayBase + "/chat/completions"]);
+  assert.equal(Object.values((await s.read(control)).value.days)[0].spent, 0);
+});
 test("retry consumes another request quota without a monetary hold", async () => {
   const s = store();
   let n = 0;
