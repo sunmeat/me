@@ -299,7 +299,7 @@ export function createPublisher({
             const queued = state.entries.filter(active).length;
             if (strictEditor) {
                 const readyAfter = readyQueue(state, config, now(), {}).filter(e => !e.manual && !e.held && !e.review && localizedReady(e)).length;
-                const target = config.reserveTarget || 12;
+                const target = config.reserveTarget || 10;
                 Object.assign(stats, { readyReserve: readyAfter, reserveTarget: target, reserveDeficit: Math.max(0, target - readyAfter) });
                 log("reserve_status", { ready: readyAfter, target, deficit: stats.reserveDeficit });
             }
@@ -643,11 +643,12 @@ export function createPublisher({
                 if (live && strictEditor) {
                     // Count only deliverable prepared news, not pending articles or untranslated copies.
                     const preparedCount = eligible.filter(e => !e.manual && localizedReady(e)).length;
-                    const target = config.reserveTarget || 12;
-                    const allowance = preparedCount >= target ? batchSize : preparedCount >= 5 ? 2 : preparedCount > 0 ? 1 : 0;
+                    const target = config.reserveTarget || 10;
+                    const fullBatchThreshold = Math.min(12, target);
+                    const allowance = preparedCount >= fullBatchThreshold ? batchSize : preparedCount >= 5 ? 2 : preparedCount > 0 ? 1 : 0;
                     const manualCount = eligible.filter(e => e.manual || e.review).length;
                     ordinaryLimit = Math.min(ordinaryLimit, publishedIds.length + allowance + manualCount);
-                    log("reserve_delivery_plan", { ready: preparedCount, target, allowance, manualCount, limit: ordinaryLimit, alreadyPublished: publishedIds.length, level: "info" });
+                    log("reserve_delivery_plan", { ready: preparedCount, target, fullBatchThreshold, allowance, manualCount, limit: ordinaryLimit, alreadyPublished: publishedIds.length, level: "info" });
                 }
                 let attemptedInSlot = false;
                 const duplicates = new Set();
