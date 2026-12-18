@@ -297,6 +297,12 @@ export function createPublisher({
                 if (!state) return finish("storage_unavailable", { stage: "complete_slot" });
             }
             const queued = state.entries.filter(active).length;
+            if (strictEditor) {
+                const readyAfter = readyQueue(state, config, now(), {}).filter(e => !e.manual && !e.held && !e.review && localizedReady(e)).length;
+                const target = config.reserveTarget || 12;
+                Object.assign(stats, { readyReserve: readyAfter, reserveTarget: target, reserveDeficit: Math.max(0, target - readyAfter) });
+                log("reserve_status", { ready: readyAfter, target, deficit: stats.reserveDeficit });
+            }
             if (russian) log("translation_status", { ready: state.entries.filter(localizedReady).length, target: config.reserveTarget || 12 });
             if (strictEditor && result.status === "no_news" && queued) {
                 result.status = "queued";
@@ -633,6 +639,15 @@ export function createPublisher({
                         if (!eligible.length && (automatic.length || editorConfig.reason))
                             return resultOf("queued", { reason: russian && automatic.some(isPrepared) ? "translation_pending" : editorConfig.reason ? "editor_" + editorConfig.reason : "editor_pending" });
                     }
+                }
+                if (live && strictEditor) {
+                    // Count only deliverable prepared news, not pending articles or untranslated copies.
+                    const preparedCount = eligible.filter(e => !e.manual && localizedReady(e)).length;
+                    const target = config.reserveTarget || 12;
+                    const allowance = preparedCount >= target ? batchSize : preparedCount >= 5 ? 2 : preparedCount > 0 ? 1 : 0;
+                    const manualCount = eligible.filter(e => e.manual || e.review).length;
+                    ordinaryLimit = Math.min(ordinaryLimit, publishedIds.length + allowance + manualCount);
+                    log("reserve_delivery_plan", { ready: preparedCount, target, allowance, manualCount, limit: ordinaryLimit, alreadyPublished: publishedIds.length, level: "info" });
                 }
                 let attemptedInSlot = false;
                 const duplicates = new Set();
