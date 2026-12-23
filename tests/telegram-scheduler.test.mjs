@@ -354,7 +354,7 @@ test("AI delivery scales to the prepared reserve independently of the refill tar
     const previous = process.env;
     process.env = { ...previous, DEPLOY_API_KEY:"fake" };
     t.after(() => { process.env = previous; });
-    for (const [stock, expected] of [[0,0],[1,1],[4,1],[5,2],[11,2],[12,5]]) {
+    for (const [stock, expected] of [[0,0],[1,1],[2,2],[3,3],[4,4],[5,5],[11,5],[12,5]]) {
         const store = storeOf();
         let at = ms("2026-12-12T07:00Z"), sends = 0;
         const items = Array.from({length:19}, (_,i) => article(i,at));
