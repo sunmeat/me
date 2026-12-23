@@ -233,7 +233,7 @@ export function createPublisher({
                     const recoverSlot = !prepareOnly && !gate && edition.format === "breaking" &&
                         !publishedIds.length && (result.reason === "editor_pending" || config.editorialFallback && result.reason?.startsWith("editor_"));
                     state = await prepareBatch({ state, repository, store, config, now,
-                        deadline: russian ? Math.min(deadline - 50000, now() + (prepareOnly ? 175000 : 125000)) : recoverSlot ? deadline - 50000 : deadline, log, overflow });
+                        deadline: russian ? Math.min(deadline - (prepareOnly || publishedIds.length ? 50000 : 75000), now() + (prepareOnly ? 175000 : 125000)) : recoverSlot ? deadline - 50000 : deadline, log, overflow });
                 } catch (error) {
                     log("preparation_failed", { level: "error", reason: error.name });
                     // Completed deliveries already have durable receipts. Leave the
@@ -242,8 +242,24 @@ export function createPublisher({
                     state = await repository.state();
                 }
             }
-            if (russian && !publishOnly && deadline - now() > 9000) {
-                await localizeReserve(Math.min(45000, deadline - now() - 4000));
+            if (russian && !publishOnly && deadline - now() > 15000) {
+                // Leave a delivery window when the first localized story is ready.
+                await localizeReserve(Math.min(45000, deadline - now() - 35000), prepareOnly || publishedIds.length ? config.reserveTarget || 12 : batchSize);
+            }
+            // Do not wait another half hour if an empty ordinary slot has acquired
+            // ready items. Never retry an ambiguous send or a completed slot.
+            if (!prepareOnly && !publishOnly && strictEditor && !gate &&
+                (edition.format === "breaking" || russian) && !publishedIds.length && (result.reason === "editor_pending" || result.reason === "translation_pending" || config.editorialFallback && result.reason?.startsWith("editor_")) &&
+                utcSlot(now(), config.strictBatchInterval) === edition.slot && deadline - now() > 35000 &&
+                state.leaseUntil - now() > 45000 && !publicationGate(state, now(), gateConfig)) {
+                ready = readyQueue(state, config, now(), {});
+                if (ready.some(localizedReady)) {
+                    log("recover_ready_slot", { ready: ready.filter(localizedReady).length });
+                    // Delivery transport budget begins when recovered material is actually ready.
+                    transportConfig.deadline = Date.now() + Math.min(sendDeadline, deadline - now() - 5000);
+                    result = await publishStage(true);
+                    state = await repository.state();
+                }
             }
             // Translate the edition before its delivery slot, without discarding the validated English copy.
             if (russian && !publishOnly && deadline - now() > 12000) {
@@ -277,20 +293,6 @@ export function createPublisher({
                     log("editor_digest_probe", { status: checked?.editorReady ? "usable" : sample ? "unusable" : "no_material", edition: nextDigest?.id });
                     if (checked?.editorReady) await update(store, control, s => ({ ...s, digestTransportProbe: { at: now(), edition: nextDigest.id, status: "usable" } }));
                 } catch { log("editor_digest_probe", { status: "error" }); }
-            }
-            // Do not wait another half hour if an empty ordinary slot has acquired
-            // ready items. Never retry an ambiguous send or a completed slot.
-            if (!prepareOnly && !publishOnly && strictEditor && !gate && !stats.preparationFailed &&
-                (edition.format === "breaking" || russian) && !publishedIds.length && (result.reason === "editor_pending" || result.reason === "translation_pending" || config.editorialFallback && result.reason?.startsWith("editor_")) &&
-                utcSlot(now(), config.strictBatchInterval) === edition.slot && deadline - now() > 35000 &&
-                state.leaseUntil - now() > 45000 && !publicationGate(state, now(), gateConfig)) {
-                ready = readyQueue(state, config, now(), {});
-                if (ready.some(localizedReady)) {
-                    log("recover_ready_slot", { ready: ready.filter(localizedReady).length });
-                    // Delivery transport budget begins when recovered material is actually ready.
-                    transportConfig.deadline = Date.now() + Math.min(sendDeadline, deadline - now() - 5000);
-                    result = await publishStage(true);
-                }
             }
             if (!prepareOnly && !stats.preparationFailed && state.collectedSlot === edition.slot && (result.status === "published" || result.status === "uncertain" || gate?.reason === "slot_already_published")) {
                 state = await repository.change(owner, now(), latest => ({ ...latest, completedSlot: edition.slot }));
@@ -644,18 +646,17 @@ export function createPublisher({
                     // Count only deliverable prepared news, not pending articles or untranslated copies.
                     const preparedCount = eligible.filter(e => !e.manual && localizedReady(e)).length;
                     const target = config.reserveTarget || 10;
-                    const fullBatchThreshold = Math.min(12, target);
-                    const allowance = preparedCount >= fullBatchThreshold ? batchSize : preparedCount >= 5 ? 2 : preparedCount > 0 ? 1 : 0;
+                    const allowance = Math.min(batchSize, preparedCount);
                     const manualCount = eligible.filter(e => e.manual || e.review).length;
                     ordinaryLimit = Math.min(ordinaryLimit, publishedIds.length + allowance + manualCount);
-                    log("reserve_delivery_plan", { ready: preparedCount, target, fullBatchThreshold, allowance, manualCount, limit: ordinaryLimit, alreadyPublished: publishedIds.length, level: "info" });
+                    log("reserve_delivery_plan", { ready: preparedCount, target, allowance, manualCount, limit: ordinaryLimit, alreadyPublished: publishedIds.length, level: "info" });
                 }
                 let attemptedInSlot = false;
                 const duplicates = new Set();
                 let queued = eligible.length;
 
                 for (const candidate of eligible) {
-                    if (publishedIds.length >= ordinaryLimit || live && (recovery ? now() - stageStarted > 35000 || deadline - now() < 15000 : now() - started > (russian ? 120000 : deferredEdition ? 11000 : deliveryCutoff))) break;
+                    if (publishedIds.length >= ordinaryLimit || live && (recovery ? now() - stageStarted > 35000 || deadline - now() < 15000 : now() - started > (russian ? 120000 : deferredEdition ? 11000 : deliveryCutoff) || deadline - now() < 15000)) break;
                     stage = "candidate_history";
                     if(candidate.eventKey&&state.entries.some(e=>e.eventKey===candidate.eventKey&&["published","uncertain"].includes(e.status))){duplicates.add(candidate.hash);continue}
                     const known = await repository.known(candidate,now());
