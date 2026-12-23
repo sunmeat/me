@@ -1,5 +1,5 @@
 import { digestCover } from "./digest-cover.js";
-import { captionFits } from "./digest-formatter.js";
+import { captionFits, html } from "./digest-formatter.js";
 import { channelUsername } from "./config.js";
 import { resolveNewsImages } from "../../src/shared/news-images.js";
 import { downloadApprovedImage } from "../news/images/image-validator.js";
@@ -23,7 +23,7 @@ async function request(config, fetcher, method, payload, photo, log) {
             headers = { "Content-Type": "application/json" };
         }
         const response = await fetcher(`https://api.telegram.org/bot${config.token}/${method}`, {
-            method: "POST", body, headers, signal: AbortSignal.timeout(Math.max(1, Math.min(method === "sendPhoto" ? 12000 : 4500, (config.deadline || Infinity) - Date.now()))), redirect: "error",
+            method: "POST", body, headers, signal: AbortSignal.timeout(Math.max(1, Math.min(["sendPhoto","sendRichMessage"].includes(method) ? 12000 : 4500, (config.deadline || Infinity) - Date.now()))), redirect: "error",
         });
         const data = await response.json().catch(() => null);
         const code = response.ok && data?.ok === false && Number.isInteger(data.error_code) ? data.error_code : response.status;
@@ -39,7 +39,7 @@ async function request(config, fetcher, method, payload, photo, log) {
             return { status: "failed", error: code === 401 ? "telegram_unauthorized" : "telegram_forbidden", blocked: true };
         }
         if (code === 400) {
-            if (method === "sendPhoto" && photoError.test(data?.description || "")) {
+            if (["sendPhoto","sendRichMessage"].includes(method) && photoError.test(data?.description || "")) {
                 return { status: "bad-photo" };
             }
             return { status: "failed", error: "telegram_bad_request" };
@@ -87,6 +87,26 @@ export async function checkTelegramAccess(config, { fetcher = fetch, log = (..._
     return { status: "failed", error: "telegram_missing_post_permission", blocked: true };
 }
 
+// Convert the internally escaped Telegram HTML contract into native rich blocks.
+export function richArticleHtml(text, photoUrl, credit="") {
+    const chunks=text.split("\n\n");
+    const title=chunks.shift()?.replace(/^<b>(.*)<\/b>$/s,"$1")||"";
+    const intro=[];
+    while(chunks.length && !/^<b>[^<]+<\/b>\n/.test(chunks[0]) && !/^<a href=/.test(chunks[0])) intro.push(chunks.shift());
+    const paragraphs=body=>body.split("\n").filter(Boolean).map(line=>"<p>"+line+"</p>").join("");
+    const sections=chunks.map(chunk=>{
+        const m=chunk.match(/^<b>([^<]+)<\/b>\n([\s\S]+)$/);
+        if(!m)return paragraphs(chunk);
+        const lines=m[2].split("\n").filter(Boolean);
+        const blocks=[];let list=[];
+        const flush=()=>{if(list.length){blocks.push("<ul>"+list.map(x=>"<li>"+x+"</li>").join("")+"</ul>");list=[];}};
+        for(const line of lines){if(/^•\s+/.test(line))list.push(line.replace(/^•\s+/,""));else{flush();blocks.push("<p>"+line+"</p>");}}
+        flush();
+        return "<h3>"+m[1]+"</h3>"+blocks.join("");
+    });
+    return "<h1>"+title+"</h1>"+intro.map(paragraphs).join("")+
+        '<figure><img src="'+html(photoUrl)+'"/></figure>'+sections.join("");
+}
 export async function sendPublication(article, message, config, {
     fetcher = fetch, download = downloadApprovedImage, loadMetadata = enrich, store=undefined, log = (..._args) => {},
 } = {}) {
@@ -97,7 +117,7 @@ export async function sendPublication(article, message, config, {
         if (metadata?.imageUrl) candidate = { ...article, imageUrl: metadata.imageUrl, imageKind: "metadata" };
     }
     const options = resolveNewsImages(candidate, { format: "png" });
-    const { text, ...content } = message;
+    const { text, rich_article, ...content } = message;
     const base = { chat_id: config.chatId, ...content };
     const send = async (method, payload, photo) => {
         const outcome = await request(config, fetcher, method, payload, photo, log);
@@ -108,8 +128,20 @@ export async function sendPublication(article, message, config, {
         }
         return { status: "published", messageId };
     };
+    // Rich HTML is built only from escaped, validated editorial text and trusted photo candidates.
+    // The body is one Telegram message; ambiguous delivery is never retried.
+    const sendPhoto = (photo) => {
+        if (!rich_article) return send("sendPhoto", { ...base, caption: text }, photo);
+        const { parse_mode, link_preview_options, ...richBase } = base;
+        const upload=!!photo?.body;
+        const src=upload?"tg://photo?id=article_photo":photo;
+        const rich_message={html:richArticleHtml(text,src,article.source),skip_entity_detection:true,
+            ...(upload?{media:[{id:"article_photo",media:{type:"photo",media:"attach://photo"}}]}:{})};
+        return send("sendRichMessage",{...richBase,rich_message,allow_paid_broadcast:false},upload?photo:null);
+    };
     if(Number.isSafeInteger(article.editId)&&article.editId>0){
         const payload={...base,message_id:article.editId}
+        if(rich_article)return {status:"failed",error:"rich_edit_not_supported"};
         const edited=await send("editMessageCaption",{...payload,caption:text})
         if(edited.status==="failed"&&edited.error==="telegram_bad_request"){
             return send("editMessageText",{...payload,text,link_preview_options:{is_disabled:true}})
@@ -128,7 +160,7 @@ export async function sendPublication(article, message, config, {
                 timeoutMs: Math.min(6000, Math.max(1, remaining() - 5000)), log,
             }).catch(() => null);
             if (photo) {
-                const result = await send("sendPhoto", { ...base, caption: text }, photo);
+                const result = await sendPhoto(photo);
                 if (result.status !== "bad-photo") {
                     log("image_delivery", { mode: "original_upload", host, status: result.status });
                     return result;
@@ -139,7 +171,7 @@ export async function sendPublication(article, message, config, {
         }
         // Publisher-provided RSS media goes directly to Telegram, not to our server.
         if (!uploadRejected && (directFeedImage || config.imageHosts.has(host)) && remaining() > 5000) {
-            const result = await send("sendPhoto", { ...base, caption: text }, original.src);
+            const result = await sendPhoto(original.src);
             log("image_delivery", { mode: "original_url", host, status: result.status });
             if (result.status !== "bad-photo") return result;
             log("photo_fallback", { reason: "telegram_bad_photo_url", host });
@@ -149,18 +181,18 @@ export async function sendPublication(article, message, config, {
     // Use our own existing brand/topic/category PNGs. Only definitive photo
     // rejection may advance to another image; uncertainty must never duplicate a post.
     if (Number.isInteger(article.authorFormat) && article.authorFormat>=0 && article.authorFormat<=5) {
-        const result=await send("sendPhoto",{...base,caption:text},"https://sunmeat.dev/images/news/editions/author"+article.authorFormat+".png")
+        const result=await sendPhoto("https://sunmeat.dev/images/news/editions/author"+article.authorFormat+".png")
         if(result.status!=="bad-photo")return result
     }
     for (const option of options.filter(option => !option.original)) {
         if (remaining() <= 1200) break;
-        const result = await send("sendPhoto", { ...base, caption: text }, new URL(option.src, "https://sunmeat.dev").href);
+        const result = await sendPhoto(new URL(option.src, "https://sunmeat.dev").href);
         log("image_delivery", { mode: "branded_fallback", status: result.status });
         if (result.status !== "bad-photo") return result;
     }
     // Last resort only: never attach a webpage preview, which repeats the article.
     log("image_fallback", { reason: "all_photos_unavailable" });
-    if (config.preparedPhoto) return { status: "failed", error: "all_photos_unavailable" };
+    if (config.preparedPhoto || rich_article) return { status: "failed", error: "all_photos_unavailable" };
     return send("sendMessage", { ...base, text, link_preview_options: { is_disabled: true } });
 }
 
