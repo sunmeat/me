@@ -41,9 +41,9 @@ test("game page and privacy page route separately; Android is the primary destin
     assert.ok(page.indexOf('url:WEB_URL')<page.indexOf('url:ITCH_URL'));
     assert.match(page,/getLanguagePath\(language\)/);
     const carousel=readFileSync("src/components/PromoCarousel.jsx","utf8");
-    assert.match(carousel,/slideClass\(1\)[\s\S]*?href=\{gamePath\(language\)\}/);
-    assert.match(carousel,/slideClass\(3\)[\s\S]*?href=\{getDotnetPath\(language\)\}/);
-    assert.match(carousel,/slideClass\(2\)[^\n]*<StarlinkOffer\/>/);
+    assert.match(carousel,/slideClass\(2\)[\s\S]*?href=\{gamePath\(language\)\}/);
+    assert.match(carousel,/slideClass\(4\)[\s\S]*?href=\{getDotnetPath\(language\)\}/);
+    assert.match(carousel,/slideClass\(3\)[^\n]*<StarlinkOffer\/>/);
     assert.match(carousel,/href=\{gamePath\(language\)\}/);
     assert.match(carousel,/prefers-reduced-motion/);
 });
@@ -76,14 +76,14 @@ test("game page has a single set of links, language flags and page-scoped music"
  assert.match(MUSIC_URL,/creepy-tokyogeisha\.mp3$/);
 });
 
-test("fourth carousel slide keeps desktop artwork and links to the localized package catalog",async()=>{
+test("fifth carousel slide keeps desktop artwork and links to the localized package catalog",async()=>{
     const {NUGET_BANNER,NUGET_URL,PROMO_SLIDE_COUNT,nextPromoSlide}=await import("../src/promo-copy.js");
     assert.ok(existsSync("public"+NUGET_BANNER));
     assert.equal(NUGET_URL,"https://www.nuget.org/packages?q=sunmeat");
-    assert.equal(PROMO_SLIDE_COUNT,5);
-    assert.deepEqual([0,1,2,3,4].map(nextPromoSlide),[1,2,3,4,0]);
+    assert.equal(PROMO_SLIDE_COUNT,6);
+    assert.deepEqual([0,1,2,3,4,5].map(nextPromoSlide),[1,2,3,4,5,0]);
     const jsx=readFileSync("src/components/PromoCarousel.jsx","utf8");
-    assert.ok(jsx.indexOf("slideClass(1)")<jsx.indexOf("slideClass(2)")&&jsx.indexOf("slideClass(2)")<jsx.indexOf("slideClass(3)"));
+    assert.ok(jsx.indexOf("slideClass(2)")<jsx.indexOf("slideClass(3)")&&jsx.indexOf("slideClass(3)")<jsx.indexOf("slideClass(4)"));
     assert.match(jsx,/href=\{getDotnetPath\(language\)\}/);
     assert.match(jsx,/src=\{NUGET_BANNER\}/);
     assert.match(jsx,/\{dotnetCopy\(language\)\.explore\}/);
@@ -129,14 +129,14 @@ test("autoplay continues under a stationary mouse and mobile NuGet shows artwork
     assert.doesNotMatch(css,/\.promo-nuget__art\{display:none/);
 });
 
-test("fifth slide opens AI News and wraps in both directions",async()=>{
+test("sixth slide opens AI News and wraps in both directions",async()=>{
     const {TELEGRAM_BANNER,TELEGRAM_URL,movePromoSlide}=await import("../src/promo-copy.js");
     assert.ok(existsSync("public"+TELEGRAM_BANNER));
     assert.equal(TELEGRAM_URL,"https://t.me/sanyaGPT");
-    assert.equal(movePromoSlide(0,-1),4);
-    assert.equal(movePromoSlide(4,1),0);
+    assert.equal(movePromoSlide(0,-1),5);
+    assert.equal(movePromoSlide(5,1),0);
     const jsx=readFileSync("src/components/PromoCarousel.jsx","utf8");
-    assert.match(jsx,/slideClass\(4\)[\s\S]*?href=\{TELEGRAM_URL\}/);
+    assert.match(jsx,/slideClass\(5\)[\s\S]*?href=\{TELEGRAM_URL\}/);
     assert.match(jsx,/src=\{TELEGRAM_BANNER\}/);
     assert.match(jsx,/target="_blank" rel="noopener noreferrer"/);
     assert.match(jsx,/movePromoSlide\(active,step\)/);
@@ -145,20 +145,38 @@ test("fifth slide opens AI News and wraps in both directions",async()=>{
     assert.match(css,/\.promo-telegram__art\{[^}]*object-fit:contain/);
 });
 
-test("ZeroWipe is the first independent advertisement, with localized copy and an external link",async()=>{
+test("ZeroWipe is the second independent advertisement, with localized copy and an external link",async()=>{
     const {ZEROWIPE_BANNER,ZEROWIPE_URL,PROMO_SLIDE_COUNT,movePromoSlide}=await import("../src/promo-copy.js");
-    assert.equal(PROMO_SLIDE_COUNT,5);
+    assert.equal(PROMO_SLIDE_COUNT,6);
     assert.equal(ZEROWIPE_URL,"https://zerowipe.vercel.app/");
     assert.ok(existsSync("public"+ZEROWIPE_BANNER));
     for(const lang of SUPPORTED_LANGUAGES){
         for(const key of ["zeroWipeTitle","zeroWipeDescription","zeroWipeCta"])assert.ok(copyFor(lang)[key]?.trim(),lang+":"+key);
     }
     const jsx=readFileSync("src/components/PromoCarousel.jsx","utf8");
-    const first=jsx.slice(jsx.indexOf("slideClass(0)"),jsx.indexOf("slideClass(1)"));
+    const first=jsx.slice(jsx.indexOf("slideClass(1)"),jsx.indexOf("slideClass(2)"));
     assert.match(first,/href=\{ZEROWIPE_URL\} target="_blank" rel="noopener noreferrer"/);
     assert.match(first,/src=\{ZEROWIPE_BANNER\}/);
     assert.match(first,/t\.zeroWipeTitle/);
     assert.match(first,/t\.zeroWipeDescription/);
     assert.match(first,/t\.zeroWipeCta/);
-    assert.deepEqual([0,1,2,3,4].map(i=>movePromoSlide(i,-1)),[4,0,1,2,3]);
+    assert.deepEqual([0,1,2,3,4,5].map(i=>movePromoSlide(i,-1)),[5,0,1,2,3,4]);
+});
+
+test("Link Remote Control is the first slide with a translated CTA and local artwork",async()=>{
+    const {LINK_REMOTE_BANNER,LINK_REMOTE_URL,PROMO_SLIDE_COUNT}=await import("../src/promo-copy.js");
+    assert.equal(LINK_REMOTE_URL,"https://link-remote-control.vercel.app/");
+    assert.equal(PROMO_SLIDE_COUNT,6);
+    assert.ok(existsSync("public"+LINK_REMOTE_BANNER));
+    for(const lang of SUPPORTED_LANGUAGES){
+        for(const key of ["linkRemoteTitle","linkRemoteDescription","linkRemoteCta"])assert.ok(promoCopy[lang][key]?.trim(),lang+":"+key);
+    }
+    const jsx=readFileSync("src/components/PromoCarousel.jsx","utf8");
+    const first=jsx.slice(jsx.indexOf("slideClass(0)"),jsx.indexOf("slideClass(1)"));
+    assert.match(first,/href=\{LINK_REMOTE_URL\} target="_blank" rel="noopener noreferrer"/);
+    assert.match(first,/src=\{LINK_REMOTE_BANNER\}/);
+    assert.match(first,/t\.linkRemoteTitle/);
+    assert.match(first,/t\.linkRemoteDescription/);
+    assert.match(first,/t\.linkRemoteCta/);
+    assert.deepEqual([...jsx.matchAll(/slideClass\((\d+)\)/g)].map(m=>Number(m[1])),[0,1,2,3,4,5]);
 });

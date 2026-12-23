@@ -1,7 +1,15 @@
 // Authored copy for every supported portfolio edition. HV and Quenya are experimental adaptations.
 export const promoCopy = {
-  it: {"zeroWipeTitle":"ZeroWipe — controlla i tuoi dati.","zeroWipeDescription":"Utilità gratuita e portatile per Windows 10/11. Sei modalità per cancellare e verificare HDD e SSD. Senza installazione né telemetria.","zeroWipeCta":"Scopri di più","telegram":"Segui le notizie IA su Telegram","microsoft":"Apri in Microsoft Store","nuget":"Esplora su NuGet","newProject":"Nuovo progetto","headline":"La fuga dall’inferno inizia qui.","description":"Gioca nei panni di Fiona: corri nella foresta in fiamme, raccogli anime, evita le trappole e stabilisci record.","discover":"Scopri il gioco","install":"Installa da Google Play","play":"Gioca nel browser","home":"Torna al portfolio","platform":"Scegli la piattaforma","forest":"Foresta infernale","forestDesc":"Evita lava, alberi e trappole.","magic":"Magia e anime","magicDesc":"Raccogli anime e sblocca abilità magiche.","gift":"Il dono di Misty","giftDesc":"La sciarpa di Misty offre una seconda possibilità.","credits":"Crediti","creditsDesc":"Idea e sviluppo: MaxCringe. Pubblicazione Android: Sunmeat.","privacy":"Informativa sulla privacy","prev":"Banner precedente","next":"Banner successivo","pause":"Pausa","resume":"Riprendi","featured":"In evidenza","more":"Altri negozi saranno disponibili presto.","ready":"Pronto a fuggire?","apps":"7 app su Google Play: strumenti, giochi e soluzioni aziendali.","count":"7 app mobili pubblicate.","genre":"Runner 3D","itch":"Gioca su itch.io","alternatives":"Altri modi di giocare","playgama":"Gioca su Playgama","alternativeResource":"Risorsa alternativa","chooseLanguage":"Scegli la lingua","musicOn":"Attiva musica","musicOff":"Disattiva musica"},
+  it: {
+    "linkRemoteTitle": "Link Remote Control",
+    "linkRemoteDescription": "Gestisci i link a distanza. Apri i collegamenti web sui tuoi dispositivi.",
+    "linkRemoteCta": "Apri il progetto",
+    "zeroWipeTitle":"ZeroWipe — controlla i tuoi dati.","zeroWipeDescription":"Utilità gratuita e portatile per Windows 10/11. Sei modalità per cancellare e verificare HDD e SSD. Senza installazione né telemetria.","zeroWipeCta":"Scopri di più","telegram":"Segui le notizie IA su Telegram","microsoft":"Apri in Microsoft Store","nuget":"Esplora su NuGet","newProject":"Nuovo progetto","headline":"La fuga dall’inferno inizia qui.","description":"Gioca nei panni di Fiona: corri nella foresta in fiamme, raccogli anime, evita le trappole e stabilisci record.","discover":"Scopri il gioco","install":"Installa da Google Play","play":"Gioca nel browser","home":"Torna al portfolio","platform":"Scegli la piattaforma","forest":"Foresta infernale","forestDesc":"Evita lava, alberi e trappole.","magic":"Magia e anime","magicDesc":"Raccogli anime e sblocca abilità magiche.","gift":"Il dono di Misty","giftDesc":"La sciarpa di Misty offre una seconda possibilità.","credits":"Crediti","creditsDesc":"Idea e sviluppo: MaxCringe. Pubblicazione Android: Sunmeat.","privacy":"Informativa sulla privacy","prev":"Banner precedente","next":"Banner successivo","pause":"Pausa","resume":"Riprendi","featured":"In evidenza","more":"Altri negozi saranno disponibili presto.","ready":"Pronto a fuggire?","apps":"7 app su Google Play: strumenti, giochi e soluzioni aziendali.","count":"7 app mobili pubblicate.","genre":"Runner 3D","itch":"Gioca su itch.io","alternatives":"Altri modi di giocare","playgama":"Gioca su Playgama","alternativeResource":"Risorsa alternativa","chooseLanguage":"Scegli la lingua","musicOn":"Attiva musica","musicOff":"Disattiva musica"},
   "uk": {
+    "linkRemoteTitle": "Link Remote Control",
+    "linkRemoteDescription": "Керуйте посиланнями дистанційно. Відкривайте вебпосилання на різних пристроях.",
+    "linkRemoteCta": "Відкрити проєкт",
+    
     "zeroWipeTitle": "ZeroWipe — контроль над вашими даними.",
     "zeroWipeDescription": "Безкоштовна портативна утиліта для Windows 10/11. Шість режимів очищення та перевірки накопичувачів HDD і SSD. Без встановлення й телеметрії.",
     "zeroWipeCta": "Детальніше",
@@ -44,6 +52,10 @@ export const promoCopy = {
     "musicOff": "Вимкнути музику"
   },
   "en": {
+    "linkRemoteTitle": "Link Remote Control",
+    "linkRemoteDescription": "Control links remotely. Open web links across your devices.",
+    "linkRemoteCta": "Open project",
+    
     "zeroWipeTitle": "ZeroWipe — take control of your data.",
     "zeroWipeDescription": "A free, portable utility for Windows 10/11. Six modes for wiping and verifying HDDs and SSDs. No installation or telemetry.",
     "zeroWipeCta": "Learn more",
@@ -86,6 +98,10 @@ export const promoCopy = {
     "musicOff": "Mute music"
   },
   "fr": {
+    "linkRemoteTitle": "Link Remote Control",
+    "linkRemoteDescription": "Contrôlez vos liens à distance. Ouvrez des liens web sur vos différents appareils.",
+    "linkRemoteCta": "Ouvrir le projet",
+    
     "zeroWipeTitle": "ZeroWipe — gardez le contrôle de vos données.",
     "zeroWipeDescription": "Utilitaire portable et gratuit pour Windows 10/11. Six modes d’effacement et de vérification des HDD et SSD. Sans installation ni télémétrie.",
     "zeroWipeCta": "En savoir plus",
@@ -128,6 +144,10 @@ export const promoCopy = {
     "musicOff": "Couper la musique"
   },
   "pt-BR": {
+    "linkRemoteTitle": "Link Remote Control",
+    "linkRemoteDescription": "Controle links remotamente. Abra links da web nos seus dispositivos.",
+    "linkRemoteCta": "Abrir projeto",
+    
     "zeroWipeTitle": "ZeroWipe — controle seus dados.",
     "zeroWipeDescription": "Utilitário portátil e gratuito para Windows 10/11. Seis modos de limpeza e verificação de HDDs e SSDs. Sem instalação ou telemetria.",
     "zeroWipeCta": "Saiba mais",
@@ -170,6 +190,10 @@ export const promoCopy = {
     "musicOff": "Silenciar música"
   },
   "es": {
+    "linkRemoteTitle": "Link Remote Control",
+    "linkRemoteDescription": "Controla enlaces a distancia. Abre enlaces web en tus distintos dispositivos.",
+    "linkRemoteCta": "Abrir proyecto",
+    
     "zeroWipeTitle": "ZeroWipe — toma el control de tus datos.",
     "zeroWipeDescription": "Utilidad portátil y gratuita para Windows 10/11. Seis modos de borrado y verificación de HDD y SSD. Sin instalación ni telemetría.",
     "zeroWipeCta": "Más información",
@@ -212,6 +236,10 @@ export const promoCopy = {
     "musicOff": "Silenciar música"
   },
   "zh": {
+    "linkRemoteTitle": "Link Remote Control",
+    "linkRemoteDescription": "远程管理链接，在不同设备上打开网页链接。",
+    "linkRemoteCta": "打开项目",
+    
     "zeroWipeTitle": "ZeroWipe — 掌控您的数据。",
     "zeroWipeDescription": "适用于 Windows 10/11 的免费便携式工具。提供六种 HDD 和 SSD 擦除及验证模式。无需安装，不收集遥测数据。",
     "zeroWipeCta": "了解更多",
@@ -254,6 +282,10 @@ export const promoCopy = {
     "musicOff": "关闭音乐"
   },
   "ko-KP": {
+    "linkRemoteTitle": "Link Remote Control",
+    "linkRemoteDescription": "련결주소를 원격으로 관리하고 여러 기기에서 웹주소를 열어보십시오.",
+    "linkRemoteCta": "프로그람 열기",
+    
     "zeroWipeTitle": "ZeroWipe — 자료를 직접 관리하세요.",
     "zeroWipeDescription": "Windows 10/11용 무료 휴대형 도구. HDD와 SSD의 자료 삭제 및 검증을 위한 여섯 가지 방식. 설치와 원격측정 자료수집이 필요 없습니다.",
     "zeroWipeCta": "자세히 보기",
@@ -296,6 +328,10 @@ export const promoCopy = {
     "musicOff": "음악 끄기"
   },
   "ar": {
+    "linkRemoteTitle": "Link Remote Control",
+    "linkRemoteDescription": "تحكّم في الروابط عن بُعد وافتح روابط الويب على أجهزتك المختلفة.",
+    "linkRemoteCta": "افتح المشروع",
+    
     "zeroWipeTitle": "ZeroWipe — تحكّم في بياناتك.",
     "zeroWipeDescription": "أداة مجانية محمولة لنظام Windows 10/11. ستة أوضاع لمحو بيانات أقراص HDD وSSD والتحقق منها. دون تثبيت أو جمع بيانات القياس عن بُعد.",
     "zeroWipeCta": "اعرف المزيد",
@@ -338,6 +374,10 @@ export const promoCopy = {
     "musicOff": "كتم الموسيقى"
   },
   "sa": {
+    "linkRemoteTitle": "Link Remote Control",
+    "linkRemoteDescription": "दूरतः जालसम्बन्धान् नियन्त्रयतु। विविधेषु उपकरणेषु जालसम्बन्धान् उद्घाटयतु।",
+    "linkRemoteCta": "योजनां पश्यतु",
+    
     "zeroWipeTitle": "ZeroWipe — स्वदत्तांशान् नियन्त्रयतु।",
     "zeroWipeDescription": "Windows 10/11 कृते निःशुल्कं वहनीयं साधनम्। HDD तथा SSD दत्तांशानां मार्जनाय सत्यापनाय च षट् प्रकाराः। संस्थापनं दूरमापनं च नास्ति।",
     "zeroWipeCta": "अधिकं जानातु",
@@ -380,6 +420,10 @@ export const promoCopy = {
     "musicOff": "सङ्गीतं विरमयतु"
   },
   "de": {
+    "linkRemoteTitle": "Link Remote Control",
+    "linkRemoteDescription": "Steuere Links aus der Ferne. Öffne Weblinks auf deinen verschiedenen Geräten.",
+    "linkRemoteCta": "Projekt öffnen",
+    
     "zeroWipeTitle": "ZeroWipe — behalten Sie die Kontrolle über Ihre Daten.",
     "zeroWipeDescription": "Kostenloses, portables Tool für Windows 10/11. Sechs Modi zum Löschen und Überprüfen von HDDs und SSDs. Ohne Installation und Telemetrie.",
     "zeroWipeCta": "Mehr erfahren",
@@ -422,6 +466,10 @@ export const promoCopy = {
     "musicOff": "Musik ausschalten"
   },
   "ja": {
+    "linkRemoteTitle": "Link Remote Control",
+    "linkRemoteDescription": "リンクを遠隔操作。さまざまなデバイスでウェブリンクを開こう。",
+    "linkRemoteCta": "プロジェクトを開く",
+    
     "zeroWipeTitle": "ZeroWipe — データを自分で管理。",
     "zeroWipeDescription": "Windows 10/11 用の無料ポータブルツール。HDD・SSD の消去と検証に対応する6つのモード。インストールもテレメトリーも不要。",
     "zeroWipeCta": "詳しく見る",
@@ -464,6 +512,10 @@ export const promoCopy = {
     "musicOff": "音楽をオフ"
   },
   "hv": {
+    "linkRemoteTitle": "Link Remote Control",
+    "linkRemoteDescription": "Vēzos udra tolī hen gīmigon. Vēzos udra aōha dārys hen rȳbagon.",
+    "linkRemoteCta": "Dārys urnegon",
+    
     "zeroWipeTitle": "ZeroWipe — aōha data, aōha se gīmigon.",
     "zeroWipeDescription": "Windows 10/11 syt dārys: free, portable. Byre HDD se SSD syt wiping se verification, six modes. Daor installation, daor telemetry.",
     "zeroWipeCta": "Tolī urnegon",
@@ -506,6 +558,10 @@ export const promoCopy = {
     "musicOff": "Līr umbagon"
   },
   "qya": {
+    "linkRemoteTitle": "Link Remote Control",
+    "linkRemoteDescription": "Á turë i tengwi hairallo. Á latya i tengwi tyëo rimbë carmassë.",
+    "linkRemoteCta": "Á cenë i carmë",
+    
     "zeroWipeTitle": "ZeroWipe — á turë tyëo data.",
     "zeroWipeDescription": "Mir Windows 10/11: léra, colima. Enquë tier HDD ar SSD poitien ar sancen. Úva installation ar telemetry.",
     "zeroWipeCta": "Á ista amba",
@@ -566,6 +622,8 @@ export const TELEGRAM_BANNER = "/Gemini_Generated_Image_7m9tw77m9tw77m9t.jpeg";
 export const TELEGRAM_URL = "https://t.me/sanyaGPT";
 export const ZEROWIPE_BANNER = "/zerowipe-banner.svg";
 export const ZEROWIPE_URL = "https://zerowipe.vercel.app/";
-export const PROMO_SLIDE_COUNT = 5;
+export const LINK_REMOTE_URL = "https://link-remote-control.vercel.app/";
+export const LINK_REMOTE_BANNER = "/link-remote-banner.svg";
+export const PROMO_SLIDE_COUNT = 6;
 export const movePromoSlide = (index, step) => ((index + step) % PROMO_SLIDE_COUNT + PROMO_SLIDE_COUNT) % PROMO_SLIDE_COUNT;
 export const nextPromoSlide = index => movePromoSlide(index, 1);

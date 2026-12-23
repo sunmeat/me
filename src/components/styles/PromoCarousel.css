@@ -97,3 +97,21 @@
     .promo-zerowipe__copy{width:100%;padding:16px var(--promo-cta-inset) 20px;gap:8px}
     .promo-zerowipe__cta{width:100%}
 }
+
+/* Link Remote Control — localized copy and lightweight device illustration. */
+.promo-link-remote{box-sizing:border-box;position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:center;width:100%;min-width:0;min-height:300px;aspect-ratio:1024/500;max-height:420px;overflow:hidden;isolation:isolate;border:1px solid #5eead478;border-radius:var(--radius-l,18px);background:radial-gradient(ellipse at 82% 44%,#113b4b 0%,#101c35 43%,#07121e 78%);color:#f0fdfa;text-decoration:none}
+.promo-link-remote__copy{position:relative;z-index:1;display:grid;gap:12px;min-width:0;padding:clamp(18px,3.3vw,44px);line-height:1.4;overflow-wrap:anywhere}
+.promo-link-remote__eyebrow{color:#99f6e4;letter-spacing:.12em;text-transform:uppercase;font-weight:700;font-size:.72rem}
+.promo-link-remote__copy strong{font-size:clamp(1.6rem,3.6vw,3rem);line-height:1.08;letter-spacing:-.035em;color:#f0fdfa}
+.promo-link-remote__description{font-size:clamp(.92rem,1.4vw,1.08rem);color:#c9e3e8;max-width:36ch}
+.promo-link-remote__cta{justify-self:start;margin-top:4px;background:linear-gradient(120deg,#99f6e4,#67e8f9);color:#08252e;--promo-cta-hover-shadow:0 12px 32px -12px #67e8f9b3}
+.promo-link-remote__art{display:block;width:100%;height:auto;max-height:100%;object-fit:contain;min-width:0}
+.promo-link-remote:focus-visible{outline:2px solid #99f6e4;outline-offset:-4px}
+@media(max-width:760px){
+    .promo-link-remote{grid-template-columns:1fr;grid-template-rows:auto auto;aspect-ratio:auto;min-height:315px;max-height:none}
+    .promo-link-remote__art{grid-row:1;max-height:168px;width:100%;object-fit:contain;padding:8px 12px 0;box-sizing:border-box}
+    .promo-link-remote__copy{grid-row:2;padding:12px var(--promo-cta-inset) 20px;gap:8px}
+    .promo-link-remote__copy strong{font-size:clamp(1.45rem,5vw,2rem)}
+    .promo-link-remote__description{max-width:none}
+    .promo-link-remote__cta{width:100%}
+}
