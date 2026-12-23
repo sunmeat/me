@@ -145,8 +145,8 @@ export async function generate(store, type, messages, output, env = process.env,
   const session = selection();
   session.editor = ["articles", "digest", "author", "translation"].includes(type);
   const health = (await store.read(control)).value || {};
-  session.preferred = type === "translation" ? "upstage/solar-mini-4-5-free" : health.lastSuccessfulModel;
-  session.recentFailure = health.lastModelError?.at > Date.now() - 300000 && !(type === "translation" && health.lastModelError.model === session.preferred) ? health.lastModelError.model : null;
+  session.recentFailure = health.lastModelError?.at > Date.now() - 300000 ? health.lastModelError.model : null;
+  session.preferred = health.lastSuccessfulModel !== session.recentFailure ? health.lastSuccessfulModel : null;
   const retries = Math.max(0, Math.min(5, Number(env.AI_NEWS_MAX_RETRIES ?? (session.editor ? 4 : 2)) || 0));
   const freeEnd = end;
   const freeRetries = retries;
