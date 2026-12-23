@@ -88,11 +88,11 @@ export async function checkTelegramAccess(config, { fetcher = fetch, log = (..._
 }
 
 // Convert the internally escaped Telegram HTML contract into native rich blocks.
-export function richArticleHtml(text, photoUrl, credit="") {
+export function richArticleHtml(text, photoUrl) {
     const chunks=text.split("\n\n");
     const title=chunks.shift()?.replace(/^<b>(.*)<\/b>$/s,"$1")||"";
     const intro=[];
-    while(chunks.length && !/^<b>[^<]+<\/b>\n/.test(chunks[0]) && !/^<a href=/.test(chunks[0])) intro.push(chunks.shift());
+    while(chunks.length && !/^<b>[^<]+<\/b>\n/.test(chunks[0]) && !/^<a href="[^"]+">Источник<\/a>$/.test(chunks[0])) intro.push(chunks.shift());
     const paragraphs=body=>body.split("\n").filter(Boolean).map(line=>"<p>"+line+"</p>").join("");
     const sections=chunks.map(chunk=>{
         const m=chunk.match(/^<b>([^<]+)<\/b>\n([\s\S]+)$/);
@@ -135,7 +135,7 @@ export async function sendPublication(article, message, config, {
         const { parse_mode, link_preview_options, ...richBase } = base;
         const upload=!!photo?.body;
         const src=upload?"tg://photo?id=article_photo":photo;
-        const rich_message={html:richArticleHtml(text,src,article.source),skip_entity_detection:true,
+        const rich_message={html:richArticleHtml(text,src),skip_entity_detection:true,
             ...(upload?{media:[{id:"article_photo",media:{type:"photo",media:"attach://photo"}}]}:{})};
         return send("sendRichMessage",{...richBase,rich_message,allow_paid_broadcast:false},upload?photo:null);
     };
