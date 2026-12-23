@@ -468,3 +468,28 @@ test("authenticated cron can acknowledge a deferred run without reporting public
     release();
     await task;
 });
+
+
+test("native rich news is delivered once with an embedded RSS image, without paid broadcast", async () => {
+    const article=item(1,{imageUrl:"https://cdn.example.org/story.jpg",imageKind:"rss",providerId:"editorial-rss"});
+    const message={text:'<b>Заголовок</b>\n\nВступительный абзац.\n\n<b>Подробности</b>\n• Первый пункт\n• Второй пункт\n\n<a href="https://example.org/story">Источник</a>',rich_article:true,parse_mode:"HTML",allow_paid_broadcast:false};
+    let calls=0;
+    const result=await sendPublication(article,message,config(),{
+        download:async()=>assert.fail("No unapproved download"),
+        fetcher:async(url,{body})=>{
+            calls++;assert.ok(url.endsWith("/sendRichMessage"));
+            const p=JSON.parse(body);
+            assert.equal(p.allow_paid_broadcast,false);
+            assert.equal(p.parse_mode,undefined);
+            assert.equal(p.rich_article,undefined);
+            assert.match(p.rich_message.html,/<h1>Заголовок<\/h1><p>Вступительный абзац\.<\/p><figure><img src="https:\/\/cdn\.example\.org\/story\.jpg"\/><\/figure>/);
+            assert.match(p.rich_message.html,/<ul><li>Первый пункт<\/li><li>Второй пункт<\/li><\/ul>/);
+            return ok();
+        }
+    });
+    assert.deepEqual(result,{status:"published",messageId:42});
+    assert.equal(calls,1);
+    calls=0;
+    const uncertain=await sendPublication(article,message,config(),{fetcher:async()=>{calls++;throw Error("network");}});
+    assert.equal(uncertain.status,"uncertain");assert.equal(calls,1);
+});
