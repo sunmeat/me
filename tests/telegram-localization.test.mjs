@@ -33,94 +33,44 @@ test("cached digest localization uses only exact source matches and never drops 
     assert.ok(validLocalized(digestFromLocalized(prepared,entries)));
 });
 
-test("new Russian editorial copy has three distinct sections, no source footer, and only contextual verified links", async () => {
-    const {composeRussianNews,validRussianNews}=await import("../server/telegram/localization.js");
-    const entry={article:{title:"OpenAI launches GPT-5",excerpt:"A new model improves coding.",originalUrl:"https://openai.com/news/"},edited:message};
-    const [out]=await composeRussianNews({},[entry],{run:async (_s,_t,_req,_max,_env,_fetch,_deadline,accepts)=>{
-        const data={articles:[{id:"0",headline:"OpenAI представила GPT-5",summary:"Новая модель помогает разработчикам работать с программным кодом. Компания сообщает об улучшениях в задачах программирования.",importance:"Это может упростить работу над сложными программными проектами.",beneficiaries:"Разработчикам и небольшим командам, которым важна экономия времени.",opinion:"Ой, если она таки помогает с кодом, я уже хочу проверить её на своих задачах. Лишь бы не обещала золотые горы.",links:[{anchor:"Новая модель",url:"https://openai.com/news/"},{anchor:"Компания сообщает",url:"https://fake.example/"}]}]};
-        assert.equal(accepts(data),true);return data;
-    }});
-    assert.ok(validRussianNews(out));
-    assert.match(out.message.text, /Почему это важно/);
-    assert.match(out.message.text, /Кому это выгодно/);
-    assert.match(out.message.text, /Что я об этом думаю/);
-    assert.match(out.message.text, /<a href="https:\/\/openai.com\/news\/">Новая модель<\/a>/);
-    assert.doesNotMatch(out.message.text,/Источник|fake\.example/);
-    assert.equal(out.message.reply_markup,undefined);
-});
-test("old Russian cache is not new editorial copy",async()=>{
-    const {validRussianNews}=await import("../server/telegram/localization.js");
-    assert.equal(validRussianNews({language:"ru",version:1,message:{text:"Старая новость"}}),false);
-});
-
-test("single story accepts flat JSON and common aliases", async()=>{
-    const {composeRussianNews,validRussianNews}=await import("../server/telegram/localization.js");
-    const [out]=await composeRussianNews({},[{article:{title:"OpenAI launches GPT-5",excerpt:"A new model improves coding.",originalUrl:"https://openai.com/news/"},edited:message}],{run:async()=>({title:"OpenAI представила GPT-5",description:"Компания сообщила об улучшении возможностей модели в задачах программирования.",why:"Это может помочь автоматизировать часть работы с кодом.",who:"Программистам и небольшим командам разработчиков.",take:"Ой, я бы таки посмотрел, как она работает на живом проекте."})});
-    assert.ok(validRussianNews(out));
-});
-test("facts-only recovery preserves format without invented facts",async()=>{
-    const {composeRussianNews,validRussianNews}=await import("../server/telegram/localization.js");
-    let calls=0;
-    const [out]=await composeRussianNews({},[{article:{title:"OpenAI launches GPT-5",excerpt:"A new model improves coding.",originalUrl:"https://openai.com/news/"},edited:message}],{run:async()=>++calls===1?null:{headline:"OpenAI представила GPT-5",summary:"Компания сообщила об улучшении возможностей модели в задачах программирования."}});
-    assert.ok(validRussianNews(out));assert.equal(out.editorMode,"translated_facts");
-});
-
-test("optional rubrics are bounded, unsupported facts discarded, existing required sections retained", async()=>{
-    const {renderRussianNews,validRussianNews}=await import("../server/telegram/localization.js");
-    const input={id:"0",title:"OpenAI launches GPT-5",excerpt:"A new model improves coding.",verifiedCopy:"",links:[]};
-    const row={id:"0",headline:"OpenAI представила GPT-5",summary:"Компания сообщила об улучшении возможностей модели в задачах программирования.",importance:"Это может помочь автоматизировать часть работы с кодом.",beneficiaries:"Программистам и небольшим командам разработчиков.",opinion:"Ой, я бы таки посмотрел, как она работает на живом проекте.",extras:[{key:"price",text:"Стоит 999 долларов."},{key:"test",text:"Стоит проверить исправление ошибок на знакомом репозитории."},{key:"caveat",text:"Результаты нужно оценивать на собственных задачах."},{key:"use",text:"Можно попробовать для рутинного программирования."}]};
+test("rich articles have selectable rubrics, real source and no mandatory opinion", async()=>{
+    const {renderRussianNews,validRussianNews,extraRubrics}=await import("../server/telegram/localization.js");
+    assert.equal(Object.keys(extraRubrics).length,50);
+    const input={id:"0",title:"OpenAI launches GPT-5",excerpt:"A new model improves coding.",verifiedCopy:"",originalUrl:"https://openai.com/news/",links:[]};
+    const row={id:"0",headline:"🤖 OpenAI представила GPT-5",summary:"Компания сообщила о новой модели, которая улучшает работу с программным кодом. По заявлению разработчиков, она предназначена для решения задач программирования.",blocks:[
+        {key:"7",text:"Команды разработчиков могут рассмотреть новую модель для автоматизации рутинных операций, сохраняя обязательную проверку полученного программного кода."},
+        {key:"15",text:"Заявленные улучшения следует оценивать на собственных проектах: результат на демонстрационных задачах не гарантирует качество в конкретном рабочем процессе."}
+    ],links:[{anchor:"новой модели",url:"https://openai.com/news/"}]};
     const out=renderRussianNews(input,row);
     assert.ok(validRussianNews(out));
-    assert.match(out.message.text,/Что стоит протестировать/);
-    assert.match(out.message.text,/Где подвох/);
-    assert.match(out.message.text,/<b>✍️ Что я об этом думаю<\/b>\n[^<]+$/);
-    assert.doesNotMatch(out.message.text,/999|Как это использовать/);
+    assert.equal(out.message.rich_article,true);
+    assert.match(out.message.text,/Что это значит для разработчиков/);
+    assert.match(out.message.text,/Подводные камни/);
+    assert.doesNotMatch(out.message.text,/Что я об этом думаю/);
+    assert.match(out.message.text,/<a href="https:\/\/openai.com\/news\/">Источник<\/a>$/);
+    assert.equal(renderRussianNews(input,{...row,blocks:[row.blocks[0]]}),null);
+    assert.equal(renderRussianNews(input,{...row,blocks:[row.blocks[0],row.blocks[0]]}),null);
+    assert.equal(renderRussianNews(input,{...row,summary:row.summary+" #новости"}),null);
+    assert.equal(renderRussianNews(input,{...row,summary:row.summary+" Цена 999 долларов."}),null);
+    assert.equal(renderRussianNews(input,{...row,blocks:[row.blocks[0],{key:"4",text:"Ну шо, я вас умоляю, давайте обсуждать новую модель и возможности использования в практической работе разработчиков."}]}),null);
+    assert.equal(renderRussianNews({...input,opinionHistory:[{text:out.message.text}]},row),null);
+    assert.equal(validRussianNews({...out,newsVersion:3}),false);
 });
-
-
-test("editorial profile is topical, final author block preserves reserve compatibility and excludes personal claims", async()=>{
-    const {composeRussianNews,validRussianNews}=await import("../server/telegram/localization.js");
-    const entry={article:{title:"Subscription pricing changes",excerpt:"New subscription pricing for the tool."}};
-    const [out]=await composeRussianNews({},[entry],{run:async (_s,_t,req)=>{
-        assert.match(req[0].content,/Только opinion/);
-        assert.match(req[0].content,/нейтральны, без одесского говора/);
-        assert.match(JSON.parse(req[1].content).editorialLens,/Честная цена/);
-        return {headline:"Изменение стоимости подписки",summary:"Компания сообщила об изменении стоимости подписки на инструмент.",importance:"Условия тарифа влияют на бюджет пользователей.",beneficiaries:"Пользователям, которые сравнивают стоимость инструментов.",opinion:"Мой кот тоже считает, что это хорошая идея.",extras:[{key:"price",text:"Пользователям стоит проверить новые условия подписки."}]};
-    }});
-    assert.ok(validRussianNews(out));
-    assert.doesNotMatch(out.message.text,/Мой кот/);
-    assert.match(out.message.text,/<b>✍️ Что я об этом думаю<\/b>\nЯ вас умоляю/);
+test("native rich HTML has the headline and introduction above the image, blocks below it",async()=>{
+    const {richArticleHtml}=await import("../server/telegram/telegram-client.js");
+    const text='<b>Заголовок</b>\n\n<a href="https://example.com">Вступление</a>.\n\n<b>Детали</b>\n• Первый пункт\n• Второй пункт\n\n<a href="https://example.com">Источник</a>';
+    const rich=richArticleHtml(text,"https://example.com/photo.png");
+    assert.match(rich,/<h1>Заголовок<\/h1><p><a href="https:\/\/example.com">Вступление<\/a>\.<\/p><figure><img src="https:\/\/example.com\/photo.png"\/><\/figure><h3>Детали<\/h3><ul><li>Первый пункт<\/li><li>Второй пункт<\/li><\/ul>/);
+    assert.match(rich,/<p><a href="https:\/\/example.com">Источник<\/a><\/p>$/);
 });
-
-test("editorial style library has forty examples, fifty turns and twenty techniques",async()=>{
-    const {examplesByTheme,odessaPhrases,ironyTechniques,voiceHints}=await import("../server/telegram/editorial-voice.js");
-    assert.equal(examplesByTheme.flat().length,40);
-    assert.equal(new Set(odessaPhrases).size,50);
-    assert.equal(ironyTechniques.length,20);
-    const hint=voiceHints("medicine",6,[]);
-    assert.equal(hint.phrases.length,0);assert.equal(hint.examples.length,2);
-});
-test("rolling opinion history deduplicates receipts and retains exactly fifty",async()=>{
-    const {opinionHistory,extractOpinion,opinionHeading,isRepeatedOpinion,refreshRepeatedOpinion}=await import("../server/telegram/editorial-voice.js");
+test("rolling history stores complete rich article and keeps fifty unique receipts",async()=>{
+    const {opinionHistory,extractOpinion,isRepeatedOpinion}=await import("../server/telegram/editorial-voice.js");
     let history=[];
-    for(let n=1;n<=55;n++)history=opinionHistory(history,n,{text:"<b>Новость</b>\n\n"+opinionHeading+"Начало комментария номер "+n+" с полезным смыслом."});
+    for(let n=1;n<=55;n++)history=opinionHistory(history,n,{rich_article:true,text:"<b>Новость</b>\n\nТекст материала "+n});
     assert.equal(history.length,50);assert.equal(history[0].messageId,6);
-    const message={text:"<b>Новость</b>\n\n"+opinionHeading+"Я вас умоляю, новый инструмент надо проверять на реальной задаче."};
+    const message={rich_article:true,text:"<b>Заголовок</b>\n\nПрактическая польза технологии требует проверки на реальных проектах."};
     history=opinionHistory(history,56,message);
     assert.equal(opinionHistory(history,56,message).length,50);
+    assert.equal(extractOpinion(message),message.text);
     assert.ok(isRepeatedOpinion(extractOpinion(message),history));
-    const changed=refreshRepeatedOpinion(message,"coding",2,history);
-    assert.notEqual(changed.text,message.text);
-    assert.ok(changed.text.startsWith("<b>Новость</b>\n\n"+opinionHeading));
-    assert.ok(!isRepeatedOpinion(extractOpinion(changed),history));
-});
-test("long author commentary fits Telegram without truncating facts",async()=>{
-    const {renderRussianNews}=await import("../server/telegram/localization.js");
-    const {captionFits}=await import("../server/telegram/digest-formatter.js");
-    const input={id:"0",title:"New coding tool",excerpt:"A tool for coding",verifiedCopy:"",links:[]};
-    const summary="Компания сообщает о новом инструменте для разработчиков. "+"Пользователям предстоит оценить его возможности. ".repeat(8);
-    const opinion="Ну шо, разработчикам стоит оценить работу инструмента на реальной задаче. "+"Важен результат работы, а не число обещаний. ".repeat(5);
-    const row={id:"0",headline:"Новый инструмент для разработки",summary:summary.trim(),importance:"Разработчикам важно проверить применимость инструмента к существующему процессу.",beneficiaries:"Командам, которые оценивают инструменты программирования.",opinion:opinion.trim()};
-    const out=renderRussianNews(input,row);
-    assert.ok(out);assert.ok(captionFits(out.message.text));assert.ok(out.message.text.includes(row.summary));assert.match(out.message.text,/Что я об этом думаю/);
 });
