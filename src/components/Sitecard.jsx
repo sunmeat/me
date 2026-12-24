@@ -12,6 +12,7 @@ import {alexHarnessCopy} from "../alex-harness-copy.js";
 import {odesaWalksCopy} from "../odesa-walks-copy.js";
 import {synapseCopy} from "../synapse-copy.js";
 import {sanyaGptCopy} from "../sanya-gpt-copy.js";
+import {alexTreeCopy} from "../alextree-copy.js";
 
 // Explicit card translations keep technical names intact even in experimental locales.
 const PRISM_COPY = {
@@ -34,12 +35,13 @@ const catalogCardNames = {"sunmeat-nexus":"Nexus","sunmeat-lens":"Lens","sunmeat
 
 function SiteCard({site,downloads}) {
     const {language} = useLanguage();
+    const isAlexTree = site.id === "alextree";
     const isAlexFlow = site.id === "alexflow";
     const isAlexHarness = site.id === "alex-harness";
     const isOdesaWalks = site.id === "odesa-walks";
     const isSanyaGpt = site.id === "sanya-gpt";
     const isSynapse = site.id === "sunmeat-synapse";
-    const flowCopy = isSynapse ? synapseCopy(language) : isAlexHarness ? alexHarnessCopy(language) : isSanyaGpt ? sanyaGptCopy(language) : isOdesaWalks ? odesaWalksCopy(language) : isAlexFlow ? alexflowCopy(language) : null;
+    const flowCopy = isAlexTree ? alexTreeCopy(language) : isSynapse ? synapseCopy(language) : isAlexHarness ? alexHarnessCopy(language) : isSanyaGpt ? sanyaGptCopy(language) : isOdesaWalks ? odesaWalksCopy(language) : isAlexFlow ? alexflowCopy(language) : null;
     const isPrism = site.id === "sunmeat-prism";
     const isPulse = site.id === "sunmeat-pulse";
     const isGuard = site.id === "sunmeat-guard";
@@ -53,11 +55,11 @@ function SiteCard({site,downloads}) {
     const status = isLibrary ? "live" : site.status;
 
     return (
-        <a className="site-card" translate={isLibrary || isAlexFlow || isAlexHarness || isOdesaWalks || isSanyaGpt || isSynapse ? "no" : undefined} href={site.url} target="_blank" rel="noopener noreferrer">
+        <a className="site-card" translate={isAlexTree || isLibrary || isAlexFlow || isAlexHarness || isOdesaWalks || isSanyaGpt || isSynapse ? "no" : undefined} href={site.url} target="_blank" rel="noopener noreferrer">
             <div className="site-card__top">
                 <div className="site-card__icon">{site.mono}</div>
                 <div className="site-card__heading">
-                    <h3>{isOdesaWalks ? "Odesa Walks" : isAlexFlow ? "AlexFlow" : site.name}</h3>
+                    <h3>{isAlexTree ? flowCopy[4] : isOdesaWalks ? "Odesa Walks" : isAlexFlow ? "AlexFlow" : site.name}</h3>
                     <span className="site-card__domain">{isLibrary ? formatNugetDownloads(downloads?.[site.name.toLowerCase()],language) : isOdesaWalks ? "odesa-walks.vercel.app" : isAlexFlow ? "alexflow.vercel.app" : site.domain}</span>
                 </div>
             </div>

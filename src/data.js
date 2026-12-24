@@ -161,6 +161,16 @@ export const REPOS = [
 
 export const SITES = [
     {
+        id: "alextree",
+        name: "Alexander and His Family Tree",
+        url: "https://alextree.vercel.app/",
+        domain: "alextree.vercel.app",
+        mono: "🌳",
+        tag: "Family history",
+        status: "live",
+        desc: "A private digital family archive with an interactive family tree, biographies, historical records and memories across generations.",
+    },
+    {
         id: "alex-lessons",
         name: "Alex Lessons",
         url: "https://alex-lessons.me/",
