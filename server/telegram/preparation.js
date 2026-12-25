@@ -82,7 +82,7 @@ export async function prepareReserve({ state, repository, store, config, now, de
     // A missing photograph must not disqualify a verified story.
     candidates.push(...overflow.filter(e => config.editorialFallback || e.article.imageUrl || mayEnrich(e.article)));
     const reserveTarget = config.reserveTarget || 10;
-    const limit = Math.min(5, Math.max(1, Number(process.env.AI_NEWS_BATCH_SIZE) || 5));
+    const limit = Math.min(config.preparationBatchLimit || 5, Math.max(1, Number(process.env.AI_NEWS_BATCH_SIZE) || 5));
     let priorDenial, transportUnavailable = false;
     while (ready.length < reserveTarget && candidates.length && deadline - now() > 15000) {
         const policy = (await store.read(control)).value || {};

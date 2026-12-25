@@ -9,6 +9,11 @@ export function kyivClock(now) {
     const p = Object.fromEntries(clock.formatToParts(now).map(({ type, value }) => [type, value]));
     return { day: publicationDay(now), weekday: p.weekday, hour: Number(p.hour), minute: Number(p.minute) };
 }
+export const ECONOMY_HOURS = Object.freeze([9, 12, 15, 18]);
+export function economyPublicationTime(now) {
+    const p = kyivClock(now);
+    return ECONOMY_HOURS.includes(p.hour) && p.minute < 30;
+}
 function scheduled(at) {
     const p = kyivClock(at);
     if (p.minute !== 0) return null;
@@ -17,8 +22,9 @@ function scheduled(at) {
     return kind ? { id: p.day + ":" + kind, kind, format: kind === "weekly" ? "weekly" : "digest", at,
         day: p.day, windowHours: kind === "weekly" ? 168 : kind === "morning" ? (p.weekday === "Mon" ? 60 : 12) : 6 } : null;
 }
-export function publicationSchedule(now, state = {}, exact = false) {
+export function publicationSchedule(now, state = {}, exact = false, breakingOnly = false) {
     const slot = utcSlot(now, exact);
+    if (breakingOnly) return { format: "breaking", kind: "breaking", id: "breaking:" + slot, at: slot, slot, day: publicationDay(slot) };
     const due = scheduled(slot);
     if (due && !(state.editionHistory || []).some(e => e.id === due.id)) return { ...due, slot };
     const pending = state.editorPendingEdition?.edition;

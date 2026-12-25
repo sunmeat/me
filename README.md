@@ -452,4 +452,4 @@ Tous les documents du dépôt sont répertoriés ici pour faciliter leur consult
 
 ### Telegram publication schedule
 
-The existing POST /api/telegram/publish and 30-minute cron share a single Firestore publication lock. Kyiv time: breaking news at ordinary slots, weekday digests at 09:00 / 15:00 / 21:00, Sunday weekly review at 12:00. All formats share a hard minimum 30-minute interval and a maximum of 48 posts per local day. See [Telegram architecture](TELEGRAM_ARCHITECTURE.md) for dry-run, archive, safeguards and recovery details.
+Production economy mode: one external authenticated POST to /api/telegram/publish at 09:00, 12:00, 15:00 and 18:00 Europe/Kyiv daily. Cron: `0 9,12,15,18 * * *` in that timezone. Automatic GitHub scheduler and background preparation are disabled. Only ordinary news, at most 2 posts per slot and 8 per local day; outside the first 30 minutes of these four hours requests are skipped before collection. Existing Firestore publication locks and deduplication remain in effect. Use the existing bearer credential; never expose it. See [Telegram architecture](TELEGRAM_ARCHITECTURE.md) for dry-run, archive, safeguards and recovery details.

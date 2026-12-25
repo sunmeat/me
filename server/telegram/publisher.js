@@ -12,7 +12,7 @@ import { captionFits } from "./digest-formatter.js";
 import { localizeMessages, validLocalized, digestFromLocalized, validRussianNews, composeRussianNews, refreshRussianOpinion } from "./localization.js";
 import { opinionHistory } from "./editorial-voice.js";
 import { eventIdentity, publicationRepository } from "./publication-repository.js";
-import { kyivClock, publicationSchedule, publicationGate, utcSlot } from "./publication-scheduler.js";
+import { ECONOMY_HOURS, kyivClock, publicationSchedule, publicationGate, utcSlot } from "./publication-scheduler.js";
 import { prepareDigest, readTopicCache } from "./digest-publisher.js";
 import { prepareWeekly } from "./weekly-publisher.js";
 import { equivalent, publicationTopic, rankArticles, rotatingTopics } from "./ranking.js";
@@ -107,7 +107,7 @@ export function createPublisher({
             if(desk) log("editor_mode",{selected:editorConfig.mode,effective:strictEditor && editorConfig.reason ? "waiting" : editorConfig.mode,reason:editorConfig.reason||null});
             if(policy.paused)return finish("disabled")
             // Separate workers share the durable CAS lease; a failed scheduler falls back to the legacy combined cycle.
-            if (live && !prepareOnly && state.lastPrepareWorkerAt > started - 15 * 60000) publishOnly = true;
+            if (live && !config.economySchedule && !prepareOnly && state.lastPrepareWorkerAt > started - 15 * 60000) publishOnly = true;
             if (live && config.editorialFallback && state.entries.some(e => e.status === "failed" && e.error === "source_or_photo" && !e.attempts)) {
                 state = await repository.change(owner, now(), latest => ({ ...latest, entries: latest.entries.filter(e => !(e.status === "failed" && e.error === "source_or_photo" && !e.attempts)) }));
                 if (!state) return finish("storage_unavailable", { stage: "reopen_photo_rejections" });
@@ -127,11 +127,12 @@ export function createPublisher({
                         !e.attempts && !e.messageId && !e.sentAt && Date.parse(e.publishedAt) + config.maxAge > now())) }));
                 if (!state) return finish("storage_unavailable", { stage: "reopen_provider_pending" });
             }
-            const scheduleFor = (at, snapshot) => publicationSchedule(at, config.publicationLanguage === "ru" && snapshot.editorPendingEdition?.edition?.at < utcSlot(at, config.strictBatchInterval) ? { ...snapshot, editorPendingEdition: null } : snapshot, config.strictBatchInterval);
+            const scheduleFor = (at, snapshot) => publicationSchedule(at, config.publicationLanguage === "ru" && snapshot.editorPendingEdition?.edition?.at < utcSlot(at, config.strictBatchInterval) ? { ...snapshot, editorPendingEdition: null } : snapshot, config.strictBatchInterval, config.economySchedule);
             let edition = scheduleFor(started, state);
             log("schedule", { format: edition.format, kind: edition.kind, slot: edition.slot,
                 kyiv: kyivClock(started), previousSuccessAt: state.lastSuccessAt || state.entries.filter(e => e.sentAt).reduce((m,e) => Math.max(m,e.sentAt), 0) || null });
             const gate = !config.dryRun && publicationGate(state, started, gateConfig);
+            if (config.economySchedule && gate) return finish(gate.reason === "daily_limit" ? "limited" : "queued", { reason: gate.reason });
             const rejected = {};
             let ready = live ? readyQueue(state, config, started, rejected) : [];
             const stats = { slot: edition.slot, queueBefore: ready.length, rejectedPending: rejected,
@@ -354,7 +355,7 @@ export function createPublisher({
                 let ordinaryLimit = batchSize;
                 if (live) {
                     const { hour, minute } = kyivClock(edition.slot);
-                    const remainingSlots = 47 - hour * 2 - Number(minute >= 30);
+                    const remainingSlots = config.economySchedule ? ECONOMY_HOURS.filter(h => h > hour).length : 47 - hour * 2 - Number(minute >= 30);
                     const spare = dailyLimit - state.dailyCount - remainingSlots;
                     ordinaryLimit = Math.min(batchSize, dailyLimit - state.dailyCount, Math.max(1, spare),
                         strictEditor ? 5 : ready.length > 14 ? 5 : ready.length >= 8 ? 3 : 1);

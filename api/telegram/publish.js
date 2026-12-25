@@ -7,17 +7,20 @@ import { createPublisher } from "../../server/telegram/publisher.js";
 import { logCycle } from "../../server/news/editor/history.js";
 import { sweep } from "../../server/news/editor/retention.js";
 import { verifySchedulerToken } from "../../server/telegram/scheduler-auth.js";
+import { economyPublicationTime } from "../../server/telegram/publication-scheduler.js";
 const digest = (value) => createHash("sha256").update(value).digest();
-const config = { ...telegramConfig(), newsEditor: true, editorialFallback: true, reserveTarget: 25, strictBatchInterval: true, publicationLanguage: "ru" };
+const config = { ...telegramConfig(), newsEditor: true, editorialFallback: true, reserveTarget: 4, preparationBatchLimit: 2, economySchedule: true, strictBatchInterval: true, publicationLanguage: "ru" };
+config.postsPerSlot = Math.min(2, config.postsPerSlot);
 config.limitPerDay = Math.min(
-  config.limitPerDay,
+  8, config.limitPerDay,
   Math.max(1, Number.parseInt(process.env.AI_NEWS_MAX_DAILY_ARTICLES, 10) || 240),
 );
 const storage = firestoreStore(process.env, fetch, { resilient: true });
 const cycle = createPublisher({ config, store: storage, collect: collectNews });
 async function publish(id, options = {}) {
   const start = Date.now();
-  const result = await cycle(id, options);
+  if (options.prepareOnly || !economyPublicationTime(start)) return { status: "queued", posts: 0, reason: options.prepareOnly ? "economy_prepare_disabled" : "outside_economy_schedule" };
+  const result = await cycle(id, { ...options, publishOnly: false });
   if (!options.prepareOnly && storage && !config.dryRun && config.enabled && Date.now() - start < 270000 && result.status !== "busy") {
     await logCycle(storage, result, Date.now()).catch(() => {});
     await sweep(storage, Date.now()).catch(() => console.warn("News cleanup incomplete"));

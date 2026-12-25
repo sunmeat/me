@@ -102,7 +102,7 @@ export async function replenish({ store, repository, state, collect, config, slo
         additions.sort((a,b) => priority(b) - priority(a));
     }
     const urgent = additions.filter(a => bucket(a, now()) === 0 && a.article.score > (queue.at(-1)?.article.score || 0)).length;
-    const queueTarget = config.publicationLanguage === "ru" ? Math.max(45,(config.reserveTarget || 25)*2) : 20;
+    const queueTarget = config.economySchedule ? 12 : config.publicationLanguage === "ru" ? Math.max(45,(config.reserveTarget || 25)*2) : 20;
     const room = Math.max(0, queueTarget - queue.length, queue.length >= queueTarget ? Math.min(urgent, queueTarget+3 - queue.length) : 0);
     queue.push(...additions.slice(0, room));
     // The rest already live in topic caches. Admit them in small batches

@@ -1,77 +1,23 @@
-name: Telegram editorial scheduler
+name: Telegram editorial scheduler (manual only)
 on:
-  schedule:
-    - cron: '1-56/5 * * * *'
-    - cron: '3-58/5 * * * *'
   workflow_dispatch:
-  # Recovery bootstrap uses the existing push trigger to prepare only; scheduled delivery is unchanged.
-  push:
-    branches: [master]
-    paths:
-      - '.github/workflows/telegram-scheduler.yml'
 permissions:
   id-token: write
   contents: read
 concurrency:
-  group: telegram-editorial-${{ github.event.schedule || 'bootstrap' }}
+  group: telegram-editorial-manual
   cancel-in-progress: false
 jobs:
   trigger:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 3
     if: github.ref == 'refs/heads/master'
-    env:
-      SCHEDULE: ${{ github.event.schedule }}
     steps:
-      - name: Give production deployment time to activate on recovery push
-        if: github.event_name == 'push'
-        run: sleep 45
-      - name: Invoke the authenticated production worker
+      - name: Request publication within the production schedule
         shell: bash
         run: |
           set -euo pipefail
-          route=prepare
-          if [[ "$GITHUB_EVENT_NAME" == "schedule" && "$SCHEDULE" == "1-56/5 * * * *" ]]; then
-            route=publish
-          fi
-          url="https://sunmeat.dev/api/telegram/$route"
-          # The initial push may precede the Vercel production deployment.
-          for attempt in 1 2 3 4 5 6; do
-            token="$(curl -fsS --max-time 15 --get --data-urlencode "audience=$url" -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -er .value)"
-            echo "::add-mask::$token"
-            code="$(curl -sS --max-time 20 -o "$RUNNER_TEMP/telegram-response.json" -w '%{http_code}' -X POST -H "Authorization: Bearer $token" -H "Content-Type: application/json" -d '{}' "$url" || true)"
-            unset token
-            if [[ "$code" == "200" || "$code" == "202" ]]; then
-              echo "$route accepted ($code)"
-              exit 0
-            fi
-            echo "$route invocation HTTP $code"
-            if [[ "$attempt" != "6" ]]; then sleep 20; fi
-          done
-          exit 1
-
-      - name: Recovery push - prepare and attempt live publication in the current slot
-        if: github.event_name == 'push'
-        env:
-          TELEGRAM_PUBLISH_SECRET: ${{ secrets.TELEGRAM_PUBLISH_SECRET }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Preparation is already accepted by the authenticated step above.
-          # Refill twice if necessary; no bypass of the server's slot/receipt gates.
-          for round in 1 2 3; do
-            sleep 110
-            if [[ -n "$TELEGRAM_PUBLISH_SECRET" ]]; then
-              code="$(curl -sS --max-time 25 -o "$RUNNER_TEMP/telegram-live.json" -w '%{http_code}' -X POST -H "Authorization: Bearer $TELEGRAM_PUBLISH_SECRET" -H "Content-Type: application/json" -d '{}' https://sunmeat.dev/api/telegram/publish || true)"
-              echo "Live publish request HTTP $code"
-              jq -c '{status,runId,posts,message_ids,reason}' "$RUNNER_TEMP/telegram-live.json" || true
-            else
-              echo "No GitHub publication secret; regular scheduler retains delivery."
-            fi
-            url=https://sunmeat.dev/api/telegram/prepare
-            token="$(curl -fsS --max-time 15 --get --data-urlencode "audience=$url" -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -er .value)"
-            echo "::add-mask::$token"
-            code="$(curl -sS --max-time 20 -o "$RUNNER_TEMP/telegram-prepare.json" -w '%{http_code}' -X POST -H "Authorization: Bearer $token" -H "Content-Type: application/json" -d '{}' "$url" || true)"
-            unset token
-            echo "Reserve request HTTP $code"
-          done
+          url=https://sunmeat.dev/api/telegram/publish
+          token="$(curl -fsS --max-time 15 --get --data-urlencode "audience=$url" -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -er .value)"
+          echo "::add-mask::$token"
+          curl -fsS --max-time 45 -X POST -H "Authorization: Bearer $token" "$url"

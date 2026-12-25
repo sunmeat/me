@@ -1,10 +1,6 @@
 name: Telegram AI news
 on:
   workflow_dispatch:
-  push:
-    branches: [master]
-    paths:
-      - '.github/workflows/telegram-news.yml'
 
 permissions: {}
 concurrency:
