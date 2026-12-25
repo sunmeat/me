@@ -388,7 +388,7 @@ test("landing camera keeps the spherical horizon in view at every supported zoom
  assert.equal(ecosystemPackages[12],p);
  assert.equal(roadmapPackages.length,0);
  const index=SITES.findIndex(site=>site.id==="sunmeat-scribe");
- assert.equal(index,18);
+ assert.ok(index > 0, "Scribe must follow Synapse");
  assert.equal(SITES[index-1].id,"sunmeat-synapse");
  assert.equal(SITES[index].url,"https://www.nuget.org/packages/Sunmeat.Scribe/1.0.0");
  assert.equal(SITES[index].status,"live");

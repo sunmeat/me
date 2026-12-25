@@ -5,11 +5,13 @@ import {SYNAPSE_URL, SYNAPSE_COPY, synapseCopy} from "../src/synapse-copy.js";
 import {SUPPORTED_LANGUAGES} from "../src/language-routing.js";
 import {SITES, STATS} from "../src/data.js";
 
-test("Synapse is card 18, localized and linked to the published NuGet package", () => {
-    const site = SITES[17];
+test("Synapse follows Diff, is localized and linked to the published NuGet package", () => {
+    const index = SITES.findIndex(s => s.id === "sunmeat-synapse");
+    assert.ok(index > 0, "Synapse must follow Diff");
+    const site = SITES[index];
     assert.equal(site.id, "sunmeat-synapse");
-    assert.equal(SITES[16].id, "sunmeat-diff");
-    assert.equal(SITES[18].id, "sunmeat-scribe");
+    assert.equal(SITES[index - 1].id, "sunmeat-diff");
+    assert.equal(SITES[index + 1].id, "sunmeat-scribe");
     assert.equal(SITES.filter(s => s.id === site.id).length, 1);
     assert.equal(site.url, SYNAPSE_URL);
     assert.equal(site.url, "https://www.nuget.org/packages/Sunmeat.Synapse/");

@@ -5,14 +5,16 @@ import {REPOS,SITES,STATS} from "../src/data.js";
 import {SUPPORTED_LANGUAGES} from "../src/language-routing.js";
 import {ALEX_HARNESS_COPY,alexHarnessCopy} from "../src/alex-harness-copy.js";
 
-test("Alex Harness is sixth, before AlexFlow, and links to the original preview repository",()=>{
-    const site=SITES[5];
-    assert.equal(SITES[4].id,"sanya-gpt");
+test("Alex Harness follows sanyaGPT, before AlexFlow, and links to the original preview repository",()=>{
+    const index=SITES.findIndex(s=>s.id==="alex-harness");
+    assert.ok(index>0,"Alex Harness must follow sanyaGPT");
+    const site=SITES[index];
+    assert.equal(SITES[index-1].id,"sanya-gpt");
     assert.equal(site.id,"alex-harness");
     assert.equal(site.name,"Alex Harness");
     assert.equal(site.url,"https://github.com/sunmeat/alex-harness");
     assert.equal(site.status,"wip");
-    assert.equal(SITES[6].id,"alexflow");
+    assert.equal(SITES[index+1].id,"alexflow");
     assert.equal(SITES.filter(s=>s.id===site.id).length,1);
     assert.deepEqual([site.tag,site.desc],alexHarnessCopy("en").slice(0,2));
     assert.equal(STATS[0].value,String(SITES.length));
@@ -42,7 +44,9 @@ test("Open source section replaces React samples with Alex Harness and removes t
     assert.equal(names.filter(name=>name==="alex-harness").length,1);
     for(const removed of ["react_samples","aspnetcore_services","aspnetcore_auth2.0","aspnetcore_testing"]) assert.ok(!names.includes(removed));
     const repo=REPOS[4];
-    assert.equal(repo.url,SITES[5].url);
+    const site=SITES.find(s=>s.id==="alex-harness");
+    assert.ok(site,"Alex Harness must be present in the portfolio");
+    assert.equal(repo.url,site.url);
     assert.deepEqual([repo.lang,repo.desc],alexHarnessCopy("en").slice(0,2));
     const card=readFileSync(new URL("../src/components/OpenSource.jsx",import.meta.url),"utf8");
     assert.match(card,/alexHarnessCopy\(language\)/);

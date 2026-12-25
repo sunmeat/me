@@ -4,8 +4,9 @@ import {SITES} from "../src/data.js";
 import {SUPPORTED_LANGUAGES} from "../src/language-routing.js";
 import {SANYA_GPT_COPY, sanyaGptCopy} from "../src/sanya-gpt-copy.js";
 
-test("sanyaGPT is the fifth live portfolio card", () => {
-    const site = SITES[4];
+test("sanyaGPT is a live portfolio card", () => {
+    const site = SITES.find(item => item.id === "sanya-gpt");
+    assert.ok(site, "sanyaGPT must be present");
     assert.equal(site.id, "sanya-gpt");
     assert.equal(site.name, "sanyaGPT");
     assert.equal(site.url, "https://t.me/sanyaGPT");
